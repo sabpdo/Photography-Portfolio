@@ -605,3 +605,91 @@ box-shadow:0 16px 36px -16px rgba(60,48,32,.5);transition:transform .25s,backgro
 @media (prefers-reduced-motion:reduce){
  .hover-cover,.hover-cover img{transition:none}
 }
+
+/* Admin: Apple Photos style select / rearrange / modal */
+.admin-toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 4px}
+.admin-toolbar .search{flex:1 1 220px}
+.admin-toolbar select{width:auto}
+.edit-bar{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;background:#2B2620;color:#FAF6EF;
+ border-radius:12px;padding:13px 18px;margin-bottom:20px;font-size:14px}
+.edit-bar span{color:#D8CDBB}
+.photo-grid figure{position:relative;user-select:none;-webkit-user-select:none;border-radius:10px}
+.tile-img{position:relative;display:block}
+.tile-img img{pointer-events:none}
+.cap-text{font-size:14px}.cap-loc{color:#8A7D6B}
+.order-badge{position:absolute;top:8px;left:8px;background:rgba(43,38,32,.85);color:#FAF6EF;
+ min-width:26px;height:26px;border-radius:999px;display:flex;align-items:center;justify-content:center;
+ font-size:13px;font-weight:600;padding:0 7px}
+.pick-badge{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;
+ border:2px solid #fff;background:rgba(43,38,32,.35);color:#fff;display:flex;align-items:center;
+ justify-content:center;font-size:15px;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.pick-badge.on{background:#C9A86A;border-color:#C9A86A}
+.photo-grid figure.picked{outline:3px solid #C9A86A;outline-offset:3px}
+.photo-grid figure.picked .tile-img img{transform:scale(.97)}
+.tile-img img{transition:transform .2s}
+.cover-badge,.hidden-badge{position:absolute;left:8px;bottom:8px;background:rgba(43,38,32,.82);
+ color:#FAF6EF;font-size:11px;letter-spacing:.08em;text-transform:uppercase;
+ padding:4px 9px;border-radius:999px}
+.hidden-badge{left:auto;right:8px}
+.fav-badge{position:absolute;top:8px;left:8px;color:#C0392B;background:rgba(255,253,248,.9);
+ width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.photo-grid figure.is-hidden .tile-img img{opacity:.45;filter:grayscale(.6)}
+.editing .photo-grid figure{cursor:grab;touch-action:pan-y}
+.editing .photo-grid figure:focus,.editing .sec-card:focus{outline:2px solid #C9A86A;outline-offset:2px}
+.editing .tile-img{animation:tileWiggle .28s ease-in-out infinite alternate}
+.editing .photo-grid figure:nth-child(even) .tile-img{animation-delay:-.14s;animation-direction:alternate-reverse}
+@keyframes tileWiggle{from{transform:rotate(-.7deg)}to{transform:rotate(.7deg)}}
+.editing .sec-card{cursor:grab;border:1px dashed #D8CDBB}
+.drag-slot{opacity:.35}
+.drag-slot .tile-img{animation:none;outline:2px dashed #C9A86A;outline-offset:3px;border-radius:8px}
+.drag-ghost{position:fixed;z-index:80;pointer-events:none;transform:rotate(2deg) scale(1.03);
+ box-shadow:0 30px 60px -18px rgba(40,32,20,.55);border-radius:10px;overflow:hidden;background:#FFFDF8}
+.drag-ghost img{width:100%;object-fit:cover;display:block}
+.drag-ghost span{display:block;padding:7px 10px;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bulk-bar{position:fixed;left:50%;transform:translateX(-50%);bottom:22px;z-index:40;
+ display:flex;gap:9px;align-items:center;flex-wrap:wrap;justify-content:center;
+ background:#FFFDF8;border:1px solid #E7DECD;border-radius:18px;padding:12px 16px;
+ box-shadow:0 24px 55px -18px rgba(40,32,20,.45);max-width:96vw}
+.bulk-bar select{width:auto;padding:9px 12px}
+.bulk-bar .btn-ghost,.bulk-bar .btn-danger{padding:9px 14px}
+.bulk-bar button:disabled{opacity:.4;cursor:default}
+.modal-overlay{position:fixed;inset:0;z-index:70;background:rgba(35,28,20,.55);
+ backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;padding:20px;
+ animation:overlayIn .25s ease}
+@keyframes overlayIn{from{opacity:0}to{opacity:1}}
+.photo-modal{position:relative;background:#FFFDF8;border-radius:18px;overflow:hidden;
+ width:min(880px,96vw);max-height:92vh;display:grid;grid-template-columns:1.25fr 1fr;
+ box-shadow:0 40px 90px -25px rgba(0,0,0,.55);animation:modalIn .3s cubic-bezier(.22,1,.36,1)}
+.photo-modal.small{width:min(460px,96vw);grid-template-columns:1fr}
+@keyframes modalIn{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
+.modal-img{width:100%;height:100%;max-height:92vh;object-fit:cover;display:block}
+.modal-fields{padding:28px;display:flex;flex-direction:column;gap:16px;overflow-y:auto}
+.modal-fields h3{font-family:Georgia,serif;font-weight:400;font-size:24px;margin:0}
+.modal-fields label{display:flex;flex-direction:column;gap:6px;font-size:12px;
+ letter-spacing:.14em;text-transform:uppercase;color:#8A7D6B}
+.modal-fields label.check{flex-direction:row;align-items:center;text-transform:none;
+ letter-spacing:0;font-size:14px;color:#2B2620}
+.modal-fields label.check input{width:auto}
+.modal-x{position:absolute;top:12px;right:12px;z-index:2;width:38px;height:38px;border-radius:50%;
+ border:0;background:rgba(43,38,32,.75);color:#FAF6EF;font-size:22px;cursor:pointer;line-height:1}
+.modal-toggles{display:flex;gap:9px;flex-wrap:wrap}
+.chip{display:inline-flex;gap:7px;align-items:center;background:#fff;border:1px solid #D8CDBB;
+ border-radius:999px;padding:9px 15px;font:inherit;font-size:13px;cursor:pointer;color:#2B2620}
+.chip.on{border-color:#C9A86A;background:#FBF6EA}
+.modal-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:4px}
+.modal-more{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #EFE7D8;padding-top:16px}
+.modal-more .btn-ghost,.modal-more .btn-danger{padding:8px 13px;font-size:12px}
+.undo-bar{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:60;
+ background:#2B2620;color:#FAF6EF;padding:13px 20px;border-radius:999px;display:flex;gap:16px;
+ align-items:center;font-size:14px;box-shadow:0 18px 40px -16px rgba(0,0,0,.45);max-width:94vw}
+.undo-bar button{background:none;border:0;color:#E8CF9F;font:inherit;font-weight:700;cursor:pointer;padding:0}
+.undo-bar button:last-child{color:#FAF6EF;font-size:18px}
+@media (max-width:760px){
+ .photo-modal{grid-template-columns:1fr;overflow-y:auto}
+ .modal-img{max-height:44vh}
+ .bulk-bar{bottom:12px;border-radius:14px}
+}
+@media (prefers-reduced-motion:reduce){
+ .editing .tile-img{animation:none}
+ .photo-modal,.modal-overlay{animation:none}
+}

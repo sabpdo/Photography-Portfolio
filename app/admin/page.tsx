@@ -6,6 +6,11 @@ type Sec={id:string;title:string;subtitle:string;sort?:number};
 type Photo={id:string;sectionId:string;url:string;caption:string;location:string;date:string;sort?:number;favorite?:boolean;hidden?:boolean};
 type Pending={file:File;url:string;caption:string;location:string};
 type Mode="normal"|"select"|"edit";
+type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
+ photoId:string;photoCaption:string;printSize:string;createdAt:string};
+const meaningfulSubtitle=(sub?:string)=>{
+ const t=(sub||"").trim();
+ return /^from the original wix gallery/i.test(t)?"":t};
 const useIso=typeof window!=="undefined"?useLayoutEffect:useEffect;
 const Ico=({d}:{d:string})=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -62,6 +67,8 @@ export default function Admin(){
  const [moveOpen,setMoveOpen]=useState(false); const [sortOpen,setSortOpen]=useState(false);
  const [confirmDlg,setConfirmDlg]=useState<{title:string;body:string;label:string;run:()=>void}|null>(null);
  const [renameOpen,setRenameOpen]=useState(false); const [renameVal,setRenameVal]=useState("");
+ const [subVal,setSubVal]=useState("");
+ const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
  const ghostRef=useRef<HTMLDivElement>(null);
  const draftPhotosRef=useRef<typeof draftPhotos>(null); draftPhotosRef.current=draftPhotos;
  const draftSecsRef=useRef<typeof draftSecs>(null); draftSecsRef.current=draftSecs;
@@ -79,6 +86,12 @@ export default function Admin(){
    if(r.ok){const d=await r.json();setData(d);
      setSel(s=>s&&d.sections.some((x:Sec)=>x.id===s)?s:(d.sections[0]?.id||""));return true}return false};
  useEffect(()=>{load()},[]);
+ const loadInquiries=async()=>{const r=await fetch("/api/admin/inquiries");
+   if(r.ok){const d=await r.json();setInquiries(d.inquiries||[])}};
+ useEffect(()=>{if(authed)loadInquiries()},[authed]);
+ // Subtitle editor follows the selected chapter (blank = none shown).
+ useEffect(()=>{const sec=(data?.sections||[]).find(x=>x.id===sel);
+   setSubVal(meaningfulSubtitle(sec?.subtitle))},[sel]); // eslint-disable-line
  async function login(e?:React.FormEvent){e?.preventDefault();setBusy(true);
    const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},
      body:JSON.stringify({password:pw})});const d=await r.json();setBusy(false);
@@ -364,6 +377,21 @@ export default function Admin(){
       </div>}
     </div>
 
+    {mode!=="edit"&&<div className="subtitle-editor">
+      <label>Chapter subtitle
+        <input value={subVal} maxLength={240}
+          placeholder="e.g. A week on the reef, and the light that came with it"
+          onChange={e=>setSubVal(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter")
+            act("updateSubtitle",{id:current.id,subtitle:subVal.trim()},"Subtitle saved")}}/>
+      </label>
+      <button className="btn-primary" disabled={busy||subVal.trim()===meaningfulSubtitle(current.subtitle)}
+        onClick={()=>act("updateSubtitle",{id:current.id,subtitle:subVal.trim()},"Subtitle saved")}>
+        <CheckIco/> Save subtitle</button>
+      <span className="subtitle-note">Shown under “{current.title}” on the site.
+        Leave blank to hide it.</span>
+    </div>}
+
     {mode!=="edit"&&<div className="admin-toolbar">
       <span className="search-wrap"><SearchIco/>
         <input className="search" type="search" placeholder="Search caption or location" value={query}
@@ -481,6 +509,49 @@ export default function Admin(){
     </>}
    </main>
   </div>
+
+  <section className="inbox" aria-label="Messages and print inquiries">
+    <div className="inbox-head">
+      <h2>Messages{inquiries&&inquiries.length?` (${inquiries.length})`:""}</h2>
+      <button className="btn-ghost" onClick={loadInquiries}>Refresh</button>
+    </div>
+    {inquiries===null&&<p className="admin-empty">Loading messages…</p>}
+    {inquiries!==null&&inquiries.length===0&&
+      <p className="admin-empty">No messages yet. Contact-form and print
+        inquiries from the site will appear here.</p>}
+    {inquiries&&inquiries.length>0&&<ul className="inbox-list">
+      {inquiries.map(q=>(
+        <li key={q.id} className="inbox-item">
+          <div className="inbox-meta">
+            <b>{q.name}</b>
+            <span className={`inbox-kind${q.kind==="print"?" print":""}`}>
+              {q.kind==="print"?"Print inquiry":(q.topic||"Message")}</span>
+            <span className="inbox-date">
+              {new Date(q.createdAt).toLocaleDateString([],{month:"short",day:"numeric",year:"numeric"})}</span>
+          </div>
+          {q.kind==="print"&&<p className="inbox-print">
+            {q.photoCaption||"Photograph"}{q.printSize?` · ${q.printSize}`:""}</p>}
+          <p className="inbox-msg">{q.message}</p>
+          <div className="inbox-actions">
+            <a className="btn-ghost"
+              href={`mailto:${q.email}?subject=${encodeURIComponent(
+                q.kind==="print"?`Re: Print inquiry — ${q.photoCaption||"photograph"}`:"Re: your message")}`}>
+              Reply to {q.email}</a>
+            <button className="btn-danger" onClick={()=>
+              setConfirmDlg({title:"Delete this message?",
+                body:`The message from ${q.name} will be removed. This can't be undone.`,
+                label:"Delete message",
+                run:()=>{void (async()=>{
+                  const r=await fetch("/api/admin/inquiries",{method:"POST",
+                    headers:{"content-type":"application/json"},
+                    body:JSON.stringify({action:"deleteInquiry",id:q.id})});
+                  if(r.ok){const d=await r.json();setInquiries(d.inquiries||[]);say("Message deleted")}
+                  else say("Couldn't delete that message")})()}})}>
+              <TrashIco/> Delete</button>
+          </div>
+        </li>))}
+    </ul>}
+  </section>
 
   {mode==="select"&&<div className="bulk-bar">
     <b>{selected.size} selected</b>

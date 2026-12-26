@@ -13,6 +13,7 @@ function sql(){ if(!dbUrl()) return Promise.resolve(null);
    await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
    await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
    await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+   await s`CREATE TABLE IF NOT EXISTS sabrina_photo_inquiries(id text primary key,kind text,name text,email text,topic text,message text,photo_id text,photo_caption text,print_size text,created_at timestamptz DEFAULT now())`;
    return s; })().catch(e=>{sqlReady=null;throw e}); }
  return sqlReady; }
 export async function getContent(includeHidden=false){
@@ -37,6 +38,7 @@ export async function mutate(action:string,p:any){
  const ids:string[]=Array.isArray(p?.ids)?p.ids:[];
  if(action==="createSection") await s`INSERT INTO sabrina_photo_sections VALUES(${p.id},${p.title},${p.subtitle||""},${p.sort||99})`;
  if(action==="renameSection") await s`UPDATE sabrina_photo_sections SET title=${p.title},subtitle=${p.subtitle||""} WHERE id=${p.id}`;
+ if(action==="updateSubtitle") await s`UPDATE sabrina_photo_sections SET subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
  if(action==="deleteSection"){ await s`DELETE FROM sabrina_photo_photos WHERE section_id=${p.id}`; await s`DELETE FROM sabrina_photo_sections WHERE id=${p.id}`; }
  if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${x.sort} WHERE id=${x.id}`;
  if(action==="addPhoto") await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${p.sectionId},${p.url},${p.caption||""},${p.location||""},${p.date||""},${p.sort||99},${!!p.favorite},${!!p.hidden})`;
@@ -69,4 +71,28 @@ export async function mutate(action:string,p:any){
      for(let i=0;i<ordered.length;i++) await s`UPDATE sabrina_photo_photos SET sort=${i} WHERE id=${ordered[i].id}`; }
  }
  return getContent(true);
+}
+
+export type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
+ photoId:string;photoCaption:string;printSize:string;createdAt:string};
+export async function createInquiry(p:any):Promise<Inquiry>{
+ const s=await sql(); if(!s) throw new Error("not-configured");
+ const id=crypto.randomUUID();
+ const rows=await s`INSERT INTO sabrina_photo_inquiries(id,kind,name,email,topic,message,photo_id,photo_caption,print_size)
+  VALUES(${id},${p.kind},${p.name},${p.email},${p.topic||""},${p.message},${p.photoId||""},${p.photoCaption||""},${p.printSize||""})
+  RETURNING *`;
+ const r=rows[0];
+ return {id:r.id,kind:r.kind,name:r.name,email:r.email,topic:r.topic,message:r.message,
+  photoId:r.photo_id,photoCaption:r.photo_caption,printSize:r.print_size,createdAt:String(r.created_at)};
+}
+export async function listInquiries():Promise<Inquiry[]>{
+ const s=await sql(); if(!s) return [];
+ const rows=await s`SELECT * FROM sabrina_photo_inquiries ORDER BY created_at DESC LIMIT 100`;
+ return rows.map((r:any)=>({id:r.id,kind:r.kind,name:r.name,email:r.email,topic:r.topic,
+  message:r.message,photoId:r.photo_id,photoCaption:r.photo_caption,printSize:r.print_size,
+  createdAt:String(r.created_at)}));
+}
+export async function deleteInquiry(id:string){
+ const s=await sql(); if(!s) throw new Error("not-configured");
+ await s`DELETE FROM sabrina_photo_inquiries WHERE id=${id}`;
 }

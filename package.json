@@ -1,0 +1,28 @@
+{
+  "name": "sabrina-photography",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "predev": "node scripts/decode-photos.mjs",
+    "prebuild": "node scripts/decode-photos.mjs",
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "^1.0.1",
+    "@vercel/blob": "^1.1.1",
+    "next": "^15.5.9",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@types/three": "^0.176.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -1,0 +1,6 @@
+node_modules
+.next
+.env*
+
+# seed photos decoded from assets/photos-b64 at build time
+public/photos/*.webp

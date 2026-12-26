@@ -1,0 +1,5 @@
+
+import {isAdmin} from "@/lib/auth"; import {mutate} from "@/lib/store";
+export async function POST(req:Request){ if(!await isAdmin()) return Response.json({error:"Not logged in"},{status:401});
+ try{ const {action,payload}=await req.json(); return Response.json(await mutate(action,payload)); }
+ catch(e:any){ return Response.json({error:e.message},{status:501}); } }

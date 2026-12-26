@@ -1,0 +1,273 @@
+{
+ "sections": [
+  {
+   "id": "travel",
+   "title": "Travel",
+   "subtitle": "Places collected along the way",
+   "sort": 0
+  },
+  {
+   "id": "concerts",
+   "title": "Concerts & Nights",
+   "subtitle": "Stage lights and city glow",
+   "sort": 1
+  },
+  {
+   "id": "friends",
+   "title": "Friends",
+   "subtitle": "The people in the frame",
+   "sort": 2
+  },
+  {
+   "id": "nyc",
+   "title": "NYC Postgrad",
+   "subtitle": "A new city, settling in",
+   "sort": 3
+  }
+ ],
+ "photos": [
+  {
+   "id": "og-hero",
+   "sectionId": "travel",
+   "url": "https://static.wixstatic.com/media/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg/v1/fill/w_1920,h_1280,al_c,q_90,usm_0.66_1.00_0.01,enc_avif,quality_auto/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg",
+   "caption": "From sabrinadophotography.wixsite.com/photo",
+   "location": "",
+   "date": "",
+   "sort": -1
+  },
+  {
+   "id": "seed-1",
+   "sectionId": "travel",
+   "url": "/photos/p01.webp",
+   "caption": "Iceland — Reynisfjara",
+   "location": "",
+   "date": "2026-03-26",
+   "sort": 0
+  },
+  {
+   "id": "seed-2",
+   "sectionId": "travel",
+   "url": "/photos/p02.webp",
+   "caption": "Iceland ice cave",
+   "location": "",
+   "date": "2026-03-27",
+   "sort": 1
+  },
+  {
+   "id": "seed-3",
+   "sectionId": "travel",
+   "url": "/photos/p03.webp",
+   "caption": "Mt. Kearsarge summit",
+   "location": "",
+   "date": "2026-04-18",
+   "sort": 2
+  },
+  {
+   "id": "seed-4",
+   "sectionId": "travel",
+   "url": "/photos/p04.webp",
+   "caption": "Chicago Bean",
+   "location": "",
+   "date": "2026-06-08",
+   "sort": 3
+  },
+  {
+   "id": "seed-5",
+   "sectionId": "travel",
+   "url": "/photos/p05.webp",
+   "caption": "Seattle waterfront",
+   "location": "",
+   "date": "2026-07-13",
+   "sort": 4
+  },
+  {
+   "id": "seed-6",
+   "sectionId": "travel",
+   "url": "/photos/p06.webp",
+   "caption": "Mount Rainier",
+   "location": "",
+   "date": "2026-07-14",
+   "sort": 5
+  },
+  {
+   "id": "seed-7",
+   "sectionId": "travel",
+   "url": "/photos/p07.webp",
+   "caption": "Golden Gate by boat",
+   "location": "",
+   "date": "2026-08-08",
+   "sort": 6
+  },
+  {
+   "id": "seed-8",
+   "sectionId": "travel",
+   "url": "/photos/p08.webp",
+   "caption": "Cold Spring hike",
+   "location": "",
+   "date": "2026-11-11",
+   "sort": 7
+  },
+  {
+   "id": "seed-9",
+   "sectionId": "concerts",
+   "url": "/photos/p09.webp",
+   "caption": "Zedd in the Park",
+   "location": "",
+   "date": "2026-08-15",
+   "sort": 8
+  },
+  {
+   "id": "seed-10",
+   "sectionId": "concerts",
+   "url": "/photos/p10.webp",
+   "caption": "Club night",
+   "location": "",
+   "date": "2026-10-03",
+   "sort": 9
+  },
+  {
+   "id": "seed-11",
+   "sectionId": "concerts",
+   "url": "/photos/p11.webp",
+   "caption": "Mission club",
+   "location": "",
+   "date": "2026-11-19",
+   "sort": 10
+  },
+  {
+   "id": "seed-12",
+   "sectionId": "concerts",
+   "url": "/photos/p12.webp",
+   "caption": "Halloween stoop",
+   "location": "",
+   "date": "2026-11-01",
+   "sort": 11
+  },
+  {
+   "id": "seed-13",
+   "sectionId": "friends",
+   "url": "/photos/p13.webp",
+   "caption": "Photobooth",
+   "location": "",
+   "date": "2026-03-15",
+   "sort": 12
+  },
+  {
+   "id": "seed-14",
+   "sectionId": "friends",
+   "url": "/photos/p14.webp",
+   "caption": "Picnic cake",
+   "location": "",
+   "date": "2026-05-04",
+   "sort": 13
+  },
+  {
+   "id": "seed-15",
+   "sectionId": "friends",
+   "url": "/photos/p15.webp",
+   "caption": "Pasta making",
+   "location": "",
+   "date": "2026-05-26",
+   "sort": 14
+  },
+  {
+   "id": "seed-16",
+   "sectionId": "friends",
+   "url": "/photos/p16.webp",
+   "caption": "Senior spring formal",
+   "location": "",
+   "date": "2026-05-31",
+   "sort": 15
+  },
+  {
+   "id": "seed-17",
+   "sectionId": "friends",
+   "url": "/photos/p17.webp",
+   "caption": "LA friends",
+   "location": "",
+   "date": "2026-07-05",
+   "sort": 16
+  },
+  {
+   "id": "seed-18",
+   "sectionId": "friends",
+   "url": "/photos/p18.webp",
+   "caption": "Patio lunch",
+   "location": "",
+   "date": "2026-07-12",
+   "sort": 17
+  },
+  {
+   "id": "seed-19",
+   "sectionId": "friends",
+   "url": "/photos/p19.webp",
+   "caption": "Park birthday",
+   "location": "",
+   "date": "2026-08-23",
+   "sort": 18
+  },
+  {
+   "id": "seed-20",
+   "sectionId": "friends",
+   "url": "/photos/p20.webp",
+   "caption": "Fall long table",
+   "location": "",
+   "date": "2026-10-16",
+   "sort": 19
+  },
+  {
+   "id": "seed-21",
+   "sectionId": "nyc",
+   "url": "/photos/p21.webp",
+   "caption": "NYC apartment",
+   "location": "",
+   "date": "2026-09-05",
+   "sort": 20
+  },
+  {
+   "id": "seed-22",
+   "sectionId": "nyc",
+   "url": "/photos/p22.webp",
+   "caption": "Postgrad dinner",
+   "location": "",
+   "date": "2026-09-09",
+   "sort": 21
+  },
+  {
+   "id": "seed-23",
+   "sectionId": "nyc",
+   "url": "/photos/p23.webp",
+   "caption": "NYC rooftop",
+   "location": "",
+   "date": "2026-10-10",
+   "sort": 22
+  },
+  {
+   "id": "seed-24",
+   "sectionId": "nyc",
+   "url": "/photos/p24.webp",
+   "caption": "Brooklyn Bridge sunset",
+   "location": "",
+   "date": "2026-11-08",
+   "sort": 23
+  },
+  {
+   "id": "seed-25",
+   "sectionId": "nyc",
+   "url": "/photos/p25.webp",
+   "caption": "Washington Square",
+   "location": "",
+   "date": "2026-11-09",
+   "sort": 24
+  },
+  {
+   "id": "seed-26",
+   "sectionId": "nyc",
+   "url": "/photos/p26.webp",
+   "caption": "MIT graduation",
+   "location": "",
+   "date": "2026-05-29",
+   "sort": 25
+  }
+ ]
+}

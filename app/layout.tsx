@@ -1,0 +1,1 @@
+export const metadata={title:'Sabrina Do Photography',description:'Minimalist photography gallery by Sabrina Do — travel, concerts, friends, and New York.'}; export default function L({children}:{children:React.ReactNode}){return <html lang='en'><body>{children}</body></html>}

@@ -9,10 +9,31 @@ type P={id:string;sectionId:string;url:string;caption:string;location:string;dat
 type S={id:string;title:string;subtitle:string};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Real Wix seed counts (125 photos / 11 chapters) so the loading skeleton
+// shows true numbers instead of a broken "0 photos" before /api/content lands.
+const EXPECTED=[["Belize",7],["Japan",6],["France",12],["Italy",22],["Peru",9],
+["Machu Picchu",7],["Hawaii",7],["Jamaica",7],["Florida",14],["SoCal",25],
+["Miscellaneous",9]] as const;
+const EXPECTED_TOTAL=EXPECTED.reduce((a,[,n])=>a+n,0);
+const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+ aria-hidden="true"><path d={d}/></svg>);
+const ArrowLeft=()=><Ico d="M19 12H5m6-7-7 7 7 7"/>;
+const ArrowRight=()=><Ico d="M5 12h14m-6-7 7 7-7 7"/>;
+const ChevLeft=()=><Ico d="m14 6-6 6 6 6"/>;
+const ChevRight=()=><Ico d="m10 6 6 6-6 6"/>;
+const CloseIco=()=><Ico d="M6 6l12 12M18 6L6 18"/>;
+const DragIco=()=><Ico d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/>;
 
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
- const [light,setLight]=useState<P|null>(null); const [index,setIndex]=useState(false);
+ const [light,setLight]=useState<{list:P[];idx:number}|null>(null);
+ const [index,setIndex]=useState(false);
+ const [loaded,setLoaded]=useState(false); const [loadError,setLoadError]=useState(false);
+ const [previewId,setPreviewId]=useState<string|null>(null);
+ const [dragHint,setDragHint]=useState(true);
+ const lastPointer=useRef("mouse");
+ const touchStart=useRef<{x:number;y:number}|null>(null);
  const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
@@ -27,7 +48,11 @@ export default function Home(){
  const applySeg=(v:number)=>{segRef.current=v;const img=stageImgs.current[activeRef.current];
    if(img)img.style.transform=`scale(${1.14-v*.08}) translateY(${(v-.5)*-2.5}%)`};
  const setActiveSeg=(i:number,v:number)=>{activeRef.current=i;setActive(i);requestAnimationFrame(()=>applySeg(v))};
- useEffect(()=>{fetch("/api/content").then(r=>r.json()).then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[])})},[]);
+ const load=useCallback(()=>{setLoadError(false);
+   fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
+   .then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[]);setLoaded(true)})
+   .catch(()=>setLoadError(true))},[]);
+ useEffect(()=>{load()},[load]);
  useEffect(()=>{const f=()=>setTime(new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));f();const t=setInterval(f,30000);return ()=>clearInterval(t)},[]);
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
  const openSec=secs.find(s=>s.id===openId)||null;
@@ -35,7 +60,7 @@ export default function Home(){
  const clearTimers=()=>{timers.current.forEach(clearTimeout);timers.current=[]};
  const zoomIn=useCallback(()=>{clearTimers();if(reduced()){setPhase("gallery");return}
    setPhase(p=>p==="ring"?"zoom":p);timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},[]);
- const openCategory=useCallback((id:string)=>{clearTimers();setOpenId(id);
+ const openCategory=useCallback((id:string)=>{clearTimers();setOpenId(id);setDragHint(true);setPreviewId(null);
    if(reduced()){setPhase("gallery");return} setPhase("ring");
    timers.current.push(window.setTimeout(()=>{setPhase("zoom");
      timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},2400))},[]);
@@ -44,11 +69,28 @@ export default function Home(){
  useEffect(()=>()=>clearTimers(),[]);
  useEffect(()=>{document.documentElement.style.overflow=openId?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId]);
+ const openLight=useCallback((list:P[],p:P)=>
+   setLight({list,idx:Math.max(0,list.findIndex(x=>x.id===p.id))}),[]);
+ const stepLight=useCallback((d:number)=>setLight(l=>l&&l.list.length?
+   {...l,idx:(l.idx+d+l.list.length)%l.list.length}:l),[]);
+ const lightPhoto=light?light.list[light.idx]:null;
+ useEffect(()=>{if(!light||light.list.length<2)return;
+   [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
+     if(n){const im=new Image();im.src=sized(n.url,1600)}})},[light]);
+ // Touch: first tap previews the chapter (hover equivalent), second tap opens.
+ // Mouse/keyboard click opens immediately, as before.
+ const onCatClick=(sec:S,si:number)=>{
+   if(lastPointer.current==="touch"||lastPointer.current==="pen"){
+     if(previewId!==sec.id){hoverLock.current=Date.now()+6000;
+       setActiveSeg(si,.35);setPreviewId(sec.id);return}}
+   openCategory(sec.id)};
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
    if(e.key==="Escape"){if(light)setLight(null);else if(openId)closeCategory()}
+   if(light&&e.key==="ArrowLeft")stepLight(-1);
+   if(light&&e.key==="ArrowRight")stepLight(1);
    if(openId&&phase==="ring"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();zoomIn()}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
-  [light,openId,phase,closeCategory,zoomIn]);
+  [light,openId,phase,closeCategory,zoomIn,stepLight]);
  useEffect(()=>{if(reduced())return;gsap.registerPlugin(ScrollTrigger);
   const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});lenis.on("scroll",ScrollTrigger.update);
   const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
@@ -62,7 +104,7 @@ export default function Home(){
     const total=el.offsetHeight-innerHeight;if(total<=0)return;
     const prog=Math.min(1,Math.max(0,-r.top/total));const exact=prog*secs.length;
     const idx=Math.min(secs.length-1,Math.floor(exact));
-    if(Date.now()>hoverLock.current){if(idx!==activeRef.current){activeRef.current=idx;setActive(idx)}
+    if(Date.now()>hoverLock.current){if(idx!==activeRef.current){activeRef.current=idx;setActive(idx);setPreviewId(null)}
       applySeg(exact-idx)}})};
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   addEventListener("resize",onScroll);
@@ -122,18 +164,19 @@ export default function Home(){
  const ringAll=secs.map(s=>bySec(s.id)[0]).filter(Boolean) as P[];
  const ringPhotos=openPhotos.slice(0,14);
 
- return <main>
+ return <main aria-busy={!loaded}>
   <canvas ref={canvasRef} className="dust"/>
   {/* 1 — Corso: full-bleed photo, tiny top bar, serif category list right-of-center.
       Scrolling scrolls through category images; click a title to enter. */}
   <section ref={showcaseRef} className="showcase corso"
-    style={{height:`${Math.max(secs.length,1)*95+40}vh`}} aria-label="Photography categories">
+    style={{height:`${Math.max(secs.length||EXPECTED.length,1)*95+40}vh`}} aria-label="Photography categories">
     <div className="stage">
       {secs.map((s,si)=>{if(Math.abs(si-active)>1)return null;const hero=bySec(s.id)[0];return (
         <div key={s.id} className={`stage-bg${si===active?" on":""}`} aria-hidden={si!==active}>
           {hero&&<img ref={el=>{stageImgs.current[si]=el}} src={sized(hero.url,1600)} alt=""
             decoding="async" fetchPriority={si===active?"high":"low"}/>}
           <div className="corso-veil"/></div>)})}
+      {!loaded&&<div className="stage-skeleton" aria-hidden="true"/>}
       <div className="corso-top">
         <span>Sabrina Do. Photographer. New York</span>
         <span className="corso-nav"><button onClick={()=>document.getElementById("work")?.scrollIntoView({behavior:"smooth"})}>Work</button>,{" "}
@@ -142,17 +185,34 @@ export default function Home(){
         <span><a href="https://www.instagram.com/sabrinaa.do">Instagram</a>. <a href="mailto:sabpdo@gmail.com">Email</a></span>
       </div>
       <ul className="cat-list corso-list">
-        {secs.map((s,si)=>(
+        {!loaded?EXPECTED.map(([title,count],si)=>(
+          <li key={title} className={si===0?"cat-skel on":"cat-skel"} aria-hidden="true">
+            <span className="skel-bar"/><span>{title}</span>
+            <span className="cat-skel-count">{count} photos</span></li>))
+        :secs.map((s,si)=>(
           <li key={s.id}><button className={si===active?"cat on":"cat"}
+            onPointerDown={e=>{lastPointer.current=e.pointerType||"mouse"}}
             onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
             onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
-            onClick={()=>openCategory(s.id)}
-            aria-label={`Open ${s.title}, ${bySec(s.id).length} photos`}>
+            onClick={()=>onCatClick(s,si)}
+            aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}, ${bySec(s.id).length} photos`}>
             {s.title}</button></li>))}
       </ul>
+      {loaded&&activeSec&&<button
+        className={`open-pill${previewId===activeSec.id?" previewed":""}`}
+        onClick={()=>openCategory(activeSec.id)}>
+        Open {activeSec.title} · {bySec(activeSec.id).length} photos <ArrowRight/></button>}
+      {!loaded&&loadError&&<button className="open-pill previewed" onClick={load}>
+        Couldn’t load photos — tap to retry</button>}
+      <div className="tap-hint" aria-hidden="true">
+        <span className="hint-mouse">Hover to preview · click a chapter to open</span>
+        <span className="hint-touch">Tap a chapter to preview · tap again to open</span>
+      </div>
       <button className="sound-toggle" onClick={()=>setSound(!sound)}>
         {sound?"Sound On":"Sound Off"}</button>
-      <div className="corso-count">{activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos · scroll ↓ · click to enter`:""}</div>
+      <div className="corso-count">{!loaded?(loadError?"Photos didn’t load":
+        `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
+        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos · scroll to preview`:""}</div>
     </div>
   </section>
 
@@ -168,6 +228,8 @@ export default function Home(){
       <p className="theo-intro reveal">Independent photographer in New York.
         I shoot places, people, and stage lights, start to finish.</p>
       <div className="theo-scatter">
+        {!loaded&&[0,1,2,3,4,5].map(i=>(
+          <div key={i} className={`scatter-img sc${i} skel-block`} aria-hidden="true"/>))}
         {scatter.map((p,i)=>(
           <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}>
             <img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/>
@@ -185,8 +247,9 @@ export default function Home(){
       <p className="panel-kicker">Project</p>
       <h3>{activeSec?.title||"Belize"}</h3>
       <div className="panel-meta"><span>Category<br/>Photography</span>
-        <span>Photos<br/>{activeSec?bySec(activeSec.id).length:0}</span>
+        <span>Photos<br/>{loaded?(activeSec?bySec(activeSec.id).length:0):EXPECTED[0][1]}</span>
         <span>Source<br/>Original Wix</span></div>
+      {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
         <img src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
     </div>
@@ -194,9 +257,13 @@ export default function Home(){
     <div className="panel panel-b reveal">
       <p className="theo-intro">I’m Sabrina. Travel, portraits, wildlife,
         and the small moments in between — shot on Canon, kept honest.</p>
-      <ul className="good-list">{secs.map(s=>(
+      <ul className="good-list">{!loaded?EXPECTED.map(([title,count])=>(
+        <li key={title} className="good-skel" aria-hidden="true">
+          <span className="skel-bar dark"/><span>{title}</span><span>{count}</span></li>))
+        :secs.map(s=>(
         <li key={s.id}><button onClick={()=>openCategory(s.id)}>
           {s.title}<span>{bySec(s.id).length}</span></button></li>))}</ul>
+      {!loaded&&<div className="mini-ring-skel skel-block" aria-hidden="true"/>}
       <div className="mini-ring" aria-hidden="true">
         {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
           <span key={p.id} className="mini-ring-img"
@@ -206,12 +273,13 @@ export default function Home(){
       <span className="theo-scroll">[Scroll]</span>
     </div>
     <div className="index-row">
-      <button className="index-btn" onClick={()=>setIndex(!index)}>
-        {index?"Hide index":"Index — all "+photos.length+" photos"}</button>
+      <button className="index-btn" disabled={!loaded} onClick={()=>setIndex(!index)}>
+        {!loaded?`Index — loading ${EXPECTED_TOTAL} photos`
+          :index?"Hide index":"Index — all "+photos.length+" photos"}</button>
       <a className="index-btn" href="/admin">Admin</a>
     </div>
     {index&&<section className="grid">{photos.map(p=>(
-      <figure key={p.id} onClick={()=>setLight(p)}>
+      <figure key={p.id} onClick={()=>openLight(photos,p)}>
         <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
         <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>}
   </section>
@@ -292,7 +360,8 @@ export default function Home(){
     <div className="theo-top overlay-top">
       <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
-      <button className="cat-close" onClick={closeCategory}>← All chapters</button>
+      <button className="cat-close" onClick={closeCategory} aria-label="Back to all chapters">
+        <ArrowLeft/> Back to all chapters</button>
       <span>IG&nbsp;&nbsp;EM</span>
     </div>
     {(phase==="ring"||phase==="zoom"||phase==="closing")&&
@@ -312,24 +381,48 @@ export default function Home(){
     </div>}
     {phase==="gallery"&&<div className="cat-gallery">
       <h2 className="huge gallery-huge">{openSec.title.toUpperCase()}</h2>
-      <p className="layer-sub">{openPhotos.length} photos — drag or scroll sideways, tap a photo</p>
-      <div className="stream" ref={streamRef}>{openPhotos.map((p,i)=>(
+      <p className="layer-sub">{openPhotos.length} photos — drag sideways, tap a photo to enlarge</p>
+      <div className="stream-wrap">
+      {dragHint&&openPhotos.length>1&&<div className="drag-hint" aria-hidden="true">
+        <DragIco/> Drag or swipe sideways</div>}
+      <div className="stream" ref={streamRef}
+        onScroll={e=>{if(e.currentTarget.scrollLeft>24)setDragHint(false)}}
+        onPointerDown={()=>setDragHint(false)}>{openPhotos.map((p,i)=>(
         <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
-          onClick={()=>setLight(p)}>
+          onClick={()=>openLight(openPhotos,p)}>
           <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
           <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
-        </button>))}</div>
+        </button>))}</div></div>
       <section className="grid cat-grid">{openPhotos.map(p=>(
-        <figure key={p.id} onClick={()=>setLight(p)}>
+        <figure key={p.id} onClick={()=>openLight(openPhotos,p)}>
           <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
           <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>
-      <button className="back-btn" onClick={closeCategory}>← Back to all chapters</button>
+      <button className="back-btn" onClick={closeCategory}><ArrowLeft/> Back to all chapters</button>
     </div>}
   </div>}
 
-  {light&&<div className="lightbox" onClick={()=>setLight(null)}>
-    <span className="close">Close</span>
-    <img src={light.url} alt={light.caption}/>
-    <p>{light.caption}{meta(light)?` — ${meta(light)}`:""}</p></div>}
+  {light&&lightPhoto&&<div className="lightbox" role="dialog" aria-modal="true"
+    aria-label={`${lightPhoto.caption}, photo ${light.idx+1} of ${light.list.length}`}
+    onClick={()=>setLight(null)}
+    onTouchStart={e=>{const t=e.touches[0];touchStart.current={x:t.clientX,y:t.clientY}}}
+    onTouchEnd={e=>{const a=touchStart.current;touchStart.current=null;if(!a)return;
+      const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;
+      if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy))stepLight(dx<0?1:-1)}}>
+    <span className="lb-counter" aria-live="polite">{light.idx+1} / {light.list.length}</span>
+    <button className="lb-close" onClick={e=>{e.stopPropagation();setLight(null)}}
+      aria-label="Close photo viewer"><CloseIco/> Close</button>
+    {light.list.length>1&&<>
+      <button className="lb-nav lb-prev" aria-label="Previous photo"
+        onClick={e=>{e.stopPropagation();stepLight(-1)}}><ChevLeft/></button>
+      <button className="lb-nav lb-next" aria-label="Next photo"
+        onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
+    <img key={lightPhoto.id} src={sized(lightPhoto.url,1600)} alt={lightPhoto.caption}
+      onClick={e=>e.stopPropagation()} draggable={false}/>
+    <p onClick={e=>e.stopPropagation()}>
+      {lightPhoto.caption}{meta(lightPhoto)?` — ${meta(lightPhoto)}`:""}</p>
+    {light.list.length>1&&<span className="lb-hint">
+      <span className="hint-mouse">Arrow keys or buttons to browse · Esc to close</span>
+      <span className="hint-touch">Swipe to browse · tap outside to close</span></span>}
+  </div>}
  </main>;
 }

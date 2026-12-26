@@ -13,3 +13,11 @@ Seed: ONLY her OG Wix photos — 125 photos, 11 sections (Belize, Japan, France,
 - DATABASE_URL — Neon Postgres (tables sabrina_photo_sections/photos, seeded on first read)
 - BLOB_READ_WRITE_TOKEN — from Vercel Storage → Blob store connected to project
 Without these: public site works from seed; login/upload/edits return setup instructions (no fake persistence).
+## Private pool (admin)
+Photos with `section_id IS NULL` are unassigned: stored in the admin
+**Private pool**, excluded from the public site/API/Selected strip.
+In Rearrange, drag a photo onto a section or the pool in the list to move
+it between lists (drag within a list reorders, pool included); Copy +
+Paste (buttons or Ctrl/⌘+C / Ctrl/⌘+V) duplicates photos into a section or
+the pool; uploads while viewing the pool stay private; deleting a section
+moves its photos to the pool instead of deleting them.

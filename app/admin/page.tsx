@@ -1,9 +1,8 @@
 "use client";
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import "../globals.css";
-
-type Sec={id:string;title:string;subtitle:string;sort?:number;coverX?:number;coverY?:number;coverZoom?:number};
-type Photo={id:string;sectionId:string;url:string;caption:string;location:string;date:string;sort?:number;favorite?:boolean;hidden?:boolean};
+import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
+import type {Photo,Section as Sec} from "../../lib/pool";
 type Pending={file:File;url:string;caption:string;location:string};
 type Mode="normal"|"select"|"edit";
 type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
@@ -43,6 +42,12 @@ const PencilIco=()=><Ico d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1L4.5 15.5z"/>
 const ChevDownIco=()=><Ico d="m6 9 6 6 6-6"/>;
 const MoveIco=()=><Ico d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>;
 const ExternalIco=()=><Ico d="M14 4h6v6M20 4l-9 9M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/>;
+const LockIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg>);
+const PasteIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6H9z"/></svg>);
 const heart=(filled:boolean)=>(<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5C6 16.5 3 13.2 3 9.6 3 6.8 5.1 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 18.9 5 21 6.8 21 9.6c0 3.6-3 6.9-9 10.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"/></svg>);
 
 export default function Admin(){
@@ -72,6 +77,10 @@ export default function Admin(){
  const [crop,setCrop]=useState({x:50,y:50,zoom:1});
  const cropDrag=useRef<{x:number;y:number;cx:number;cy:number;w:number;h:number}|null>(null);
  const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
+ const [clip,setClip]=useState<string[]|null>(null);
+ const [dropTarget,setDropTarget]=useState<string|null>(null);
+ const [focusId,setFocusId]=useState<string|null>(null);
+ const selRef=useRef(sel); selRef.current=sel;
  const ghostRef=useRef<HTMLDivElement>(null);
  const draftPhotosRef=useRef<typeof draftPhotos>(null); draftPhotosRef.current=draftPhotos;
  const draftSecsRef=useRef<typeof draftSecs>(null); draftSecsRef.current=draftSecs;
@@ -83,11 +92,13 @@ export default function Admin(){
  const undoTimer=useRef<any>(null); const longPress=useRef<any>(null);
 
  const say=(m:string)=>{if(!m)return;setToast(m);setTimeout(()=>setToast(""),3600)};
+ const keepSel=(d:any)=>(s:string)=>
+   s&&(s===POOL_ID||d.sections.some((x:Sec)=>x.id===s))?s:(d.sections[0]?.id||"");
  const load=async()=>{const r=await fetch("/api/content");const d=await r.json();
-   setData(d);setSel(s=>s&&d.sections.some((x:Sec)=>x.id===s)?s:(d.sections[0]?.id||""))};
+   setData(d);setSel(keepSel(d))};
  const loadAdmin=async()=>{const r=await fetch("/api/admin/content");
    if(r.ok){const d=await r.json();setData(d);
-     setSel(s=>s&&d.sections.some((x:Sec)=>x.id===s)?s:(d.sections[0]?.id||""));return true}return false};
+     setSel(keepSel(d));return true}return false};
  useEffect(()=>{load()},[]);
  const loadInquiries=async()=>{const r=await fetch("/api/admin/inquiries");
    if(r.ok){const d=await r.json();setInquiries(d.inquiries||[])}};
@@ -109,13 +120,17 @@ export default function Admin(){
    else say(d.error||"Something went wrong");return null}
 
  const secs=data?.sections||[]; const photos=data?.photos||[];
- const secPhotos=(id:string)=>photos.filter(p=>p.sectionId===id);
+ const poolPhotos=photos.filter(p=>!p.sectionId);
+ const isPool=sel===POOL_ID;
+ const secPhotos=(id:string)=>id===POOL_ID?poolPhotos:photos.filter(p=>p.sectionId===id);
+ const listTitle=(id:string)=>id===POOL_ID?POOL_TITLE:(secs.find(s=>s.id===id)?.title||"section");
  const orderedSecs:Sec[]=mode==="edit"&&draftSecs
    ?draftSecs.map(id=>secs.find(s=>s.id===id)).filter(Boolean) as Sec[]:secs;
  const basePhotos:Photo[]=mode==="edit"&&draftPhotos&&draftPhotos[sel]
    ?draftPhotos[sel].map(id=>photos.find(p=>p.id===id)).filter(Boolean) as Photo[]:secPhotos(sel);
  const current=secs.find(s=>s.id===sel);
- const coverId=secPhotos(sel).find(p=>!p.hidden)?.id;
+ const currentTitle=isPool?POOL_TITLE:(current?.title||"");
+ const coverId=isPool?undefined:secPhotos(sel).find(p=>!p.hidden)?.id;
  let visible=basePhotos.filter(p=>{
    if(filter==="favorites"&&!p.favorite)return false;
    if(filter==="hidden"&&!p.hidden)return false;
@@ -130,18 +145,21 @@ export default function Admin(){
  function enterEdit(){
    setQuery("");setFilter("all");setSortBy("manual");setSelected(new Set());
    setDraftSecs(secs.map(s=>s.id));
-   const dp:Record<string,string[]>={};secs.forEach(s=>dp[s.id]=secPhotos(s.id).map(p=>p.id));
+   const dp:Record<string,string[]>={[POOL_ID]:poolPhotos.map(p=>p.id)};
+   secs.forEach(s=>dp[s.id]=secPhotos(s.id).map(p=>p.id));
    setDraftPhotos(dp);setMode("edit")}
  function cancelEdit(){setDraftSecs(null);setDraftPhotos(null);setMode("normal");say("Rearranging cancelled")}
  async function doneEdit(){
    if(!draftSecs||!draftPhotos){setMode("normal");return}
    const secChanged=draftSecs.join()!==secs.map(s=>s.id).join();
-   const changedSecs=secs.filter(s=>(draftPhotos[s.id]||[]).join()!==secPhotos(s.id).map(p=>p.id).join());
+   const changedLists=[POOL_ID,...secs.map(s=>s.id)]
+     .filter(id=>(draftPhotos[id]||[]).join()!==secPhotos(id).map(p=>p.id).join());
    if(secChanged){if(!await act("reorderSections",{sections:draftSecs.map((id,i)=>({id,sort:i}))},""))return}
-   for(const s of changedSecs){
-     if(!await act("reorderPhotos",{photos:draftPhotos[s.id].map((id,i)=>({id,sort:i,sectionId:s.id}))},""))return}
+   for(const listId of changedLists){
+     if(!await act("reorderPhotos",{photos:(draftPhotos[listId]||[])
+       .map((id,i)=>({id,sort:i,sectionId:toSectionId(listId)}))},""))return}
    setDraftSecs(null);setDraftPhotos(null);setMode("normal");
-   say(secChanged||changedSecs.length?"Order saved":"No changes")}
+   say(secChanged||changedLists.length?"Order saved":"No changes")}
  const captureFlip=(kind:string)=>{
    const map=kind==="photo"?photoEls.current:secEls.current;const rects=new Map<string,DOMRect>();
    map.forEach((el,id)=>rects.set(id,el.getBoundingClientRect()));flipRef.current={kind,rects}};
@@ -155,16 +173,30 @@ export default function Admin(){
        {duration:340,easing:"cubic-bezier(.22,1.35,.36,1)"})})});
  function moveDraft(kind:string,id:string,toIndex:number){
    if(kind==="photo"&&draftPhotosRef.current){
-     const list=[...(draftPhotosRef.current[sel]||[])];const a=list.indexOf(id);
+     const cur=selRef.current;
+     const list=[...(draftPhotosRef.current[cur]||[])];const a=list.indexOf(id);
      if(a<0||a===toIndex)return;captureFlip("photo");
      list.splice(a,1);list.splice(toIndex,0,id);
-     const next={...draftPhotosRef.current,[sel]:list};
+     const next={...draftPhotosRef.current,[cur]:list};
      draftPhotosRef.current=next;setDraftPhotos(next);
    }else if(kind==="section"&&draftSecsRef.current){
      const list=[...draftSecsRef.current];const a=list.indexOf(id);
      if(a<0||a===toIndex)return;captureFlip("section");
      list.splice(a,1);list.splice(toIndex,0,id);
      draftSecsRef.current=list;setDraftSecs(list)}}
+ // Dragging a photo onto a section / pool card in the list moves it to that
+ // list (appended) and opens the list so it can be positioned in the grid.
+ // Nothing persists until Done; Cancel reverts every list.
+ function transferDraft(photoId:string,target:string){
+   const dp=draftPhotosRef.current;if(!dp)return;
+   const from=selRef.current;if(from===target)return;
+   const next={...dp,
+     [from]:(dp[from]||[]).filter(x=>x!==photoId),
+     [target]:[...(dp[target]||[]).filter(x=>x!==photoId),photoId]};
+   draftPhotosRef.current=next;setDraftPhotos(next);
+   selRef.current=target;setSel(target);setDropTarget(null);
+   flipRef.current=null;
+   say(`Moved to ${listTitle(target)} — keep dragging to position it, Done saves`)}
  function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent){
    if(mode!=="edit")return;
    if(e.pointerType==="mouse"&&e.button!==0)return;
@@ -173,9 +205,17 @@ export default function Admin(){
    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
    const st={active:false,sx:e.clientX,sy:e.clientY,timer:0 as any,raf:0,
      tx:e.clientX-grabX,ty:e.clientY-grabY,cx:e.clientX-grabX,cy:e.clientY-grabY,
-     rects:new Map<string,DOMRect>(),rectsDirty:true,lastSwap:0};
-   const captureRects=()=>{const map=kind==="photo"?photoEls.current:secEls.current;
-     st.rects.clear();map.forEach((node,tid)=>st.rects.set(tid,node.getBoundingClientRect()));
+     rects:new Map<string,DOMRect>(),secRects:new Map<string,DOMRect>(),
+     rectsDirty:true,lastSwap:0,hoverTarget:null as string|null,hoverTimer:0 as any};
+   const captureRects=()=>{
+     st.rects.clear();st.secRects.clear();
+     if(kind==="photo"){
+       photoEls.current.forEach((node,tid)=>st.rects.set(tid,node.getBoundingClientRect()));
+       secEls.current.forEach((node,tid)=>st.secRects.set(tid,node.getBoundingClientRect()));
+     }else{
+       secEls.current.forEach((node,tid)=>{if(tid!==POOL_ID)
+         st.rects.set(tid,node.getBoundingClientRect())});
+     }
      st.rectsDirty=false};
    const tick=()=>{if(!st.active)return;
      const k=reduced?1:.34; // spring-ish follow; transform only, no reflow
@@ -202,7 +242,22 @@ export default function Admin(){
      st.tx=ev.clientX-grabX;st.ty=ev.clientY-grabY;
      if(ev.clientY<70)window.scrollBy(0,-12);else if(ev.clientY>innerHeight-70)window.scrollBy(0,12);
      if(st.rectsDirty)captureRects();
-     const list=kind==="photo"?(draftPhotosRef.current?.[sel]||[]):(draftSecsRef.current||[]);
+     if(kind==="photo"){
+       // Hovering a different section / the pool card: highlight it, and
+       // after a short dwell move the photo there (so merely passing over
+       // the list while reordering doesn't transfer anything).
+       let hover:string|null=null;
+       st.secRects.forEach((b,tid)=>{if(tid!==selRef.current&&
+         ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom)hover=tid});
+       if(hover!==st.hoverTarget){
+         clearTimeout(st.hoverTimer);st.hoverTarget=hover;setDropTarget(hover);
+         if(hover){const target=hover;
+           st.hoverTimer=setTimeout(()=>{if(st.active&&st.hoverTarget===target){
+             st.hoverTarget=null;transferDraft(id,target);st.rectsDirty=true;
+             st.lastSwap=performance.now()}},450)}}
+       if(hover)return;
+     }
+     const list=kind==="photo"?(draftPhotosRef.current?.[selRef.current]||[]):(draftSecsRef.current||[]);
      st.rects.forEach((b,tid)=>{if(tid===id)return;
        if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom){
          const now=performance.now();
@@ -210,7 +265,8 @@ export default function Admin(){
          st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid));
          st.rectsDirty=true}})};
 
-   const up=()=>{clearTimeout(st.timer);cleanup();
+   const up=()=>{clearTimeout(st.timer);clearTimeout(st.hoverTimer);
+     setDropTarget(null);cleanup();
      if(st.active){suppressClick.current=Date.now();setDrag(null)}};
    const cleanup=()=>{cancelAnimationFrame(st.raf);
      document.body.classList.remove("is-dragging");
@@ -233,6 +289,37 @@ export default function Admin(){
    setSelected(prev=>{const n=new Set(prev);
      paint.current!.add?n.add(p.id):n.delete(p.id);return n})}
  const clearSel=()=>{setSelected(new Set());lastPick.current=null};
+
+ /* ---------- copy / paste ---------- */
+ function copyPhotos(list:Photo[]){
+   if(!list.length)return;
+   setClip(list.map(p=>p.id));
+   say(`Copied ${list.length} photo${list.length>1?"s":""} — open a section or the ${POOL_TITLE} and paste`)}
+ async function pastePhotos(){
+   if(!clip?.length||busy)return;
+   if(mode==="edit"){say("Finish rearranging first (Done or Cancel), then paste");return}
+   const before=new Set(photos.map(p=>p.id));
+   const d=await act("duplicatePhotos",
+     {ids:clip,targetSectionId:toSectionId(sel),keepCaption:true},
+     `Pasted ${clip.length} photo${clip.length>1?"s":""} into ${currentTitle}`);
+   if(d){const fresh=d.photos.filter((p:Photo)=>!before.has(p.id));
+     if(fresh.length){setSelected(new Set(fresh.map((p:Photo)=>p.id)));
+       setMode("select");lastPick.current=fresh[0].id}}}
+ useEffect(()=>{
+   const h=(e:KeyboardEvent)=>{
+     if(!(e.metaKey||e.ctrlKey)||e.altKey)return;
+     const t=e.target as HTMLElement|null;
+     if(t&&(t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable))return;
+     const key=e.key.toLowerCase();
+     if(key==="c"){
+       if(window.getSelection()?.toString())return; // real text copy wins
+       const list=selected.size?selPhotos
+         :modal?[modal]
+         :focusId?photos.filter(p=>p.id===focusId):[];
+       if(list.length){e.preventDefault();copyPhotos(list)}}
+     if(key==="v"&&clip?.length){e.preventDefault();void pastePhotos()}};
+   window.addEventListener("keydown",h);
+   return()=>window.removeEventListener("keydown",h)});
 
  /* ---------- bulk + undo ---------- */
  function offerUndo(deleted:Photo[],label:string){
@@ -265,7 +352,8 @@ export default function Admin(){
    const imgs=Array.from(files).filter(f=>f.type.startsWith("image/"));
    if(!imgs.length){say("Those weren't image files");return}
    setPending(p=>[...p,...imgs.map(f=>({file:f,url:URL.createObjectURL(f),
-     caption:f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "),location:current?.title||""}))]);
+     caption:f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "),
+     location:isPool?"":(current?.title||"")}))]);
    say(imgs.length+" photo"+(imgs.length>1?"s":"")+" ready — check captions, then Save")}
  async function savePending(){
    if(!sel){say("Pick a section first");return} setBusy(true);let n=0;
@@ -273,11 +361,12 @@ export default function Admin(){
      const fd=new FormData();fd.append("file",p.file);
      const r=await fetch("/api/admin/upload",{method:"POST",body:fd});const d=await r.json();
      if(!r.ok){say(d.error||"Upload failed");setBusy(false);return}
-     const ok=await act("addPhoto",{id:crypto.randomUUID(),sectionId:sel,url:d.url,
+     const ok=await act("addPhoto",{id:crypto.randomUUID(),sectionId:toSectionId(sel),url:d.url,
        caption:p.caption,location:p.location,date:"",sort:Date.now()%1000000+n},"");
      if(!ok){setBusy(false);return} n++}
    setPending([]);setBusy(false);await loadAdmin();
-   say(n+" photo"+(n>1?"s":"")+" added to "+(current?.title||"section"))}
+   say(n+" photo"+(n>1?"s":"")+" added to "+currentTitle+
+     (isPool?" — not shown on the site":""))}
  async function createSection(){
    const t=newTitle.trim();if(!t){say("Type a section name first");return}
    const id=t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+(Date.now()%10000);
@@ -289,11 +378,13 @@ export default function Admin(){
    setSecMenu(null);
    setConfirmDlg({title:`Delete “${sec.title}”?`,
      body:list.length
-       ?`This deletes the section and its ${list.length} photo${list.length===1?"":"s"}. The photos are removed too. This can't be undone.`
+       ?`This deletes the section. Its ${list.length} photo${list.length===1?"":"s"} move to the ${POOL_TITLE} — kept private, not shown on the site, and ready to drag into another section.`
        :"This deletes the empty section. This can't be undone.",
      label:"Delete section",run:()=>{void (async()=>{
-       const d=await act("deleteSection",{id:sec.id},"Section deleted");
-       if(d)setSel(d.sections[0]?.id||"")})()}})}
+       const d=await act("deleteSection",{id:sec.id},list.length
+         ?`Section deleted — ${list.length} photo${list.length===1?"":"s"} moved to the ${POOL_TITLE}`
+         :"Section deleted");
+       if(d)setSel(list.length?POOL_ID:(d.sections[0]?.id||""))})()}})}
  function openSecMenu(sec:Sec,x:number,y:number){
    setSel(sec.id);
    setSecMenu({id:sec.id,
@@ -302,13 +393,14 @@ export default function Admin(){
 
  /* ---------- modal ---------- */
  function openModal(p:Photo){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
-   setMSec(p.sectionId);setMFav(!!p.favorite);setMHid(!!p.hidden)}
+   setMSec(p.sectionId??POOL_ID);setMFav(!!p.favorite);setMHid(!!p.hidden)}
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
    setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null)}};
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
-     date:modal.date||"",sectionId:mSec,favorite:mFav,hidden:mHid},"Caption saved");
+     date:modal.date||"",sectionId:toSectionId(mSec),favorite:mFav,hidden:mHid},
+     mSec===POOL_ID&&modal.sectionId?`Moved to the ${POOL_TITLE} — off the site`:"Caption saved");
    if(d)setModal(null)}
 
  if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
@@ -331,6 +423,7 @@ export default function Admin(){
     <div><p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
       <h1>Photo admin</h1>
       <p className="admin-sub">{photos.length} photos · {secs.length} sections
+        {poolPhotos.length?` · ${poolPhotos.length} in ${POOL_TITLE.toLowerCase()}`:""}
         {photos.some(p=>p.hidden)?` · ${photos.filter(p=>p.hidden).length} hidden`:""}
         {photos.some(p=>p.favorite)?` · ${photos.filter(p=>p.favorite).length} favorites`:""}</p></div>
     <div className="main-actions">
@@ -346,15 +439,29 @@ export default function Admin(){
   </header>
 
   {mode==="edit"&&<div className="edit-bar">
-    <b>Rearranging</b><span>Drag photos or sections into place
+    <b>Rearranging</b><span>Drag photos to reorder, or hold a photo over a
+      section or the {POOL_TITLE} in the list to move it there
       {typeof window!=="undefined"&&matchMedia("(pointer:coarse)").matches?" — press and hold a photo, then drag":""}.
-      Arrow keys work too. Done saves, Cancel reverts.</span></div>}
+      Arrow keys reorder too. Done saves, Cancel reverts.</span></div>}
 
   <div className="admin-layout">
    <aside className="admin-side">
     <div className="side-head"><h2>Sections</h2>
       <span>{mode==="edit"?"drag to reorder":secs.length+" albums"}</span></div>
-    <div className="sec-list" role="listbox" aria-label="Sections">
+    <div className="sec-list" role="listbox" aria-label="Sections and private pool">
+    <div
+        ref={el=>{el?secEls.current.set(POOL_ID,el):secEls.current.delete(POOL_ID)}}
+        tabIndex={0} role="button" aria-pressed={isPool}
+        aria-label={`${POOL_TITLE}, ${poolPhotos.length} unassigned photos, not shown on the site`}
+        onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSel(POOL_ID)}}}
+        className={"sec-card pool-card"+(isPool?" on":"")+(dropTarget===POOL_ID?" drop-hover":"")}
+        onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(POOL_ID)}}>
+        <span className="sec-empty pool-thumb"><LockIco/></span>
+        <span className="sec-meta"><b>{POOL_TITLE}</b>
+          <small>{mode==="edit"?"drop photos here to unassign"
+            :`${poolPhotos.length} unassigned · off site`}</small></span>
+        {isPool&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
+      </div>
     {orderedSecs.map(s=>{const ps=secPhotos(s.id);const cover=ps.find(p=>!p.hidden)||ps[0];return (
       <div key={s.id}
         ref={el=>{el?secEls.current.set(s.id,el):secEls.current.delete(s.id)}}
@@ -376,7 +483,7 @@ export default function Admin(){
           if(!draftSecs)return;const i=draftSecs.indexOf(s.id);
           if(e.key==="ArrowUp"&&i>0){e.preventDefault();moveDraft("section",s.id,i-1)}
           if(e.key==="ArrowDown"&&i<draftSecs.length-1){e.preventDefault();moveDraft("section",s.id,i+1)}}}
-        className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")}
+        className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")+(dropTarget===s.id?" drop-hover":"")}
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(s.id)}}>
         {cover?<img src={cover.url} alt="" draggable={false} style={{objectPosition:`${s.coverX??50}% ${s.coverY??50}%`,transform:`scale(${s.coverZoom??1})`,transformOrigin:`${s.coverX??50}% ${s.coverY??50}%`}}/>:<span className="sec-empty"><CoverIco/></span>}
         <span className="sec-meta"><b>{s.title}</b><small>{ps.length} photos</small></span>
@@ -394,16 +501,28 @@ export default function Admin(){
    </aside>
 
    <main className="admin-main">
-    {current&&<>
+    {(current||isPool)&&<>
     <div className="main-head">
-      <h2>{current.title}</h2>
-      {mode!=="edit"&&<div className="main-actions">
+      <h2>{currentTitle}</h2>
+      {mode!=="edit"&&current&&<div className="main-actions">
         <button className="btn-ghost" onClick={()=>{setRenameVal(current.title);setRenameOpen(true)}}><PencilIco/> Rename</button>
         <button className="btn-danger" onClick={()=>confirmDeleteSection(current)}><TrashIco/> Delete section</button>
       </div>}
     </div>
+    {isPool&&mode!=="edit"&&<p className="pool-note"><LockIco/>
+      <span>Unassigned photos live here. They are <b>not shown anywhere on
+      the public site</b> — not in chapters, Selected, or search. Drag them
+      into a section in Rearrange, copy &amp; paste them into one, or upload
+      straight here to keep new photos private.</span></p>}
+    {clip&&clip.length>0&&mode!=="edit"&&<div className="paste-bar">
+      <span className="paste-label"><CopyIco/> {clip.length} photo{clip.length>1?"s":""} copied</span>
+      <button className="btn-primary" disabled={busy} onClick={pastePhotos}>
+        <PasteIco/> Paste into {currentTitle}</button>
+      <button className="btn-ghost" onClick={()=>setClip(null)}>Clear</button>
+      <span className="paste-hint">or press Ctrl/⌘+V</span>
+    </div>}
 
-    {mode!=="edit"&&<div className="subtitle-editor">
+    {mode!=="edit"&&current&&<div className="subtitle-editor">
       <label>Chapter subtitle
         <input value={subVal} maxLength={240}
           placeholder="e.g. A week on the reef, and the light that came with it"
@@ -418,7 +537,7 @@ export default function Admin(){
         Leave blank to hide it.</span>
     </div>}
 
-    {mode!=="edit"&&(()=>{const cover=secPhotos(sel).find(x=>!x.hidden)||secPhotos(sel)[0];
+    {mode!=="edit"&&current&&(()=>{const cover=secPhotos(sel).find(x=>!x.hidden)||secPhotos(sel)[0];
       if(!cover)return null;
       const dirty=Math.abs(crop.x-(current.coverX??50))>.01||
         Math.abs(crop.y-(current.coverY??50))>.01||
@@ -498,15 +617,15 @@ export default function Admin(){
     </div>}
 
     {mode==="normal"&&<div className={"dropzone"+(dragOver?" over":"")} role="button" tabIndex={0}
-      aria-label={`Add photos to ${current.title}`}
+      aria-label={`Add photos to ${currentTitle}`}
       onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileRef.current?.click()}}}
       onDragOver={e=>{e.preventDefault();setDragOver(true)}}
       onDragLeave={()=>setDragOver(false)}
       onDrop={e=>{e.preventDefault();setDragOver(false);pickFiles(e.dataTransfer.files)}}
       onClick={()=>fileRef.current?.click()}>
       <span className="drop-icon"><PlusIco/></span>
-      <b>Add photos to {current.title}</b>
-      <span>Drag and drop here, or click to choose from your computer</span>
+      <b>Add photos to {isPool?`the ${POOL_TITLE.toLowerCase()}`:currentTitle}</b>
+      <span>{isPool?"They stay private until you move them into a section. ":""}Drag and drop here, or click to choose from your computer</span>
       <input ref={fileRef} type="file" accept="image/*" multiple hidden
         onChange={e=>{if(e.target.files)pickFiles(e.target.files);e.target.value=""}}/>
     </div>}
@@ -524,7 +643,7 @@ export default function Admin(){
         </div>))}
       <div className="pending-actions">
         <button className="btn-primary" onClick={savePending} disabled={busy}>
-          {busy?"Saving…":"Save "+pending.length+" photo"+(pending.length>1?"s":"")+" to "+current.title}</button>
+          {busy?"Saving…":"Save "+pending.length+" photo"+(pending.length>1?"s":"")+" to "+currentTitle}</button>
         <button className="btn-ghost" onClick={()=>setPending([])}>Cancel</button>
       </div>
     </div>}
@@ -532,7 +651,7 @@ export default function Admin(){
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
       <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag across photos to paint-select":" click a photo to edit its caption"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
-      ?<p className="admin-empty">No photos in {current.title} yet — add some above.</p>
+      ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here in Rearrange.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} in Rearrange.`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
         <button className="btn-ghost" onClick={()=>{setQuery("");setFilter("all")}}>Clear search &amp; filter</button></p>)}
     <div className="photo-grid" onPointerUp={()=>paint.current=null}>
@@ -544,7 +663,8 @@ export default function Admin(){
           tabIndex={0} role="button"
           aria-label={mode==="select"?`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`:`Edit ${p.caption||"photo"}`}
           aria-pressed={mode==="select"?isSel:undefined}
-          className={(isSel?"picked ":"")+(drag?.id===p.id?"drag-slot ":"")+(p.hidden?"is-hidden":"")}
+          className={(isSel?"picked ":"")+(drag?.id===p.id?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}
+          onFocus={()=>setFocusId(p.id)}
           onPointerDown={e=>{
             if(mode==="edit")startDrag("photo",p.id,p.url,p.caption,e);
             else if(mode==="select"&&e.pointerType==="mouse"){
@@ -567,8 +687,15 @@ export default function Admin(){
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
             {mode==="select"&&<span className={"pick-badge"+(isSel?" on":"")}>{isSel?<CheckIco/>:""}</span>}
             {p.id===coverId&&mode!=="edit"&&<span className="cover-badge">Cover</span>}
-            {p.hidden&&<span className="hidden-badge">Hidden</span>}
+            {isPool&&mode!=="edit"
+              ?<span className="hidden-badge pool-badge"><LockIco/> Private</span>
+              :p.hidden&&<span className="hidden-badge">Hidden</span>}
             {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
+            {mode==="normal"&&<button type="button" className="tile-copy"
+              aria-label={`Copy photo ${p.caption||"Untitled"}`}
+              title="Copy photo (paste into a section or the pool)"
+              onPointerDown={e=>e.stopPropagation()}
+              onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>}
             {mode==="normal"&&<button type="button" className="tile-delete"
               aria-label={`Delete photo ${p.caption||"Untitled"}`}
               title="Delete photo"
@@ -636,7 +763,17 @@ export default function Admin(){
         onClick={()=>setMoveOpen(o=>!o)}><MoveIco/> Move to <ChevDownIco/></button>
       {moveOpen&&<>
         <span className="menu-scrim" onClick={()=>setMoveOpen(false)}/>
-        <span className="move-menu" role="listbox" aria-label="Move selected to section">
+        <span className="move-menu" role="listbox" aria-label="Move selected to section or private pool">
+          <button role="option" aria-selected={isPool}
+            className={"move-item"+(isPool?" on":"")}
+            onClick={async()=>{setMoveOpen(false);
+              if(await act("bulkMove",{ids:[...selected],sectionId:null},
+                `Moved ${selected.size} to the ${POOL_TITLE} — off the site`))clearSel()}}>
+            <span className="move-thumb-empty pool-thumb"><LockIco/></span>
+            <span className="move-name">{POOL_TITLE}</span>
+            <span className="move-count">{poolPhotos.length}</span>
+            {isPool&&<CheckIco/>}
+          </button>
           {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
             <button key={sec.id} role="option" aria-selected={sec.id===sel}
               className={"move-item"+(sec.id===sel?" on":"")}
@@ -659,6 +796,8 @@ export default function Admin(){
       const hid=!selPhotos.every(p=>p.hidden);
       await act("bulkHidden",{ids:[...selected],hidden:hid},hid?"Hidden from site":"Shown on site")}}>
       {selPhotos.length&&selPhotos.every(p=>p.hidden)?<><EyeIco/> Show</>:<><EyeOffIco/> Hide</>}</button>
+    <button className="btn-ghost" disabled={!selected.size}
+      onClick={()=>copyPhotos(selPhotos)}><CopyIco/> Copy</button>
     <button className="btn-ghost" disabled={!selected.size||busy} onClick={async()=>{
       if(await act("duplicatePhotos",{ids:[...selected]},`Duplicated ${selected.size}`))clearSel()}}><CopyIco/> Duplicate</button>
     <button className="btn-ghost" disabled={!selected.size} onClick={()=>download(selPhotos)}><DownloadIco/> Download</button>
@@ -683,6 +822,12 @@ export default function Admin(){
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
         <div className="field-label" id="modal-section-label">Section</div>
         <div className="sec-chips" role="radiogroup" aria-labelledby="modal-section-label">
+          <button role="radio" aria-checked={mSec===POOL_ID}
+            className={"sec-chip pool-chip"+(mSec===POOL_ID?" on":"")} onClick={()=>setMSec(POOL_ID)}>
+            <span className="move-thumb-empty pool-thumb"><LockIco/></span>
+            <span>{POOL_TITLE}</span><small>{poolPhotos.length}</small>
+            {mSec===POOL_ID&&<CheckIco/>}
+          </button>
           {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
             <button key={sec.id} role="radio" aria-checked={mSec===sec.id}
               className={"sec-chip"+(mSec===sec.id?" on":"")} onClick={()=>setMSec(sec.id)}>
@@ -700,8 +845,9 @@ export default function Admin(){
           <button className="btn-ghost" onClick={()=>setModal(null)}>Cancel</button>
         </div>
         <div className="modal-more">
-          <button className="btn-ghost" disabled={busy} onClick={async()=>{
-            if(await act("setCover",{id:modal.id,sectionId:modal.sectionId},"Set as section cover"))setModal(null)}}><CoverIco/> Set as cover</button>
+          {modal.sectionId&&<button className="btn-ghost" disabled={busy} onClick={async()=>{
+            if(await act("setCover",{id:modal.id,sectionId:modal.sectionId},"Set as section cover"))setModal(null)}}><CoverIco/> Set as cover</button>}
+          <button className="btn-ghost" onClick={()=>{copyPhotos([modal]);setModal(null)}}><CopyIco/> Copy</button>
           <button className="btn-ghost" disabled={busy} onClick={async()=>{
             if(await act("duplicatePhotos",{ids:[modal.id]},"Duplicated"))setModal(null)}}><CopyIco/> Duplicate</button>
           <button className="btn-ghost" onClick={()=>download([modal])}><DownloadIco/> Download</button>

@@ -4,7 +4,7 @@ import gsap from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./globals.css";
-type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean};
+type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean};
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -202,7 +202,13 @@ export default function Home(){
    if(img)img.style.transform=`scale(${(1.14-v*.08)*zoom}) translateY(${(v-.5)*-2.5}%)`};
  const load=useCallback(()=>{setLoadError(false);
    fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
-   .then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[]);setLoaded(true)})
+   .then(d=>{const ss:S[]=d.sections||[];const ids=new Set(ss.map(s=>s.id));
+     // Defense in depth: the public API already excludes the private
+     // unassigned pool and hidden photos; never render them here either
+     // (home, gallery, modal, Selected strip all read from this list).
+     setSecs(ss);
+     setPhotos((d.photos||[]).filter((p:P)=>!p.hidden&&!!p.sectionId&&ids.has(p.sectionId)));
+     setLoaded(true)})
    .catch(()=>setLoadError(true))},[]);
  useEffect(()=>{load()},[load]);
  useEffect(()=>{const f=()=>setTime(new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));f();const t=setInterval(f,30000);return ()=>clearInterval(t)},[]);

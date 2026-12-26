@@ -1,0 +1,146 @@
+// Content queries/mutations over a tagged-template SQL function (Neon in
+// production). Kept separate from lib/store.ts so the exact production logic
+// can be exercised against a throwaway Postgres in tests.
+//
+// Pool rule: section_id IS NULL = unassigned/private pool. Public reads
+// (includePrivate=false) exclude pool photos, hidden photos, and orphans
+// whose section no longer exists.
+import {filterPublicPhotos,toSectionId} from "./pool";
+import type {Photo,Section} from "./pool";
+
+export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
+export type Seed={sections:Section[];photos:Photo[]};
+export type Content={configured:boolean;sections:Section[];photos:Photo[]};
+
+export async function ensureSchema(s:Sql){
+ await s`CREATE TABLE IF NOT EXISTS sabrina_photo_sections(id text primary key,title text,subtitle text,sort int)`;
+ await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
+ await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
+ await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+ await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_x double precision DEFAULT 50`;
+ await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_y double precision DEFAULT 50`;
+ await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_zoom double precision DEFAULT 1`;
+ await s`CREATE TABLE IF NOT EXISTS sabrina_photo_inquiries(id text primary key,kind text,name text,email text,topic text,message text,photo_id text,photo_caption text,print_size text,created_at timestamptz DEFAULT now())`;
+}
+
+const mapPhoto=(p:any):Photo=>({id:p.id,sectionId:toSectionId(p.section_id),url:p.url,
+ caption:p.caption,location:p.location,date:p.date,sort:p.sort,
+ favorite:!!p.favorite,hidden:!!p.hidden});
+const mapSection=(x:any):Section=>({id:x.id,title:x.title,subtitle:x.subtitle,sort:x.sort,
+ coverX:x.cover_x??50,coverY:x.cover_y??50,coverZoom:x.cover_zoom??1});
+
+export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promise<Content>{
+ let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
+ let ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY section_id NULLS LAST,sort`;
+ if(ph.length&&ph.every((p:any)=>String(p.id).startsWith("seed-")||p.id==="og-hero")){
+   await s`DELETE FROM sabrina_photo_photos`; await s`DELETE FROM sabrina_photo_sections`;
+   secs=[]; ph=[];
+ }
+ if(!secs.length){
+   for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
+   for(const p of seed.photos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
+   const sections=seed.sections.map(x=>({...x}));
+   const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
+   return {configured:true,sections,
+     photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
+ }
+ const sections=secs.map(mapSection);
+ const photos=ph.map(mapPhoto);
+ return {configured:true,sections,
+   photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
+}
+
+// Resolve a client-supplied section reference: pool sentinel/empty -> null,
+// a real section id -> itself, anything unknown -> null (pool) so a bad id
+// can never create a publicly-visible orphan.
+async function validSectionId(s:Sql,id:unknown):Promise<string|null>{
+ const sid=toSectionId(id);
+ if(!sid)return null;
+ const rows=await s`SELECT id FROM sabrina_photo_sections WHERE id=${sid}`;
+ return rows.length?sid:null;
+}
+async function nextSort(s:Sql,sectionId:string|null):Promise<number>{
+ const rows=await s`SELECT COALESCE(MAX(sort),-1) AS m FROM sabrina_photo_photos
+   WHERE section_id IS NOT DISTINCT FROM ${sectionId}`;
+ return Number(rows[0].m)+1;
+}
+
+export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Content>{
+ const ids:string[]=Array.isArray(p?.ids)?p.ids:[];
+ if(action==="createSection") await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${p.id},${p.title},${p.subtitle||""},${p.sort||99})`;
+ if(action==="renameSection") await s`UPDATE sabrina_photo_sections SET title=${p.title},subtitle=${p.subtitle||""} WHERE id=${p.id}`;
+ if(action==="updateSubtitle") await s`UPDATE sabrina_photo_sections SET subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
+ if(action==="updateCoverCrop"){
+   const cx=Math.min(100,Math.max(0,Number(p.x)||50));
+   const cy=Math.min(100,Math.max(0,Number(p.y)||50));
+   const cz=Math.min(2.5,Math.max(1,Number(p.zoom)||1));
+   await s`UPDATE sabrina_photo_sections SET cover_x=${cx},cover_y=${cy},cover_zoom=${cz} WHERE id=${p.id}`; }
+ if(action==="deleteSection"){
+   // Photos are not destroyed with their section: they move to the private
+   // pool (appended after anything already pooled, order preserved).
+   const offset=await nextSort(s,null);
+   await s`UPDATE sabrina_photo_photos SET section_id=NULL,sort=sort+${offset}
+     WHERE section_id=${p.id}`;
+   await s`DELETE FROM sabrina_photo_sections WHERE id=${p.id}`; }
+ if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${x.sort} WHERE id=${x.id}`;
+ if(action==="addPhoto"){
+   const sid=await validSectionId(s,p.sectionId);
+   const sort=p.sort??await nextSort(s,sid);
+   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${sid},${p.url},${p.caption||""},${p.location||""},${p.date||""},${sort},${!!p.favorite},${!!p.hidden})`; }
+ if(action==="deletePhoto") await s`DELETE FROM sabrina_photo_photos WHERE id=${p.id}`;
+ if(action==="updatePhoto"){
+   const sid=await validSectionId(s,p.sectionId);
+   await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""},location=${p.location||""},date=${p.date||""},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden} WHERE id=${p.id}`; }
+ if(action==="reorderPhotos"){
+   // One call per list (a section, or the pool with sectionId null). This is
+   // also how drags between lists persist: the destination list is rewritten
+   // with the moved photo included, the source list without it.
+   const cache=new Map<string,string|null>();
+   for(const x of p.photos){
+     const key=String(x.sectionId??"");
+     if(!cache.has(key))cache.set(key,await validSectionId(s,x.sectionId));
+     await s`UPDATE sabrina_photo_photos SET sort=${x.sort},section_id=${cache.get(key)} WHERE id=${x.id}`; } }
+ if(action==="bulkDelete") for(const id of ids) await s`DELETE FROM sabrina_photo_photos WHERE id=${id}`;
+ if(action==="bulkMove"){
+   const sid=await validSectionId(s,p.sectionId);
+   let sort=await nextSort(s,sid);
+   for(const id of ids) await s`UPDATE sabrina_photo_photos SET section_id=${sid},sort=${sort++} WHERE id=${id}`; }
+ if(action==="bulkCaption") for(const id of ids) await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""} WHERE id=${id}`;
+ if(action==="bulkLocation") for(const id of ids) await s`UPDATE sabrina_photo_photos SET location=${p.location||""} WHERE id=${id}`;
+ if(action==="bulkFavorite") for(const id of ids) await s`UPDATE sabrina_photo_photos SET favorite=${!!p.favorite} WHERE id=${id}`;
+ if(action==="bulkHidden") for(const id of ids) await s`UPDATE sabrina_photo_photos SET hidden=${!!p.hidden} WHERE id=${id}`;
+ if(action==="duplicatePhotos"){
+   // Copy/paste: targetSectionId present (a section id, or null for the
+   // pool) pastes copies there; absent duplicates in place. keepCaption
+   // pastes keep the original caption instead of appending " copy".
+   const hasTarget=p&&"targetSectionId" in p;
+   const target=hasTarget?await validSectionId(s,p.targetSectionId):undefined;
+   for(const id of ids){
+     const rows=await s`SELECT * FROM sabrina_photo_photos WHERE id=${id}`;
+     const r=rows[0]; if(!r) continue;
+     const sid=target===undefined?toSectionId(r.section_id):target;
+     const sort=await nextSort(s,sid);
+     // A copy pasted from the pool into a section shows on the site; a copy
+     // of a hidden section photo stays hidden, as does anything pooled.
+     const hidden=sid===null?!!r.hidden:(r.section_id===null?false:!!r.hidden);
+     const caption=p.keepCaption?(r.caption||""):(r.caption?r.caption+" copy":"Copy");
+     await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden)
+       VALUES(${crypto.randomUUID()},${sid},${r.url},${caption},${r.location||""},${r.date||""},${sort},${!!r.favorite},${hidden})`;
+   }
+ }
+ if(action==="restorePhotos") for(const x of p.photos||[]){
+   const sid=await validSectionId(s,x.sectionId);
+   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden)
+     VALUES(${x.id},${sid},${x.url},${x.caption||""},${x.location||""},${x.date||""},${x.sort??99},${!!x.favorite},${!!x.hidden}) ON CONFLICT DO NOTHING`; }
+ if(action==="setCover"){
+   const sid=await validSectionId(s,p.sectionId);
+   if(sid){
+     const rows=await s`SELECT * FROM sabrina_photo_photos WHERE section_id=${sid} ORDER BY sort`;
+     const list=rows.filter((r:any)=>r.id!==p.id);
+     const cover=rows.find((r:any)=>r.id===p.id);
+     if(cover){ const ordered=[cover,...list];
+       for(let i=0;i<ordered.length;i++) await s`UPDATE sabrina_photo_photos SET sort=${i} WHERE id=${ordered[i].id}`; }
+   }
+ }
+ return getContentWith(s,seed,true);
+}

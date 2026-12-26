@@ -384,3 +384,45 @@ animation:toastIn .4s cubic-bezier(.34,1.4,.4,1);max-width:92vw;text-align:cente
  .photo-grid{grid-template-columns:1fr 1fr;gap:14px}
  .admin-main{padding:18px}
 }
+
+/* Camera contact illustration + smooth hidden-scrollbar stream */
+.stream{scrollbar-width:none;-ms-overflow-style:none;overscroll-behavior-x:contain;
+cursor:grab;scroll-behavior:auto;-webkit-overflow-scrolling:touch}
+.stream::-webkit-scrollbar{display:none;width:0;height:0}
+.stream.dragging{cursor:grabbing;scroll-snap-type:none}
+.stream.dragging *{pointer-events:none}
+.stream .print img{-webkit-user-drag:none;user-select:none}
+.camera-wrap{perspective:900px;width:min(620px,100%)}
+.camera-btn{background:none;border:0;padding:0;cursor:pointer;width:100%;font:inherit;
+transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));
+transition:transform .35s cubic-bezier(.22,1,.36,1);transform-style:preserve-3d}
+.camera-svg{width:100%;height:auto;display:block;overflow:visible}
+.cam-body{transition:transform .45s cubic-bezier(.34,1.4,.4,1);transform-origin:260px 210px}
+.camera-btn:hover .cam-body,.camera-btn:focus-visible .cam-body{transform:translateY(-6px) rotate(-1deg)}
+.cam-aperture{transform-origin:260px 208px;transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.camera-btn:hover .cam-aperture,.camera-btn:focus-visible .cam-aperture{transform:rotate(38deg) scale(.72)}
+.cam-pupil{transition:r .7s cubic-bezier(.22,1,.36,1)}
+.camera-btn:hover .cam-pupil{r:10px}
+.cam-glint{transition:transform .7s cubic-bezier(.22,1,.36,1)}
+.camera-btn:hover .cam-glint{transform:translate(14px,10px) scale(.7)}
+.cam-shutter{transition:transform .18s}
+.camera-wrap.shot .cam-shutter{transform:translateY(6px)}
+.camera-wrap.shot .cam-body{animation:camKick .45s cubic-bezier(.34,1.4,.4,1)}
+@keyframes camKick{30%{transform:translateY(3px) rotate(1.2deg) scale(.99)}}
+.cam-flash{opacity:0;transform-origin:410px 92px;transform:scale(.4) rotate(-20deg)}
+.camera-wrap.shot .cam-flash{animation:camFlash .8s cubic-bezier(.22,1,.36,1)}
+@keyframes camFlash{15%{opacity:1;transform:scale(1.25) rotate(8deg)}100%{opacity:0;transform:scale(1.6) rotate(18deg)}}
+.cam-photo{transform:translateY(64px);opacity:0;transition:all .8s cubic-bezier(.34,1.3,.4,1)}
+.camera-btn:hover .cam-photo,.camera-btn:focus-visible .cam-photo{transform:translateY(10px) rotate(-2deg);opacity:1}
+.camera-wrap.shot .cam-photo{transform:translateY(-16px) rotate(2deg);opacity:1}
+.cam-dot{animation:sparkFloat 3.6s ease-in-out infinite}
+.cam-dot.d2{animation-delay:1.1s}.cam-dot.d3{animation-delay:2s}
+.camera-hint{display:block;text-align:center;font-size:11px;letter-spacing:.24em;
+text-transform:uppercase;color:#A08F76;margin-top:2px;opacity:0;transition:opacity .4s}
+.camera-wrap:hover .camera-hint,.camera-wrap:focus-within .camera-hint{opacity:1}
+.stage-bg{will-change:opacity}
+.stage-bg>img{transform:scale(1.08)}
+@media (prefers-reduced-motion:reduce){
+ .camera-btn,.cam-body,.cam-aperture,.cam-photo,.cam-dot{transition:none;animation:none}
+ .camera-btn:hover .cam-photo{transform:none;opacity:1}
+}

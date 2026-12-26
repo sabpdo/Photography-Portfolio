@@ -7,18 +7,26 @@ import Lenis from "lenis";
 import "./globals.css";
 type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string};
 type S={id:string;title:string;subtitle:string};
+const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
  const [light,setLight]=useState<P|null>(null); const [index,setIndex]=useState(false);
- const [active,setActive]=useState(0); const [seg,setSeg]=useState(0);
+ const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
  const [sound,setSound]=useState(true); const [time,setTime]=useState("");
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const showcaseRef=useRef<HTMLElement>(null);
  const hoverLock=useRef(0); const timers=useRef<number[]>([]);
+ const segRef=useRef(0); const activeRef=useRef(0);
+ const stageImgs=useRef<(HTMLImageElement|null)[]>([]);
+ const streamRef=useRef<HTMLDivElement>(null);
+ const [shot,setShot]=useState(false);
+ const applySeg=(v:number)=>{segRef.current=v;const img=stageImgs.current[activeRef.current];
+   if(img)img.style.transform=`scale(${1.14-v*.08}) translateY(${(v-.5)*-2.5}%)`};
+ const setActiveSeg=(i:number,v:number)=>{activeRef.current=i;setActive(i);requestAnimationFrame(()=>applySeg(v))};
  useEffect(()=>{fetch("/api/content").then(r=>r.json()).then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[])})},[]);
  useEffect(()=>{const f=()=>setTime(new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));f();const t=setInterval(f,30000);return ()=>clearInterval(t)},[]);
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
@@ -42,11 +50,11 @@ export default function Home(){
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
   [light,openId,phase,closeCategory,zoomIn]);
  useEffect(()=>{if(reduced())return;gsap.registerPlugin(ScrollTrigger);
-  const lenis=new Lenis({lerp:.09,smoothWheel:true});lenis.on("scroll",ScrollTrigger.update);
+  const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});lenis.on("scroll",ScrollTrigger.update);
   const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
   const ctx=gsap.context(()=>{gsap.utils.toArray<HTMLElement>(".reveal").forEach(el=>{
     gsap.from(el,{y:60,opacity:0,duration:1.1,ease:"power3.out",
-      scrollTrigger:{trigger:el,start:"top 88%"}})})});
+      scrollTrigger:{trigger:el,start:"top 88%",once:true}})})});
   return ()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy()}},[secs.length]);
  useEffect(()=>{if(!secs.length)return;let raf=0;
   const onScroll=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
@@ -54,7 +62,8 @@ export default function Home(){
     const total=el.offsetHeight-innerHeight;if(total<=0)return;
     const prog=Math.min(1,Math.max(0,-r.top/total));const exact=prog*secs.length;
     const idx=Math.min(secs.length-1,Math.floor(exact));
-    if(Date.now()>hoverLock.current){setActive(idx);setSeg(exact-idx)}})};
+    if(Date.now()>hoverLock.current){if(idx!==activeRef.current){activeRef.current=idx;setActive(idx)}
+      applySeg(exact-idx)}})};
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   addEventListener("resize",onScroll);
   return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)}},
@@ -62,23 +71,51 @@ export default function Home(){
  // Three.js warm dust (cute sparkle layer, toggled by Sound On/Off like refs)
  useEffect(()=>{if(reduced()||!sound)return;const canvas=canvasRef.current!;
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
   const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);cam.position.z=16;
-  const N=260,pos=new Float32Array(N*3),seed=new Float32Array(N);
+  const N=140,pos=new Float32Array(N*3),seed=new Float32Array(N);
   for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*30;pos[i*3+1]=(Math.random()-.5)*18;pos[i*3+2]=(Math.random()-.5)*10;seed[i]=Math.random()*6.28}
   const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
   const mat=new THREE.PointsMaterial({color:0xC9A86A,size:.06,transparent:true,opacity:.55,depthWrite:false});
   const dust=new THREE.Points(geo,mat);scene.add(dust);
   let mx=0,my=0;const move=(e:MouseEvent)=>{mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2};
   addEventListener("mousemove",move);let raf=0;
-  const tick=(t:number)=>{raf=requestAnimationFrame(tick);
-    renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();
+  const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
+  resize();addEventListener("resize",resize);
+  const tick=(t:number)=>{raf=requestAnimationFrame(tick);if(document.hidden)return;
     const p=geo.attributes.position as THREE.BufferAttribute;
     for(let i=0;i<N;i++){p.array[i*3+1]+=Math.sin(t*.00018+seed[i])*.0016;p.array[i*3]+=Math.cos(t*.00012+seed[i])*.0011}
     p.needsUpdate=true;cam.position.x+=(mx*.55-cam.position.x)*.03;
     cam.position.y+=(-my*.35-cam.position.y)*.03;cam.lookAt(0,0,0);renderer.render(scene,cam)};
   raf=requestAnimationFrame(tick);
-  return ()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);renderer.dispose();geo.dispose();mat.dispose()}},[sound]);
+  return ()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}},[sound]);
+
+ // Gallery stream: smooth wheel/drag momentum, hidden scrollbar
+ useEffect(()=>{if(phase!=="gallery")return;const el=streamRef.current;if(!el)return;
+  let target=el.scrollLeft,raf=0,dragging=false,startX=0,startL=0,lastX=0,vel=0,moved=0;
+  const max=()=>el.scrollWidth-el.clientWidth;
+  const animate=()=>{raf=0;const d=target-el.scrollLeft;
+    if(Math.abs(d)<.6){el.scrollLeft=target;el.style.scrollSnapType="";return}
+    el.scrollLeft+=d*.14;raf=requestAnimationFrame(animate)};
+  const go=(v:number)=>{target=Math.max(0,Math.min(max(),v));el.style.scrollSnapType="none";
+    if(!raf)raf=requestAnimationFrame(animate)};
+  const wheel=(e:WheelEvent)=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
+    if(!d)return;const atStart=target<=0&&d<0,atEnd=target>=max()-1&&d>0;
+    if(atStart||atEnd)return;e.preventDefault();go(target+d*1.15)};
+  const down=(e:PointerEvent)=>{dragging=true;moved=0;startX=lastX=e.clientX;startL=el.scrollLeft;vel=0;
+    cancelAnimationFrame(raf);raf=0;el.setPointerCapture(e.pointerId);el.classList.add("dragging")};
+  const move=(e:PointerEvent)=>{if(!dragging)return;const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
+    vel=lastX-e.clientX;lastX=e.clientX;target=Math.max(0,Math.min(max(),startL-dx));el.scrollLeft=target};
+  const up=()=>{if(!dragging)return;dragging=false;el.classList.remove("dragging");go(target+vel*14)};
+  const click=(e:MouseEvent)=>{if(moved>7){e.preventDefault();e.stopPropagation();moved=0}};
+  el.addEventListener("wheel",wheel,{passive:false});
+  el.addEventListener("pointerdown",down);el.addEventListener("pointermove",move);
+  el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
+  el.addEventListener("click",click,true);
+  return ()=>{cancelAnimationFrame(raf);el.removeEventListener("wheel",wheel);
+    el.removeEventListener("pointerdown",down);el.removeEventListener("pointermove",move);
+    el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);
+    el.removeEventListener("click",click,true)}},[phase,openId]);
  const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(" · ");
  const activeSec=secs[active];
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
@@ -92,10 +129,10 @@ export default function Home(){
   <section ref={showcaseRef} className="showcase corso"
     style={{height:`${Math.max(secs.length,1)*95+40}vh`}} aria-label="Photography categories">
     <div className="stage">
-      {secs.map((s,si)=>{const hero=bySec(s.id)[0];return (
+      {secs.map((s,si)=>{if(Math.abs(si-active)>1)return null;const hero=bySec(s.id)[0];return (
         <div key={s.id} className={`stage-bg${si===active?" on":""}`} aria-hidden={si!==active}>
-          {hero&&<img src={hero.url} alt=""
-            style={{transform:`scale(${1.14-seg*.08}) translateY(${(seg-.5)*-2.5}%)`}}/>}
+          {hero&&<img ref={el=>{stageImgs.current[si]=el}} src={sized(hero.url,1600)} alt=""
+            decoding="async" fetchPriority={si===active?"high":"low"}/>}
           <div className="corso-veil"/></div>)})}
       <div className="corso-top">
         <span>Sabrina Do. Photographer. New York</span>
@@ -107,8 +144,8 @@ export default function Home(){
       <ul className="cat-list corso-list">
         {secs.map((s,si)=>(
           <li key={s.id}><button className={si===active?"cat on":"cat"}
-            onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActive(si);setSeg(.35)}}
-            onFocus={()=>{hoverLock.current=Date.now()+1600;setActive(si);setSeg(.35)}}
+            onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
+            onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
             onClick={()=>openCategory(s.id)}
             aria-label={`Open ${s.title}, ${bySec(s.id).length} photos`}>
             {s.title}</button></li>))}
@@ -133,7 +170,7 @@ export default function Home(){
       <div className="theo-scatter">
         {scatter.map((p,i)=>(
           <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}>
-            <img src={p.url} alt={p.caption} loading="lazy"/>
+            <img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/>
             <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
       </div>
       <span className="theo-scroll">[Scroll]</span>
@@ -151,7 +188,7 @@ export default function Home(){
         <span>Photos<br/>{activeSec?bySec(activeSec.id).length:0}</span>
         <span>Source<br/>Original Wix</span></div>
       {activeSec&&bySec(activeSec.id)[0]&&
-        <img src={bySec(activeSec.id)[0].url} alt={bySec(activeSec.id)[0].caption}/>}
+        <img src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
     </div>
     <h2 className="huge huge-2 reveal">THINGS I’M GOOD AT</h2>
     <div className="panel panel-b reveal">
@@ -164,7 +201,7 @@ export default function Home(){
         {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
           <span key={p.id} className="mini-ring-img"
             style={{transform:`rotate(${a}deg) translateY(calc(var(--mini-r) * -1)) rotate(${i%2?6:-6}deg)`}}>
-            <img src={p.url} alt="" loading="lazy"/></span>)})}
+            <img src={sized(p.url,300)} alt="" loading="lazy" decoding="async"/></span>)})}
       </div>
       <span className="theo-scroll">[Scroll]</span>
     </div>
@@ -175,11 +212,11 @@ export default function Home(){
     </div>
     {index&&<section className="grid">{photos.map(p=>(
       <figure key={p.id} onClick={()=>setLight(p)}>
-        <span className="mat"><img src={p.url} alt={p.caption} loading="lazy"/></span>
+        <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
         <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>}
   </section>
 
-  {/* 4 — Aejeong Han: cream contact, sparkle texture, cute bunny + rotary phone */}
+  {/* 4 — Aejeong Han: cream contact, sparkle texture, drawn camera, hover to focus */}
   <section className="talk" id="contact">
     <div className="talk-nav"><span>Home</span><span>Work</span><span>About</span>
       <span className="on">Contact</span><span className="talk-menu">Menu&nbsp; +</span></div>
@@ -189,32 +226,61 @@ export default function Home(){
         <p>For collaborations and enquiries.</p>
         <a className="talk-link" href="mailto:sabpdo@gmail.com">Contact details <span>↗</span></a>
       </div>
-      <svg className="bunny-phone reveal" viewBox="0 0 520 300" role="img"
-        aria-label="A bunny beside a rotary phone">
-        <ellipse cx="180" cy="252" rx="130" ry="34" fill="#B7C9A3"/>
-        <ellipse cx="180" cy="240" rx="118" ry="30" fill="#C9D8B4"/>
-        <g className="bunny">
-          <ellipse cx="168" cy="196" rx="52" ry="36" fill="#FFFDF8"/>
-          <circle cx="212" cy="172" r="26" fill="#FFFDF8"/>
-          <ellipse cx="200" cy="128" rx="9" ry="34" fill="#FFFDF8" transform="rotate(-14 200 128)"/>
-          <ellipse cx="222" cy="130" rx="9" ry="32" fill="#FFFDF8" transform="rotate(10 222 130)"/>
-          <ellipse cx="200" cy="132" rx="4" ry="24" fill="#F3C6D3" transform="rotate(-14 200 132)"/>
-          <ellipse cx="222" cy="134" rx="4" ry="22" fill="#F3C6D3" transform="rotate(10 222 134)"/>
-          <circle cx="220" cy="170" r="3.5" fill="#2B2620"/>
-          <ellipse cx="236" cy="180" rx="5" ry="3.5" fill="#E8A2B8"/>
-          <ellipse cx="150" cy="226" rx="26" ry="10" fill="#FFFDF8"/>
-        </g>
-        <path d="M238 196 q30 18 58 4 q24 -12 44 2" fill="none" stroke="#2B2620" strokeWidth="3"/>
-        <g className="phone">
-          <path d="M330 96 q-44 6 -62 52" fill="none" stroke="#2B2620" strokeWidth="20" strokeLinecap="round"/>
-          <path d="M352 118 q14 -26 34 -8 q10 10 22 2 q20 -14 34 6 q30 44 34 96 q2 34 -36 36 l-118 0 q-38 -2 -34 -38 q6 -56 64 -94z" fill="#2B2620"/>
-          <circle cx="410" cy="190" r="42" fill="#FAF6EF"/>
-          <circle cx="410" cy="190" r="17" fill="#2B2620"/>
-          {[0,1,2,3,4,5,6,7,8,9].map(n=>{const a=(n/10)*Math.PI*2-Math.PI/2;
-            return <text key={n} x={410+Math.cos(a)*31} y={195+Math.sin(a)*31}
-              textAnchor="middle" fontSize="13" fill="#2B2620">{n}</text>})}
-        </g>
-      </svg>
+      <div className={`camera-wrap reveal${shot?" shot":""}`}
+        onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty("--rx",`${((e.clientY-r.top)/r.height-.5)*-9}deg`);
+          e.currentTarget.style.setProperty("--ry",`${((e.clientX-r.left)/r.width-.5)*13}deg`);
+          e.currentTarget.style.setProperty("--lx",`${(e.clientX-r.left)/r.width*100}%`);
+          e.currentTarget.style.setProperty("--ly",`${(e.clientY-r.top)/r.height*100}%`)}}
+        onMouseLeave={e=>{e.currentTarget.style.setProperty("--rx","0deg");e.currentTarget.style.setProperty("--ry","0deg")}}>
+        <button type="button" className="camera-btn" aria-label="Camera — hover to focus, click to take a photo"
+          onClick={()=>{setShot(true);setTimeout(()=>setShot(false),1400)}}>
+        <svg className="camera-svg" viewBox="0 0 520 330" role="img" aria-label="A drawn film camera">
+          <ellipse cx="260" cy="292" rx="178" ry="26" fill="#C9D8B4"/>
+          <ellipse cx="260" cy="284" rx="152" ry="20" fill="#B7C9A3"/>
+          <path d="M96 150 Q40 210 92 262" fill="none" stroke="#8A7D6B" strokeWidth="7" strokeLinecap="round"/>
+          <path d="M424 150 Q480 210 428 262" fill="none" stroke="#8A7D6B" strokeWidth="7" strokeLinecap="round"/>
+          <g className="cam-photo">
+            <rect x="206" y="34" width="108" height="118" rx="4" fill="#FFFDF8" stroke="#E3D9C8"/>
+            {photos[0]&&<image href={sized(photos[0].url,400)} x="216" y="44" width="88" height="82" preserveAspectRatio="xMidYMid slice"/>}
+            <rect x="232" y="136" width="56" height="6" rx="3" fill="#D8CDBB"/>
+          </g>
+          <g className="cam-body">
+            <rect x="196" y="92" width="128" height="42" rx="14" fill="#2B2620"/>
+            <rect x="238" y="104" width="44" height="20" rx="5" fill="#FAF6EF"/>
+            <circle cx="138" cy="112" r="17" fill="#C9A86A"/><circle cx="138" cy="112" r="7" fill="#2B2620"/>
+            <rect x="372" y="98" width="38" height="18" rx="8" className="cam-shutter" fill="#C96F5A"/>
+            <rect x="88" y="128" width="344" height="150" rx="30" fill="#2B2620"/>
+            <rect x="88" y="128" width="344" height="44" rx="22" fill="#3A332A"/>
+            <rect x="108" y="188" width="58" height="66" rx="14" fill="#3A332A"/>
+            <circle cx="138" cy="150" r="10" fill="#FAF6EF"/><circle cx="138" cy="150" r="4.5" fill="#C96F5A"/>
+            <circle cx="386" cy="150" r="11" fill="#C9A86A"/>
+            <text x="386" y="155" textAnchor="middle" fontSize="12" fill="#2B2620" fontWeight="700">S</text>
+            <g className="cam-lens">
+              <circle cx="260" cy="208" r="66" fill="#171310"/>
+              <circle cx="260" cy="208" r="56" fill="#FAF6EF"/>
+              <circle cx="260" cy="208" r="47" fill="#2E3B46"/>
+              <g className="cam-aperture">
+                {[0,60,120,180,240,300].map(a=>(
+                  <path key={a} d="M260 208 L260 164 A44 44 0 0 1 298 186 Z"
+                    fill="#4A5B68" opacity=".85" transform={`rotate(${a} 260 208)`}/>))}
+              </g>
+              <circle className="cam-pupil" cx="260" cy="208" r="17" fill="#10161C"/>
+              <circle className="cam-glint" cx="244" cy="192" r="8" fill="#DCEBF2" opacity=".9"/>
+              <circle cx="276" cy="226" r="4" fill="#AFCBD8" opacity=".7"/>
+            </g>
+          </g>
+          <g className="cam-flash">
+            <path d="M410 62 l7 22 22-8-15 18 20 12-24 3 7 22-17-16-12 20-4-24-23 6 14-19-21-10 24-5-6-22 16 15z" fill="#F2C94C"/>
+            <circle cx="410" cy="92" r="13" fill="#FFF3C4"/>
+          </g>
+          <circle className="cam-dot d1" cx="112" cy="76" r="5" fill="#C9A86A"/>
+          <circle className="cam-dot d2" cx="448" cy="196" r="4" fill="#C96F5A"/>
+          <circle className="cam-dot d3" cx="70" cy="196" r="4" fill="#9DB8C4"/>
+        </svg>
+        <span className="camera-hint">hover to focus — click to shoot</span>
+        </button>
+      </div>
     </div>
     <footer className="talk-foot"><span>© Sabrina Do Photography</span>
       <a href="https://sabrinadophotography.wixsite.com/photo">Original Wix site</a>
@@ -236,7 +302,7 @@ export default function Home(){
         {ringPhotos.map((p,i)=>{const a=(360/Math.max(ringPhotos.length,1))*i;return (
           <span key={p.id} className="ring-print"
             style={{transform:`rotate(${a}deg) translateY(calc(var(--ring-r) * -1)) rotate(${i%2?6:-6}deg)`}}>
-            <img src={p.url} alt={p.caption}/></span>)})}
+            <img src={sized(p.url,400)} alt={p.caption} decoding="async"/></span>)})}
       </div>
       <div className="ring-center">
         <p className="eyebrow">{openPhotos.length} photos</p>
@@ -246,16 +312,16 @@ export default function Home(){
     </div>}
     {phase==="gallery"&&<div className="cat-gallery">
       <h2 className="huge gallery-huge">{openSec.title.toUpperCase()}</h2>
-      <p className="layer-sub">{openPhotos.length} photos — scroll sideways, tap a photo</p>
-      <div className="stream">{openPhotos.map((p,i)=>(
+      <p className="layer-sub">{openPhotos.length} photos — drag or scroll sideways, tap a photo</p>
+      <div className="stream" ref={streamRef}>{openPhotos.map((p,i)=>(
         <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
           onClick={()=>setLight(p)}>
-          <span className="mat"><img src={p.url} alt={p.caption} loading="lazy"/></span>
+          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
           <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
         </button>))}</div>
       <section className="grid cat-grid">{openPhotos.map(p=>(
         <figure key={p.id} onClick={()=>setLight(p)}>
-          <span className="mat"><img src={p.url} alt={p.caption} loading="lazy"/></span>
+          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
           <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>
       <button className="back-btn" onClick={closeCategory}>← Back to all chapters</button>
     </div>}

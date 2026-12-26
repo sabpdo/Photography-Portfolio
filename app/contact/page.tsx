@@ -1,18 +1,31 @@
 "use client";
 import {useState} from "react";
 import "../globals.css";
+const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+ aria-hidden="true"><path d={d}/></svg>);
+const ArrowUpRight=()=><Ico d="M7 17 17 7M8 7h9v9"/>;
+const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
+const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+ <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/>
+ <circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>);
 export default function Contact(){
  const [shot,setShot]=useState(false);
  return <main>
   <section className="talk talk-page">
-    <div className="talk-nav"><a href="/">Home</a><a href="/#work">Work</a><a href="/#about">About</a>
-      <span className="on">Contact</span><a className="talk-menu" href="/">Menu&nbsp; +</a></div>
+    <nav className="talk-nav" aria-label="Primary"><a href="/">Home</a><a href="/#work">Work</a><a href="/#about">About</a>
+      <span className="on" aria-current="page">Contact</span></nav>
     <div className="talk-body">
       <div>
-        <h2 className="talk-title">Let’s talk.</h2>
+        <h1 className="talk-title">Let’s talk.</h1>
         <p>For collaborations, prints, and enquiries.</p>
-        <p className="talk-meta">sabpdo@gmail.com<br/>Instagram @sabrinaa.do</p>
-        <a className="talk-link" href="mailto:sabpdo@gmail.com">Contact details <span>↗</span></a>
+        <p className="talk-meta">
+          <a href="mailto:sabpdo@gmail.com"><MailIco/> sabpdo@gmail.com</a><br/>
+          <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> @sabrinaa.do</a></p>
+        <a className="talk-link" href="mailto:sabpdo@gmail.com">Email Sabrina <ArrowUpRight/></a>
       </div>
       <div className={`camera-wrap${shot?" shot":""}`}
         onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();
@@ -21,7 +34,7 @@ export default function Contact(){
           e.currentTarget.style.setProperty("--lx",`${(e.clientX-r.left)/r.width*100}%`);
           e.currentTarget.style.setProperty("--ly",`${(e.clientY-r.top)/r.height*100}%`)}}
         onMouseLeave={e=>{e.currentTarget.style.setProperty("--rx","0deg");e.currentTarget.style.setProperty("--ry","0deg")}}>
-        <button type="button" className="camera-btn" aria-label="Camera"
+        <button type="button" className="camera-btn" aria-label="Take a photo"
           onClick={()=>{setShot(true);setTimeout(()=>setShot(false),1400)}}>
         <svg className="camera-svg line-camera" viewBox="0 0 520 330" role="img" aria-label="Line drawing of a camera">
           <g fill="none" stroke="#2B2620" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -47,7 +60,6 @@ export default function Contact(){
       </div>
     </div>
     <footer className="talk-foot"><span>© Sabrina Do Photography</span>
-      <a href="https://sabrinadophotography.wixsite.com/photo">Original Wix site</a>
       <span>New York — and elsewhere</span><a className="foot-admin" href="/admin">admin</a></footer>
   </section>
  </main>;

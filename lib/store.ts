@@ -28,7 +28,7 @@ export async function getContent(includeHidden=false){
  photos:includeHidden?photos:photos.filter((p:any)=>!p.hidden)};
 }
 export async function mutate(action:string,p:any){
- const s=await sql(); if(!s) throw new Error("DATABASE_URL not set in Vercel — add Neon DATABASE_URL, redeploy.");
+ const s=await sql(); if(!s) throw new Error("Saving isn't available right now. Please try again later.");
  const ids:string[]=Array.isArray(p?.ids)?p.ids:[];
  if(action==="createSection") await s`INSERT INTO sabrina_photo_sections VALUES(${p.id},${p.title},${p.subtitle||""},${p.sort||99})`;
  if(action==="renameSection") await s`UPDATE sabrina_photo_sections SET title=${p.title},subtitle=${p.subtitle||""} WHERE id=${p.id}`;

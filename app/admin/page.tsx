@@ -7,6 +7,37 @@ type Photo={id:string;sectionId:string;url:string;caption:string;location:string
 type Pending={file:File;url:string;caption:string;location:string};
 type Mode="normal"|"select"|"edit";
 const useIso=typeof window!=="undefined"?useLayoutEffect:useEffect;
+const Ico=({d}:{d:string})=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+ aria-hidden="true"><path d={d}/></svg>);
+const PlusIco=()=><Ico d="M12 5v14M5 12h14"/>;
+const CloseIco=()=><Ico d="M6 6l12 12M18 6L6 18"/>;
+const CheckIco=()=><Ico d="m4.5 12.5 5 5 10-11"/>;
+const ArrowLeftIco=()=><Ico d="M19 12H5m6-7-7 7 7 7"/>;
+const SearchIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>);
+const GripIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+ {[8,16].map(x=>[5,12,19].map(y=><circle key={`${x}-${y}`} cx={x} cy={y} r="1.7"/>))}</svg>);
+const SelectIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg>);
+const RearrangeIco=()=><Ico d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/>;
+const EyeIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></svg>);
+const EyeOffIco=()=><Ico d="M4 4l16 16M9.9 5.9A9.6 9.6 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3 3.6M6.1 8A16.4 16.4 0 0 0 2.5 12S6 18.5 12 18.5c1 0 2-.2 2.9-.5"/>;
+const TrashIco=()=><Ico d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2m3 0-1 13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1L6 7M10 11v6M14 11v6"/>;
+const DownloadIco=()=><Ico d="M12 4v11m0 0 4.5-4.5M12 15 7.5 10.5M4 20h16"/>;
+const CopyIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>);
+const CoverIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/></svg>);
+const PencilIco=()=><Ico d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1L4.5 15.5z"/>;
+const ChevDownIco=()=><Ico d="m6 9 6 6 6-6"/>;
+const MoveIco=()=><Ico d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>;
+const ExternalIco=()=><Ico d="M14 4h6v6M20 4l-9 9M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/>;
 const heart=(filled:boolean)=>(<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5C6 16.5 3 13.2 3 9.6 3 6.8 5.1 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 18.9 5 21 6.8 21 9.6c0 3.6-3 6.9-9 10.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"/></svg>);
 
 export default function Admin(){
@@ -28,6 +59,12 @@ export default function Admin(){
  const [bCap,setBCap]=useState(""); const [bLoc,setBLoc]=useState("");
  const [bUseCap,setBUseCap]=useState(true); const [bUseLoc,setBUseLoc]=useState(false);
  const [undo,setUndo]=useState<{photos:Photo[];label:string}|null>(null);
+ const [moveOpen,setMoveOpen]=useState(false); const [sortOpen,setSortOpen]=useState(false);
+ const [confirmDlg,setConfirmDlg]=useState<{title:string;body:string;label:string;run:()=>void}|null>(null);
+ const [renameOpen,setRenameOpen]=useState(false); const [renameVal,setRenameVal]=useState("");
+ const ghostRef=useRef<HTMLDivElement>(null);
+ const draftPhotosRef=useRef<typeof draftPhotos>(null); draftPhotosRef.current=draftPhotos;
+ const draftSecsRef=useRef<typeof draftSecs>(null); draftSecsRef.current=draftSecs;
  const fileRef=useRef<HTMLInputElement>(null);
  const photoEls=useRef(new Map<string,HTMLElement>()); const secEls=useRef(new Map<string,HTMLElement>());
  const flipRef=useRef<{kind:string;rects:Map<string,DOMRect>}|null>(null);
@@ -93,29 +130,51 @@ export default function Admin(){
    map.forEach((el,id)=>rects.set(id,el.getBoundingClientRect()));flipRef.current={kind,rects}};
  useIso(()=>{
    const f=flipRef.current;if(!f)return;flipRef.current=null;
+   if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
    const map=f.kind==="photo"?photoEls.current:secEls.current;
    map.forEach((el,id)=>{const old=f.rects.get(id);if(!old)return;
      const now=el.getBoundingClientRect();const dx=old.left-now.left,dy=old.top-now.top;
      if(dx||dy)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],
-       {duration:240,easing:"cubic-bezier(.22,1,.36,1)"})})});
+       {duration:340,easing:"cubic-bezier(.22,1.35,.36,1)"})})});
  function moveDraft(kind:string,id:string,toIndex:number){
-   if(kind==="photo"&&draftPhotos){
-     const list=[...(draftPhotos[sel]||[])];const a=list.indexOf(id);
+   if(kind==="photo"&&draftPhotosRef.current){
+     const list=[...(draftPhotosRef.current[sel]||[])];const a=list.indexOf(id);
      if(a<0||a===toIndex)return;captureFlip("photo");
      list.splice(a,1);list.splice(toIndex,0,id);
-     setDraftPhotos({...draftPhotos,[sel]:list});
-   }else if(kind==="section"&&draftSecs){
-     const list=[...draftSecs];const a=list.indexOf(id);
+     const next={...draftPhotosRef.current,[sel]:list};
+     draftPhotosRef.current=next;setDraftPhotos(next);
+   }else if(kind==="section"&&draftSecsRef.current){
+     const list=[...draftSecsRef.current];const a=list.indexOf(id);
      if(a<0||a===toIndex)return;captureFlip("section");
-     list.splice(a,1);list.splice(toIndex,0,id);setDraftSecs(list)}}
+     list.splice(a,1);list.splice(toIndex,0,id);
+     draftSecsRef.current=list;setDraftSecs(list)}}
  function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent){
    if(mode!=="edit")return;
    if(e.pointerType==="mouse"&&e.button!==0)return;
    const el=e.currentTarget as HTMLElement;const r=el.getBoundingClientRect();
-   const st={active:false,sx:e.clientX,sy:e.clientY,timer:0 as any};
+   const grabX=e.clientX-r.left,grabY=e.clientY-r.top;
+   const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
+   const st={active:false,sx:e.clientX,sy:e.clientY,timer:0 as any,raf:0,
+     tx:e.clientX-grabX,ty:e.clientY-grabY,cx:e.clientX-grabX,cy:e.clientY-grabY,
+     rects:new Map<string,DOMRect>(),rectsDirty:true,lastSwap:0};
+   const captureRects=()=>{const map=kind==="photo"?photoEls.current:secEls.current;
+     st.rects.clear();map.forEach((node,tid)=>st.rects.set(tid,node.getBoundingClientRect()));
+     st.rectsDirty=false};
+   const tick=()=>{if(!st.active)return;
+     const k=reduced?1:.34; // spring-ish follow; transform only, no reflow
+     const px=st.cx;st.cx+=(st.tx-st.cx)*k;st.cy+=(st.ty-st.cy)*k;
+     const tilt=reduced?0:Math.max(-4,Math.min(4,(st.cx-px)*.55))+1.5;
+     const g=ghostRef.current;
+     if(g)g.style.transform=
+       `translate3d(${st.cx}px,${st.cy}px,0) rotate(${tilt}deg) scale(1.04)`;
+     st.raf=requestAnimationFrame(tick)};
    const activate=(x:number,y:number)=>{if(st.active)return;st.active=true;
      (navigator as any).vibrate?.(12);
-     setDrag({kind,id,x:x-(e.clientX-r.left),y:y-(e.clientY-r.top),w:r.width,h:kind==="photo"?r.width*0.82:r.height,img,title})};
+     st.tx=st.cx=x-grabX;st.ty=st.cy=y-grabY;captureRects();
+     document.body.classList.add("is-dragging");
+     setDrag({kind,id,x:st.cx,y:st.cy,w:r.width,
+       h:kind==="photo"?r.width*0.82:r.height,img,title});
+     st.raf=requestAnimationFrame(tick)};
    if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),220);
    const move=(ev:PointerEvent)=>{
      if(!st.active){
@@ -123,16 +182,22 @@ export default function Admin(){
        else if(e.pointerType!=="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>12){clearTimeout(st.timer);cleanup();return}
        else return}
      ev.preventDefault();
-     setDrag(d=>d?{...d,x:ev.clientX-(e.clientX-r.left),y:ev.clientY-(e.clientY-r.top)}:d);
-     if(ev.clientY<70)window.scrollBy(0,-14);else if(ev.clientY>innerHeight-70)window.scrollBy(0,14);
-     const map=kind==="photo"?photoEls.current:secEls.current;
-     const list=kind==="photo"?(draftPhotos?.[sel]||[]):(draftSecs||[]);
-     map.forEach((node,tid)=>{if(tid===id)return;const b=node.getBoundingClientRect();
-       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom)
-         moveDraft(kind,id,list.indexOf(tid))})};
+     st.tx=ev.clientX-grabX;st.ty=ev.clientY-grabY;
+     if(ev.clientY<70)window.scrollBy(0,-12);else if(ev.clientY>innerHeight-70)window.scrollBy(0,12);
+     if(st.rectsDirty)captureRects();
+     const list=kind==="photo"?(draftPhotosRef.current?.[sel]||[]):(draftSecsRef.current||[]);
+     st.rects.forEach((b,tid)=>{if(tid===id)return;
+       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom){
+         const now=performance.now();
+         if(now-st.lastSwap<90)return; // let the gap animation settle
+         st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid));
+         st.rectsDirty=true}})};
+
    const up=()=>{clearTimeout(st.timer);cleanup();
      if(st.active){suppressClick.current=Date.now();setDrag(null)}};
-   const cleanup=()=>{window.removeEventListener("pointermove",move);
+   const cleanup=()=>{cancelAnimationFrame(st.raf);
+     document.body.classList.remove("is-dragging");
+     window.removeEventListener("pointermove",move);
      window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up)};
    window.addEventListener("pointermove",move,{passive:false});
    window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)}
@@ -156,9 +221,12 @@ export default function Admin(){
  function offerUndo(deleted:Photo[],label:string){
    clearTimeout(undoTimer.current);setUndo({photos:deleted,label});
    undoTimer.current=setTimeout(()=>setUndo(null),12000)}
- async function deletePhotos(list:Photo[]){
+ function deletePhotos(list:Photo[]){
    if(!list.length)return;
-   if(!confirm(`Delete ${list.length} photo${list.length>1?"s":""}? You can undo for a few seconds after.`))return;
+   setConfirmDlg({title:`Delete ${list.length} photo${list.length>1?"s":""}?`,
+     body:"You can undo for a few seconds after deleting.",label:"Delete",
+     run:()=>{void reallyDeletePhotos(list)}})}
+ async function reallyDeletePhotos(list:Photo[]){
    const d=await act("bulkDelete",{ids:list.map(p=>p.id)},"");
    if(d){offerUndo(list,`${list.length} photo${list.length>1?"s":""} deleted`);
      setSelected(prev=>{const n=new Set(prev);list.forEach(p=>n.delete(p.id));return n});
@@ -202,14 +270,15 @@ export default function Admin(){
  /* ---------- modal ---------- */
  function openModal(p:Photo){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
    setMSec(p.sectionId);setMFav(!!p.favorite);setMHid(!!p.hidden)}
- useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false)}};
+ useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
+   setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false)}};
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
      date:modal.date||"",sectionId:mSec,favorite:mFav,hidden:mHid},"Caption saved");
    if(d)setModal(null)}
 
- if(!data) return <div className="admin2"><p className="admin-loading">Loading your photos…</p></div>;
+ if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
  if(!authed) return <div className="admin2 admin-login-wrap">
    <form className="admin-login" onSubmit={login}>
      <p className="eyebrow">Sabrina Do Photography</p>
@@ -219,9 +288,9 @@ export default function Admin(){
        <input type="password" autoFocus value={pw} onChange={e=>setPw(e.target.value)}
          placeholder="Your admin password"/></label>
      <button className="btn-primary" disabled={busy||!pw}>{busy?"Checking…":"Log in"}</button>
-     <a href="/">← Back to gallery</a>
+     <a className="admin-back" href="/"><ArrowLeftIco/> Back to gallery</a>
    </form>
-   {toast&&<div className="toast">{toast}</div>}
+   {toast&&<div className="toast" role="status">{toast}</div>}
  </div>;
 
  return <div className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"?" selecting":"")}>
@@ -233,13 +302,13 @@ export default function Admin(){
         {photos.some(p=>p.favorite)?` · ${photos.filter(p=>p.favorite).length} favorites`:""}</p></div>
     <div className="main-actions">
       {mode==="normal"&&<>
-        <button className="btn-ghost" onClick={()=>setMode("select")}>Select</button>
-        <button className="btn-primary" onClick={enterEdit}>Edit</button></>}
+        <button className="btn-ghost" onClick={()=>setMode("select")}><SelectIco/> Select</button>
+        <button className="btn-primary" onClick={enterEdit}><RearrangeIco/> Rearrange</button></>}
       {mode==="select"&&<button className="btn-primary" onClick={()=>{setMode("normal");clearSel()}}>Done</button>}
       {mode==="edit"&&<>
         <button className="btn-ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>
         <button className="btn-primary" onClick={doneEdit} disabled={busy}>{busy?"Saving…":"Done"}</button></>}
-      <a className="btn-ghost" href="/">View site</a>
+      <a className="btn-ghost" href="/"><ExternalIco/> View site</a>
     </div>
   </header>
 
@@ -252,25 +321,30 @@ export default function Admin(){
    <aside className="admin-side">
     <div className="side-head"><h2>Sections</h2>
       <span>{mode==="edit"?"drag to reorder":secs.length+" albums"}</span></div>
+    <div className="sec-list" role="listbox" aria-label="Sections">
     {orderedSecs.map(s=>{const ps=secPhotos(s.id);const cover=ps.find(p=>!p.hidden)||ps[0];return (
       <div key={s.id}
         ref={el=>{el?secEls.current.set(s.id,el):secEls.current.delete(s.id)}}
-        tabIndex={mode==="edit"?0:-1}
+        tabIndex={0} role="button" aria-pressed={s.id===sel}
+        aria-label={`${s.title}, ${ps.length} photos`}
         onPointerDown={e=>startDrag("section",s.id,cover?.url||"",s.title,e)}
-        onKeyDown={e=>{if(mode!=="edit"||!draftSecs)return;const i=draftSecs.indexOf(s.id);
+        onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();setSel(s.id)}return}
+          if(!draftSecs)return;const i=draftSecs.indexOf(s.id);
           if(e.key==="ArrowUp"&&i>0){e.preventDefault();moveDraft("section",s.id,i-1)}
           if(e.key==="ArrowDown"&&i<draftSecs.length-1){e.preventDefault();moveDraft("section",s.id,i+1)}}}
         className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")}
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(s.id)}}>
-        {cover?<img src={cover.url} alt="" draggable={false}/>:<span className="sec-empty">＋</span>}
+        {cover?<img src={cover.url} alt="" draggable={false}/>:<span className="sec-empty"><CoverIco/></span>}
         <span className="sec-meta"><b>{s.title}</b><small>{ps.length} photos</small></span>
-        {mode==="edit"&&<span className="drag-handle" aria-hidden="true">⠿</span>}
+        {s.id===sel&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
+        {mode==="edit"&&<span className="drag-handle" aria-hidden="true"><GripIco/></span>}
       </div>)})}
+    </div>
     {mode!=="edit"&&<div className="new-sec">
       <label>New section name
         <input value={newTitle} onChange={e=>setNewTitle(e.target.value)}
           placeholder="e.g. Iceland" onKeyDown={e=>e.key==="Enter"&&createSection()}/></label>
-      <button className="btn-primary" onClick={createSection} disabled={busy}>＋ Create section</button>
+      <button className="btn-primary" onClick={createSection} disabled={busy}><PlusIco/> Create section</button>
     </div>}
    </aside>
 
@@ -279,38 +353,55 @@ export default function Admin(){
     <div className="main-head">
       <h2>{current.title}</h2>
       {mode!=="edit"&&<div className="main-actions">
-        <button className="btn-ghost" onClick={()=>{
-          const t=prompt("Rename section",current.title);
-          if(t?.trim())act("renameSection",{id:current.id,title:t.trim(),subtitle:current.subtitle},"Renamed")}}>Rename</button>
-        <button className="btn-danger" onClick={async()=>{
+        <button className="btn-ghost" onClick={()=>{setRenameVal(current.title);setRenameOpen(true)}}><PencilIco/> Rename</button>
+        <button className="btn-danger" onClick={()=>{
           const list=secPhotos(sel);
-          if(confirm(`Delete “${current.title}” and its ${list.length} photos? This can't be undone.`)){
-            const d=await act("deleteSection",{id:current.id},"Section deleted");
-            if(d&&d.sections[0])setSel(d.sections[0].id)}}}>Delete section</button>
+          setConfirmDlg({title:`Delete “${current.title}”?`,
+            body:`This deletes the section and its ${list.length} photos. This can't be undone.`,
+            label:"Delete section",run:()=>{void (async()=>{
+              const d=await act("deleteSection",{id:current.id},"Section deleted");
+              if(d&&d.sections[0])setSel(d.sections[0].id)})()}})}}><TrashIco/> Delete section</button>
       </div>}
     </div>
 
     {mode!=="edit"&&<div className="admin-toolbar">
-      <input className="search" placeholder="Search caption or location" value={query}
-        onChange={e=>setQuery(e.target.value)} aria-label="Search photos"/>
-      <select value={filter} onChange={e=>setFilter(e.target.value)} aria-label="Filter">
-        <option value="all">All photos</option><option value="favorites">Favorites</option>
-        <option value="visible">Visible</option><option value="hidden">Hidden</option></select>
-      <select value={sortBy} onChange={e=>setSortBy(e.target.value)} aria-label="Sort">
-        <option value="manual">Sort: manual order</option>
-        <option value="date">Sort: date</option><option value="name">Sort: name</option></select>
+      <span className="search-wrap"><SearchIco/>
+        <input className="search" type="search" placeholder="Search caption or location" value={query}
+          onChange={e=>setQuery(e.target.value)} aria-label="Search photos"/></span>
+      <span className="segmented" role="radiogroup" aria-label="Filter photos">
+        {[["all","All"],["favorites","Favorites"],["visible","Visible"],["hidden","Hidden"]].map(([v,label])=>(
+          <button key={v} role="radio" aria-checked={filter===v}
+            className={"seg-btn"+(filter===v?" on":"")} onClick={()=>setFilter(v)}>{label}</button>))}
+      </span>
+      <span className="move-wrap">
+        <button className="btn-ghost" aria-haspopup="listbox" aria-expanded={sortOpen}
+          onClick={()=>setSortOpen(o=>!o)}>
+          Sort: {sortBy==="manual"?"Manual order":sortBy==="date"?"Date":"Name"} <ChevDownIco/></button>
+        {sortOpen&&<>
+          <span className="menu-scrim" onClick={()=>setSortOpen(false)}/>
+          <span className="move-menu sort-menu" role="listbox" aria-label="Sort photos">
+            {[["manual","Manual order"],["date","Date"],["name","Name"]].map(([v,label])=>(
+              <button key={v} role="option" aria-selected={sortBy===v}
+                className={"move-item"+(sortBy===v?" on":"")}
+                onClick={()=>{setSortBy(v);setSortOpen(false)}}>
+                <span className="move-name">{label}</span>{sortBy===v&&<CheckIco/>}
+              </button>))}
+          </span></>}
+      </span>
       {mode==="select"&&<>
         <button className="btn-ghost" onClick={()=>setSelected(prev=>{
           const n=new Set(prev);visible.forEach(p=>n.add(p.id));return n})}>Select all shown</button>
         <button className="btn-ghost" onClick={clearSel}>Clear</button></>}
     </div>}
 
-    {mode==="normal"&&<div className={"dropzone"+(dragOver?" over":"")}
+    {mode==="normal"&&<div className={"dropzone"+(dragOver?" over":"")} role="button" tabIndex={0}
+      aria-label={`Add photos to ${current.title}`}
+      onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fileRef.current?.click()}}}
       onDragOver={e=>{e.preventDefault();setDragOver(true)}}
       onDragLeave={()=>setDragOver(false)}
       onDrop={e=>{e.preventDefault();setDragOver(false);pickFiles(e.dataTransfer.files)}}
       onClick={()=>fileRef.current?.click()}>
-      <span className="drop-icon">＋</span>
+      <span className="drop-icon"><PlusIco/></span>
       <b>Add photos to {current.title}</b>
       <span>Drag and drop here, or click to choose from your computer</span>
       <input ref={fileRef} type="file" accept="image/*" multiple hidden
@@ -337,14 +428,19 @@ export default function Admin(){
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
       <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag across photos to paint-select":" click a photo to edit its caption"}</span></h3>
-    {visible.length===0&&<p className="admin-empty">No photos match.</p>}
+    {visible.length===0&&(secPhotos(sel).length===0
+      ?<p className="admin-empty">No photos in {current.title} yet — add some above.</p>
+      :<p className="admin-empty">No photos match your search or filter.{" "}
+        <button className="btn-ghost" onClick={()=>{setQuery("");setFilter("all")}}>Clear search &amp; filter</button></p>)}
     <div className="photo-grid" onPointerUp={()=>paint.current=null}>
       {visible.map((p,idx)=>{
         const isSel=selected.has(p.id);
         return (
         <figure key={p.id}
           ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
-          tabIndex={mode==="edit"?0:-1}
+          tabIndex={0} role="button"
+          aria-label={mode==="select"?`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`:`Edit ${p.caption||"photo"}`}
+          aria-pressed={mode==="select"?isSel:undefined}
           className={(isSel?"picked ":"")+(drag?.id===p.id?"drag-slot ":"")+(p.hidden?"is-hidden":"")}
           onPointerDown={e=>{
             if(mode==="edit")startDrag("photo",p.id,p.url,p.caption,e);
@@ -353,7 +449,9 @@ export default function Admin(){
               const up=()=>{paint.current=null;window.removeEventListener("pointerup",up)};
               window.addEventListener("pointerup",up)}}}
           onPointerEnter={()=>{if(mode==="select")paintPick(p)}}
-          onKeyDown={e=>{if(mode!=="edit"||!draftPhotos)return;
+          onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();
+              mode==="select"?togglePick(p):openModal(p)}return}
+            if(!draftPhotos)return;
             const list=draftPhotos[sel]||[];const i=list.indexOf(p.id);
             if(e.key==="ArrowLeft"&&i>0){e.preventDefault();moveDraft("photo",p.id,i-1)}
             if(e.key==="ArrowRight"&&i<list.length-1){e.preventDefault();moveDraft("photo",p.id,i+1)}}}
@@ -364,10 +462,15 @@ export default function Admin(){
           <span className="tile-img">
             <img src={p.url} alt={p.caption} loading="lazy" draggable={false}/>
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
-            {mode==="select"&&<span className={"pick-badge"+(isSel?" on":"")}>{isSel?"✓":""}</span>}
+            {mode==="select"&&<span className={"pick-badge"+(isSel?" on":"")}>{isSel?<CheckIco/>:""}</span>}
             {p.id===coverId&&mode!=="edit"&&<span className="cover-badge">Cover</span>}
             {p.hidden&&<span className="hidden-badge">Hidden</span>}
             {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
+            {mode==="normal"&&<button type="button" className="tile-delete"
+              aria-label={`Delete photo ${p.caption||"Untitled"}`}
+              title="Delete photo"
+              onPointerDown={e=>e.stopPropagation()}
+              onClick={e=>{e.stopPropagation();deletePhotos([p])}}><TrashIco/></button>}
           </span>
           <figcaption>
             <span className="cap-text">{p.caption||"Untitled"}</span>
@@ -381,47 +484,70 @@ export default function Admin(){
 
   {mode==="select"&&<div className="bulk-bar">
     <b>{selected.size} selected</b>
-    <select aria-label="Move selected to section" value="" disabled={!selected.size||busy}
-      onChange={async e=>{const t=e.target.value;if(!t)return;
-        const name=secs.find(s=>s.id===t)?.title;
-        if(await act("bulkMove",{ids:[...selected],sectionId:t},`Moved ${selected.size} to ${name}`))clearSel()}}>
-      <option value="">Move to…</option>
-      {secs.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}
-    </select>
-    <button className="btn-ghost" disabled={!selected.size} onClick={()=>setBulkEdit(true)}>Caption / location</button>
+    <span className="move-wrap">
+      <button className="btn-ghost" disabled={!selected.size||busy}
+        aria-haspopup="listbox" aria-expanded={moveOpen}
+        onClick={()=>setMoveOpen(o=>!o)}><MoveIco/> Move to <ChevDownIco/></button>
+      {moveOpen&&<>
+        <span className="menu-scrim" onClick={()=>setMoveOpen(false)}/>
+        <span className="move-menu" role="listbox" aria-label="Move selected to section">
+          {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
+            <button key={sec.id} role="option" aria-selected={sec.id===sel}
+              className={"move-item"+(sec.id===sel?" on":"")}
+              onClick={async()=>{setMoveOpen(false);
+                if(await act("bulkMove",{ids:[...selected],sectionId:sec.id},
+                  `Moved ${selected.size} to ${sec.title}`))clearSel()}}>
+              {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
+              <span className="move-name">{sec.title}</span>
+              <span className="move-count">{ps.length}</span>
+              {sec.id===sel&&<CheckIco/>}
+            </button>)})}
+        </span></>}
+    </span>
+    <button className="btn-ghost" disabled={!selected.size} onClick={()=>setBulkEdit(true)}><PencilIco/> Caption / location</button>
     <button className="btn-ghost" disabled={!selected.size||busy} onClick={async()=>{
       const fav=!selPhotos.every(p=>p.favorite);
       await act("bulkFavorite",{ids:[...selected],favorite:fav},fav?"Favorited":"Unfavorited")}}>
-      {selPhotos.length&&selPhotos.every(p=>p.favorite)?"Unfavorite":"Favorite"}</button>
+      {heart(!!selPhotos.length&&selPhotos.every(p=>p.favorite))} {selPhotos.length&&selPhotos.every(p=>p.favorite)?"Unfavorite":"Favorite"}</button>
     <button className="btn-ghost" disabled={!selected.size||busy} onClick={async()=>{
       const hid=!selPhotos.every(p=>p.hidden);
       await act("bulkHidden",{ids:[...selected],hidden:hid},hid?"Hidden from site":"Shown on site")}}>
-      {selPhotos.length&&selPhotos.every(p=>p.hidden)?"Show":"Hide"}</button>
+      {selPhotos.length&&selPhotos.every(p=>p.hidden)?<><EyeIco/> Show</>:<><EyeOffIco/> Hide</>}</button>
     <button className="btn-ghost" disabled={!selected.size||busy} onClick={async()=>{
-      if(await act("duplicatePhotos",{ids:[...selected]},`Duplicated ${selected.size}`))clearSel()}}>Duplicate</button>
-    <button className="btn-ghost" disabled={!selected.size} onClick={()=>download(selPhotos)}>Download</button>
+      if(await act("duplicatePhotos",{ids:[...selected]},`Duplicated ${selected.size}`))clearSel()}}><CopyIco/> Duplicate</button>
+    <button className="btn-ghost" disabled={!selected.size} onClick={()=>download(selPhotos)}><DownloadIco/> Download</button>
     <button className="btn-danger" disabled={!selected.size||busy}
-      onClick={()=>deletePhotos(selPhotos)}>Delete</button>
+      onClick={()=>deletePhotos(selPhotos)}><TrashIco/> Delete</button>
   </div>}
 
-  {drag&&<div className="drag-ghost" style={{left:drag.x,top:drag.y,width:drag.w}}>
+  {drag&&<div ref={ghostRef} className="drag-ghost" aria-hidden="true"
+    style={{left:0,top:0,width:drag.w,
+      transform:`translate3d(${drag.x}px,${drag.y}px,0) rotate(1.5deg) scale(1.04)`}}>
     {drag.img&&<img src={drag.img} alt="" style={{height:drag.h}}/>}
     <span>{drag.title}</span></div>}
 
   {modal&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null)}}>
     <div className="photo-modal" role="dialog" aria-modal="true" aria-label="Edit photo">
-      <button className="modal-x" aria-label="Close" onClick={()=>setModal(null)}>×</button>
+      <button className="modal-x" aria-label="Close" onClick={()=>setModal(null)}><CloseIco/></button>
       <img className="modal-img" src={modal.url} alt={modal.caption}/>
       <div className="modal-fields">
         <label>Caption<input autoFocus value={mCap} onChange={e=>setMCap(e.target.value)}
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
         <label>Location<input value={mLoc} onChange={e=>setMLoc(e.target.value)}
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
-        <label>Section<select value={mSec} onChange={e=>setMSec(e.target.value)}>
-          {secs.map(s=><option key={s.id} value={s.id}>{s.title}</option>)}</select></label>
+        <div className="field-label" id="modal-section-label">Section</div>
+        <div className="sec-chips" role="radiogroup" aria-labelledby="modal-section-label">
+          {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
+            <button key={sec.id} role="radio" aria-checked={mSec===sec.id}
+              className={"sec-chip"+(mSec===sec.id?" on":"")} onClick={()=>setMSec(sec.id)}>
+              {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
+              <span>{sec.title}</span><small>{ps.length}</small>
+              {mSec===sec.id&&<CheckIco/>}
+            </button>)})}
+        </div>
         <div className="modal-toggles">
           <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Favorite</button>
-          <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?"Hidden from site":"Visible on site"}</button>
+          <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?<><EyeOffIco/> Hidden from site</>:<><EyeIco/> Visible on site</>}</button>
         </div>
         <div className="modal-actions">
           <button className="btn-primary" onClick={saveModal} disabled={busy}>{busy?"Saving…":"Save"}</button>
@@ -429,11 +555,11 @@ export default function Admin(){
         </div>
         <div className="modal-more">
           <button className="btn-ghost" disabled={busy} onClick={async()=>{
-            if(await act("setCover",{id:modal.id,sectionId:modal.sectionId},"Set as section cover"))setModal(null)}}>Set as cover</button>
+            if(await act("setCover",{id:modal.id,sectionId:modal.sectionId},"Set as section cover"))setModal(null)}}><CoverIco/> Set as cover</button>
           <button className="btn-ghost" disabled={busy} onClick={async()=>{
-            if(await act("duplicatePhotos",{ids:[modal.id]},"Duplicated"))setModal(null)}}>Duplicate</button>
-          <button className="btn-ghost" onClick={()=>download([modal])}>Download</button>
-          <button className="btn-danger" disabled={busy} onClick={()=>deletePhotos([modal])}>Delete</button>
+            if(await act("duplicatePhotos",{ids:[modal.id]},"Duplicated"))setModal(null)}}><CopyIco/> Duplicate</button>
+          <button className="btn-ghost" onClick={()=>download([modal])}><DownloadIco/> Download</button>
+          <button className="btn-danger" disabled={busy} onClick={()=>deletePhotos([modal])}><TrashIco/> Delete photo</button>
         </div>
       </div>
     </div>
@@ -441,7 +567,7 @@ export default function Admin(){
 
   {bulkEdit&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setBulkEdit(false)}}>
     <div className="photo-modal small" role="dialog" aria-modal="true" aria-label="Bulk edit">
-      <button className="modal-x" aria-label="Close" onClick={()=>setBulkEdit(false)}>×</button>
+      <button className="modal-x" aria-label="Close" onClick={()=>setBulkEdit(false)}><CloseIco/></button>
       <div className="modal-fields">
         <h3>Edit {selected.size} photos</h3>
         <label className="check"><input type="checkbox" checked={bUseCap}
@@ -461,9 +587,44 @@ export default function Admin(){
     </div>
   </div>}
 
+  {confirmDlg&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setConfirmDlg(null)}}>
+    <div className="photo-modal small confirm-modal" role="alertdialog" aria-modal="true"
+      aria-label={confirmDlg.title}>
+      <div className="modal-fields">
+        <h3>{confirmDlg.title}</h3>
+        <p className="confirm-body">{confirmDlg.body}</p>
+        <div className="modal-actions">
+          <button className="btn-danger solid" autoFocus
+            onClick={()=>{const r=confirmDlg.run;setConfirmDlg(null);r()}}><TrashIco/> {confirmDlg.label}</button>
+          <button className="btn-ghost" onClick={()=>setConfirmDlg(null)}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
+  {renameOpen&&current&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setRenameOpen(false)}}>
+    <div className="photo-modal small" role="dialog" aria-modal="true" aria-label="Rename section">
+      <button className="modal-x" aria-label="Close" onClick={()=>setRenameOpen(false)}><CloseIco/></button>
+      <div className="modal-fields">
+        <h3>Rename section</h3>
+        <label>Section name<input autoFocus value={renameVal}
+          onChange={e=>setRenameVal(e.target.value)}
+          onKeyDown={e=>{if(e.key==="Enter"&&renameVal.trim()){
+            act("renameSection",{id:current.id,title:renameVal.trim(),subtitle:current.subtitle},"Renamed");
+            setRenameOpen(false)}}}/></label>
+        <div className="modal-actions">
+          <button className="btn-primary" disabled={!renameVal.trim()} onClick={()=>{
+            act("renameSection",{id:current.id,title:renameVal.trim(),subtitle:current.subtitle},"Renamed");
+            setRenameOpen(false)}}><CheckIco/> Save name</button>
+          <button className="btn-ghost" onClick={()=>setRenameOpen(false)}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
   {undo&&<div className="undo-bar"><span>{undo.label}</span>
     <button onClick={doUndo}>Undo</button>
-    <button aria-label="Dismiss" onClick={()=>setUndo(null)}>×</button></div>}
-  {toast&&!undo&&<div className="toast">{toast}</div>}
+    <button aria-label="Dismiss" onClick={()=>setUndo(null)}><CloseIco/></button></div>}
+  {toast&&!undo&&<div className="toast" role="status">{toast}</div>}
  </div>;
 }

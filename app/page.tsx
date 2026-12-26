@@ -11,7 +11,7 @@ const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Real Wix seed counts (125 photos / 11 chapters) so the loading skeleton
 // shows true numbers instead of a broken "0 photos" before /api/content lands.
-const EXPECTED=[["Belize",7],["Japan",6],["France",12],["Italy",22],["Peru",9],
+const EXPECTED=[["Japan",6],["France",12],["Belize",7],["Italy",22],["Peru",9],
 ["Machu Picchu",7],["Hawaii",7],["Jamaica",7],["Florida",14],["SoCal",25],
 ["Miscellaneous",9]] as const;
 const EXPECTED_TOTAL=EXPECTED.reduce((a,[,n])=>a+n,0);
@@ -23,6 +23,18 @@ const ArrowRight=()=><Ico d="M5 12h14m-6-7 7 7-7 7"/>;
 const ChevLeft=()=><Ico d="m14 6-6 6 6 6"/>;
 const ChevRight=()=><Ico d="m10 6 6 6-6 6"/>;
 const CloseIco=()=><Ico d="M6 6l12 12M18 6L6 18"/>;
+const GridIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+ <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
+ <rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>);
+const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+ <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/>
+ <circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>);
+const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+ strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+ <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
+const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth"});
 
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
@@ -36,7 +48,7 @@ export default function Home(){
  const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
- const [sound]=useState(true); const [time,setTime]=useState("");
+ const [time,setTime]=useState("");
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const showcaseRef=useRef<HTMLElement>(null);
  const hoverLock=useRef(0); const timers=useRef<number[]>([]);
@@ -110,8 +122,8 @@ export default function Home(){
   addEventListener("resize",onScroll);
   return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)}},
   [secs.length]);
- // Three.js warm dust (cute sparkle layer, toggled by Sound On/Off like refs)
- useEffect(()=>{if(reduced()||!sound)return;const canvas=canvasRef.current!;
+ // Three.js warm dust motes
+ useEffect(()=>{if(reduced())return;const canvas=canvasRef.current!;
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
   const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);cam.position.z=16;
@@ -130,7 +142,7 @@ export default function Home(){
     p.needsUpdate=true;cam.position.x+=(mx*.55-cam.position.x)*.03;
     cam.position.y+=(-my*.35-cam.position.y)*.03;cam.lookAt(0,0,0);renderer.render(scene,cam)};
   raf=requestAnimationFrame(tick);
-  return ()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}},[sound]);
+  return ()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}},[]);
 
  // Gallery stream: smooth wheel/drag momentum, hidden scrollbar
  useEffect(()=>{if(phase!=="gallery")return;const el=streamRef.current;if(!el)return;
@@ -188,11 +200,14 @@ export default function Home(){
           <img src={sized(cover.url,1600)} alt="" decoding="async"/>
           <div className="hover-cover-veil"/></div>)})}
       <div className="corso-top">
-        <span>Sabrina Do. Photographer. New York</span>
-        <span className="corso-nav"><button onClick={()=>document.getElementById("work")?.scrollIntoView({behavior:"smooth"})}>Work</button>,{" "}
-          <button onClick={()=>document.getElementById("about")?.scrollIntoView({behavior:"smooth"})}>About</button>,{" "}
-          <a href="/contact">Contact</a></span>
-        <span><a href="https://www.instagram.com/sabrinaa.do">Instagram</a>. <a href="mailto:sabpdo@gmail.com">Email</a></span>
+        <span className="corso-brand">Sabrina Do <span>Photographer, New York</span></span>
+        <nav className="corso-nav" aria-label="Primary">
+          <button onClick={()=>scrollTo("work")}>Work</button>
+          <button onClick={()=>scrollTo("about")}>About</button>
+          <a href="/contact">Contact</a></nav>
+        <span className="corso-social">
+          <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
+          <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
       </div>
       <ul className="cat-list corso-list">
         {!loaded?EXPECTED.map(([title,count],si)=>(
@@ -207,18 +222,22 @@ export default function Home(){
             onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35);setHoverId(s.id)}}
             onBlur={()=>setHoverId(h=>h===s.id?null:h)}
             onClick={()=>onCatClick(s,si)}
+            aria-current={si===active?"true":undefined}
             aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}, ${bySec(s.id).length} photos`}>
-            {s.title}</button></li>))}
+            <span className="cat-idx" aria-hidden="true">{String(si+1).padStart(2,"0")}</span>
+            <span className="cat-name">{s.title}</span>
+            <span className="cat-meta" aria-hidden="true">{bySec(s.id).length}</span>
+            </button></li>))}
       </ul>
       {loaded&&activeSec&&<button
         className={`open-pill${previewId===activeSec.id?" previewed":""}`}
         onClick={()=>openCategory(activeSec.id)}>
         Open {activeSec.title} · {bySec(activeSec.id).length} photos <ArrowRight/></button>}
-      {!loaded&&loadError&&<button className="open-pill previewed" onClick={load}>
+      {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="open-pill previewed" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
-      <div className="corso-count">{!loaded?(loadError?"Photos didn’t load":
+      <div className="corso-count" role="status">{!loaded?(loadError?"Photos didn’t load":
         `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
-        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos`:""}</div>
+        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos`:"No chapters yet"}</div>
     </div>
   </section>
 
@@ -227,8 +246,13 @@ export default function Home(){
     <div className="theo-top">
       <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
-      <span className="theo-nav">WORK&nbsp;&nbsp;ABOUT&nbsp;&nbsp;<a href="/contact">CONTACT</a></span>
-      <span>IG&nbsp;&nbsp;EM</span>
+      <nav className="theo-nav" aria-label="Sections">
+        <button onClick={()=>scrollTo("work")}>Work</button>
+        <button onClick={()=>scrollTo("about")}>About</button>
+        <a href="/contact">Contact</a></nav>
+      <span className="theo-social">
+        <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
+        <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
     </div>
     <div className="theo-body">
       <p className="theo-intro reveal">Sabrina Do is a photographer based in
@@ -238,7 +262,8 @@ export default function Home(){
         {!loaded&&[0,1,2,3,4,5].map(i=>(
           <div key={i} className={`scatter-img sc${i} skel-block`} aria-hidden="true"/>))}
         {scatter.map((p,i)=>(
-          <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}>
+          <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}
+            aria-label={`Open ${secs.find(s=>s.id===p.sectionId)?.title||"chapter"} chapter`}>
             <img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/>
             <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
       </div>
@@ -250,7 +275,7 @@ export default function Home(){
     <h2 className="huge reveal">SELECTED<br/>WORK</h2>
     <div className="panel panel-a reveal">
       <p className="panel-kicker">Selected series</p>
-      <h3>{activeSec?.title||"Belize"}</h3>
+      <h3>{activeSec?.title||EXPECTED[0][0]}</h3>
       <div className="panel-meta"><span>Series<br/>Travel</span>
         <span>Photos<br/>{loaded?(activeSec?bySec(activeSec.id).length:0):EXPECTED[0][1]}</span>
         <span>Based in<br/>New York</span></div>
@@ -269,8 +294,13 @@ export default function Home(){
         <li key={title} className="good-skel" aria-hidden="true">
           <span className="skel-bar dark"/><span>{title}</span><span>{count}</span></li>))
         :secs.map(s=>(
-        <li key={s.id}><button onClick={()=>openCategory(s.id)}>
-          {s.title}<span>{bySec(s.id).length}</span></button></li>))}</ul>
+        <li key={s.id}><button onClick={()=>openCategory(s.id)}
+          aria-label={`Open ${s.title}, ${bySec(s.id).length} photos`}>
+          {bySec(s.id)[0]
+            ?<img className="good-thumb" src={sized(bySec(s.id)[0].url,200)} alt="" loading="lazy" decoding="async"/>
+            :<span className="good-thumb good-thumb-empty" aria-hidden="true"/>}
+          <span className="good-name">{s.title}</span>
+          <span className="good-count">{bySec(s.id).length} photos <ArrowRight/></span></button></li>))}</ul>
       {!loaded&&<div className="mini-ring-skel skel-block" aria-hidden="true"/>}
       <div className="mini-ring" aria-hidden="true">
         {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
@@ -283,6 +313,8 @@ export default function Home(){
 
   <footer className="site-foot">
     <span>© Sabrina Do Photography</span>
+    <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> Instagram</a>
+    <a href="mailto:sabpdo@gmail.com"><MailIco/> Email</a>
     <a href="/contact">Contact</a>
     <a className="foot-admin" href="/admin">admin</a>
   </footer>
@@ -294,10 +326,12 @@ export default function Home(){
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
       <span className="overlay-actions">
         <button className="chapters-btn" onClick={()=>setChaptersOpen(true)}>
-          See other chapters</button>
+          <GridIco/> See other chapters</button>
         <button className="cat-close" onClick={closeCategory} aria-label="Close chapter">
           <CloseIco/></button></span>
-      <span>IG&nbsp;&nbsp;EM</span>
+      <span className="theo-social">
+        <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
+        <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
     </div>
     {(phase==="ring"||phase==="zoom"||phase==="closing")&&
     <div className="ring-wrap" onClick={phase==="ring"?zoomIn:undefined}>
@@ -318,27 +352,39 @@ export default function Home(){
       <h2 className="huge gallery-huge">{openSec.title.toUpperCase()}</h2>
       <p className="layer-sub">{openPhotos.length} photos</p>
       <div className="stream-wrap">
+      {openPhotos.length===0&&<p className="gallery-empty">No photos in this chapter yet.</p>}
       <div className="stream" ref={streamRef}>{openPhotos.map((p,i)=>(
         <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
+          aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
           onClick={()=>openLight(openPhotos,p)}>
           <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
           <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
         </button>))}</div></div>
-      <button className="back-btn" onClick={()=>setChaptersOpen(true)}>See other chapters</button>
+      <button className="back-btn" onClick={()=>setChaptersOpen(true)}><GridIco/> See other chapters</button>
     </div>}
   </div>}
 
   {chaptersOpen&&<div className="chapters-modal" role="dialog" aria-modal="true"
     aria-label="See other chapters" onClick={()=>setChaptersOpen(false)}>
-    <button className="lb-close" aria-label="Close chapters"
+    <button className="lb-close" autoFocus aria-label="Close chapters"
       onClick={e=>{e.stopPropagation();setChaptersOpen(false)}}><CloseIco/> Close</button>
-    <div className="chapters-panel" onClick={e=>e.stopPropagation()}>
+    <div className="chapters-panel" onClick={e=>e.stopPropagation()}
+      onKeyDown={e=>{if(e.key!=="ArrowDown"&&e.key!=="ArrowUp")return;
+        const items=[...e.currentTarget.querySelectorAll<HTMLElement>(".chapter-link")];
+        const i=items.indexOf(document.activeElement as HTMLElement);
+        if(i<0)return;e.preventDefault();
+        items[(i+(e.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus()}}>
       <p className="eyebrow">Chapters</p>
-      <ul>{secs.map(sec=>(
+      <ul>{secs.map(sec=>{const cover=bySec(sec.id)[0];return (
         <li key={sec.id}><button className={sec.id===openId?"chapter-link on":"chapter-link"}
-          onClick={()=>switchChapter(sec.id)} aria-current={sec.id===openId?"true":undefined}>
-          <span>{sec.title}</span><span className="chapter-count">{bySec(sec.id).length} photos</span>
-        </button></li>))}</ul>
+          onClick={()=>switchChapter(sec.id)} aria-current={sec.id===openId?"true":undefined}
+          aria-label={`${sec.title}, ${bySec(sec.id).length} photos${sec.id===openId?", currently viewing":""}`}>
+          {cover?<img className="chapter-thumb" src={sized(cover.url,200)} alt="" loading="lazy" decoding="async"/>
+            :<span className="chapter-thumb chapter-thumb-empty" aria-hidden="true"/>}
+          <span className="chapter-name">{sec.title}</span>
+          {sec.id===openId&&<span className="viewing-pill">Viewing</span>}
+          <span className="chapter-count">{bySec(sec.id).length} photos</span>
+        </button></li>)})}</ul>
       <button className="chapters-home" onClick={()=>{setChaptersOpen(false);closeCategory()}}>
         <ArrowLeft/> Back to home</button>
     </div>
@@ -352,7 +398,7 @@ export default function Home(){
       const t=e.changedTouches[0],dx=t.clientX-a.x,dy=t.clientY-a.y;
       if(Math.abs(dx)>48&&Math.abs(dx)>Math.abs(dy))stepLight(dx<0?1:-1)}}>
     <span className="lb-counter" aria-live="polite">{light.idx+1} / {light.list.length}</span>
-    <button className="lb-close" onClick={e=>{e.stopPropagation();setLight(null)}}
+    <button className="lb-close" autoFocus onClick={e=>{e.stopPropagation();setLight(null)}}
       aria-label="Close photo viewer"><CloseIco/> Close</button>
     {light.list.length>1&&<>
       <button className="lb-nav lb-prev" aria-label="Previous photo"

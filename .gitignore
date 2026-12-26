@@ -4,3 +4,5 @@ node_modules
 
 # seed photos decoded from assets/photos-b64 at build time
 public/photos/*.webp
+
+*.tsbuildinfo

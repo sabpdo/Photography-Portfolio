@@ -1,6 +1,5 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import * as THREE from "three";
 import gsap from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
@@ -9,9 +8,9 @@ type P={id:string;sectionId:string;url:string;caption:string;location:string;dat
 type S={id:string;title:string;subtitle:string};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Real Wix seed counts (125 photos / 11 chapters) so the loading skeleton
-// shows true numbers instead of a broken "0 photos" before /api/content lands.
-const EXPECTED=[["Japan",6],["France",12],["Belize",7],["Italy",22],["Peru",9],
+// Real counts (125 photos / 11 chapters, live DB order) so the loading
+// skeleton shows true titles/numbers in place instead of swapping on load.
+const EXPECTED=[["Japan",6],["Belize",7],["France",12],["Peru",9],["Italy",22],
 ["Machu Picchu",7],["Hawaii",7],["Jamaica",7],["Florida",14],["SoCal",25],
 ["Miscellaneous",9]] as const;
 const EXPECTED_TOTAL=EXPECTED.reduce((a,[,n])=>a+n,0);
@@ -34,7 +33,8 @@ const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="cu
 const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
-const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView({behavior:"smooth"});
+const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView(
+ {behavior:reduced()?"auto":"smooth"});
 
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
@@ -51,13 +51,22 @@ export default function Home(){
  const [time,setTime]=useState("");
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const showcaseRef=useRef<HTMLElement>(null);
- const hoverLock=useRef(0); const timers=useRef<number[]>([]);
+ const timers=useRef<number[]>([]);
  const segRef=useRef(0); const activeRef=useRef(0);
  const stageImgs=useRef<(HTMLImageElement|null)[]>([]);
  const streamRef=useRef<HTMLDivElement>(null);
+ // Hover cover: two stacked layers crossfading. Hover never touches the
+ // scroll-driven stage (that double transition + transform jump + delayed
+ // snap-back was the "weird" hover), it only fades a transparent cover in.
+ const [coverSlots,setCoverSlots]=useState<[string|null,string|null]>([null,null]);
+ const [coverFront,setCoverFront]=useState(0);
+ const coverSeq=useRef(0); const enterTimer=useRef(0);
+ const previewScrollY=useRef(0); const previewRef=useRef<string|null>(null);
+ useEffect(()=>{previewRef.current=previewId},[previewId]);
+ const openRef=useRef<string|null>(null);
+ useEffect(()=>{openRef.current=openId},[openId]);
  const applySeg=(v:number)=>{segRef.current=v;const img=stageImgs.current[activeRef.current];
    if(img)img.style.transform=`scale(${1.14-v*.08}) translateY(${(v-.5)*-2.5}%)`};
- const setActiveSeg=(i:number,v:number)=>{activeRef.current=i;setActive(i);requestAnimationFrame(()=>applySeg(v))};
  const load=useCallback(()=>{setLoadError(false);
    fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
    .then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[]);setLoaded(true)})
@@ -65,12 +74,49 @@ export default function Home(){
  useEffect(()=>{load()},[load]);
  useEffect(()=>{const f=()=>setTime(new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));f();const t=setInterval(f,30000);return ()=>clearInterval(t)},[]);
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
+ const coverUrl=useCallback((id:string|null)=>{
+   const c=id?bySec(id)[0]:null;return c?sized(c.url,1600):null},[bySec]);
+ // Swap the back layer only once the new cover has decoded, so a chapter
+ // change is a clean crossfade with no blank/flicker frame in between.
+ useEffect(()=>{const url=coverUrl(hoverId);if(!url)return;
+   if(coverSlots[coverFront]===url)return;
+   const seq=++coverSeq.current;const im=new Image();im.src=url;
+   const flip=()=>{if(coverSeq.current!==seq)return;
+     setCoverSlots(s=>{const n:[string|null,string|null]=[...s];
+       n[1-coverFront]=url;return n});
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+       if(coverSeq.current===seq)setCoverFront(1-coverFront)}))};
+   if(im.decode)im.decode().then(flip).catch(flip);else{im.onload=flip;im.onerror=flip}
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[hoverId,coverUrl]);
+ // Preload every chapter cover at idle, one at a time at low priority, so
+ // the first hover on any title is already decoded (and never competes
+ // with the hero image during initial load).
+ useEffect(()=>{if(!loaded||!secs.length)return;let dead=false;
+   const urls=secs.map(s=>coverUrl(s.id)).filter(Boolean) as string[];
+   const step=(i:number)=>{if(dead||i>=urls.length)return;
+     const im=new Image();(im as any).fetchPriority="low";
+     im.onload=im.onerror=()=>step(i+1);im.src=urls[i]};
+   const idle=(window as any).requestIdleCallback as
+     ((cb:()=>void,o?:object)=>number)|undefined;
+   const h=idle?idle(()=>step(0),{timeout:4000}):window.setTimeout(()=>step(0),1500);
+   return ()=>{dead=true;
+     if(idle)(window as any).cancelIdleCallback?.(h);else clearTimeout(h)}},
+  [loaded,secs,coverUrl]);
+ // Small hover-intent delay: sweeping down the title list doesn't strobe
+ // through every chapter; settling on a title fades its cover in.
+ const hoverEnter=(id:string)=>{clearTimeout(enterTimer.current);
+   if(reduced()){setHoverId(id);return}
+   enterTimer.current=window.setTimeout(()=>setHoverId(id),70)};
+ const hoverLeave=(id:string)=>{clearTimeout(enterTimer.current);
+   setHoverId(h=>h===id?null:h)};
  const openSec=secs.find(s=>s.id===openId)||null;
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const clearTimers=()=>{timers.current.forEach(clearTimeout);timers.current=[]};
  const zoomIn=useCallback(()=>{clearTimers();if(reduced()){setPhase("gallery");return}
    setPhase(p=>p==="ring"?"zoom":p);timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},[]);
- const openCategory=useCallback((id:string)=>{clearTimers();setOpenId(id);setPreviewId(null);setHoverId(null);
+ const openCategory=useCallback((id:string)=>{clearTimers();clearTimeout(enterTimer.current);
+   setOpenId(id);setPreviewId(null);setHoverId(null);
    if(reduced()){setPhase("gallery");return} setPhase("ring");
    timers.current.push(window.setTimeout(()=>{setPhase("zoom");
      timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},2400))},[]);
@@ -91,15 +137,17 @@ export default function Home(){
      if(n){const im=new Image();im.src=sized(n.url,1600)}})},[light]);
  // Touch: first tap previews the chapter (hover equivalent), second tap opens.
  // Mouse/keyboard click opens immediately, as before.
- const onCatClick=(sec:S,si:number)=>{
+ const onCatClick=(sec:S)=>{
    if(lastPointer.current==="touch"||lastPointer.current==="pen"){
-     if(previewId!==sec.id){hoverLock.current=Date.now()+6000;
-       setActiveSeg(si,.35);setPreviewId(sec.id);setHoverId(sec.id);return}}
+     if(previewId!==sec.id){previewScrollY.current=scrollY;
+       setPreviewId(sec.id);setHoverId(sec.id);return}}
    openCategory(sec.id)};
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
    if(e.key==="Escape"){if(light)setLight(null);else if(chaptersOpen)setChaptersOpen(false);else if(openId)closeCategory()}
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
+   if(light&&e.key==="Home")setLight(l=>l&&{...l,idx:0});
+   if(light&&e.key==="End")setLight(l=>l&&{...l,idx:l.list.length-1});
    if(openId&&phase==="ring"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();zoomIn()}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
   [light,openId,phase,closeCategory,zoomIn,stepLight,chaptersOpen]);
@@ -116,14 +164,20 @@ export default function Home(){
     const total=el.offsetHeight-innerHeight;if(total<=0)return;
     const prog=Math.min(1,Math.max(0,-r.top/total));const exact=prog*secs.length;
     const idx=Math.min(secs.length-1,Math.floor(exact));
-    if(Date.now()>hoverLock.current){if(idx!==activeRef.current){activeRef.current=idx;setActive(idx);setPreviewId(null)}
-      applySeg(exact-idx)}})};
+    if(idx!==activeRef.current){activeRef.current=idx;setActive(idx)}
+    applySeg(exact-idx);
+    // A touch preview stays put until the visitor actually scrolls away.
+    if(previewRef.current&&Math.abs(scrollY-previewScrollY.current)>90){
+      const p=previewRef.current;previewRef.current=null;setPreviewId(null);
+      setHoverId(h=>h===p?null:h)}})};
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   addEventListener("resize",onScroll);
   return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)}},
   [secs.length]);
- // Three.js warm dust motes
- useEffect(()=>{if(reduced())return;const canvas=canvasRef.current!;
+ // Three.js warm dust motes, lazy-loaded so three stays out of the
+ // initial bundle; the motes are ambient and can arrive a beat late.
+ useEffect(()=>{if(reduced())return;let dead=false;let cleanup=()=>{};
+  import("three").then(THREE=>{if(dead)return;const canvas=canvasRef.current!;
   const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
   const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);cam.position.z=16;
@@ -136,13 +190,15 @@ export default function Home(){
   addEventListener("mousemove",move);let raf=0;
   const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
   resize();addEventListener("resize",resize);
-  const tick=(t:number)=>{raf=requestAnimationFrame(tick);if(document.hidden)return;
-    const p=geo.attributes.position as THREE.BufferAttribute;
+  const tick=(t:number)=>{raf=requestAnimationFrame(tick);
+    if(document.hidden||openRef.current)return;
+    const p=geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
     for(let i=0;i<N;i++){p.array[i*3+1]+=Math.sin(t*.00018+seed[i])*.0016;p.array[i*3]+=Math.cos(t*.00012+seed[i])*.0011}
     p.needsUpdate=true;cam.position.x+=(mx*.55-cam.position.x)*.03;
     cam.position.y+=(-my*.35-cam.position.y)*.03;cam.lookAt(0,0,0);renderer.render(scene,cam)};
   raf=requestAnimationFrame(tick);
-  return ()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}},[]);
+  cleanup=()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}});
+  return ()=>{dead=true;cleanup()}},[]);
 
  // Gallery stream: smooth wheel/drag momentum, hidden scrollbar
  useEffect(()=>{if(phase!=="gallery")return;const el=streamRef.current;if(!el)return;
@@ -177,6 +233,9 @@ export default function Home(){
     el.removeEventListener("click",click,true)}},[phase,openId]);
  const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(" · ");
  const activeSec=secs[active];
+ // Count + open pill follow the hovered/previewed chapter; the stage
+ // background and the Selected panel below stay scroll-driven.
+ const displaySec=secs.find(s=>s.id===hoverId)||activeSec;
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
  const ringAll=secs.map(s=>bySec(s.id)[0]).filter(Boolean) as P[];
  const ringPhotos=openPhotos.slice(0,12);
@@ -194,11 +253,11 @@ export default function Home(){
             decoding="async" fetchPriority={si===active?"high":"low"}/>}
           <div className="corso-veil"/></div>)})}
       {!loaded&&<div className="stage-skeleton" aria-hidden="true"/>}
-      {loaded&&secs.map(sec=>{const cover=bySec(sec.id)[0];if(!cover)return null;return (
-        <div key={`hover-${sec.id}`} aria-hidden="true"
-          className={`hover-cover${hoverId===sec.id?" on":""}`}>
-          <img src={sized(cover.url,1600)} alt="" decoding="async"/>
-          <div className="hover-cover-veil"/></div>)})}
+      <div aria-hidden="true" className={`hover-cover${hoverId?" on":""}`}>
+        {coverSlots.map((url,i)=>url&&(
+          <img key={i} src={url} alt="" decoding="async"
+            className={i===coverFront?"front":""}/>))}
+        <div className="hover-cover-veil"/></div>
       <div className="corso-top">
         <span className="corso-brand">Sabrina Do <span>Photographer, New York</span></span>
         <nav className="corso-nav" aria-label="Primary">
@@ -215,13 +274,14 @@ export default function Home(){
             <span className="skel-bar"/><span>{title}</span>
             <span className="cat-skel-count">{count} photos</span></li>))
         :secs.map((s,si)=>(
-          <li key={s.id}><button className={si===active?"cat on":"cat"}
+          <li key={s.id}><button
+            className={`cat${si===active?" on":""}${hoverId===s.id?" hovered":""}`}
             onPointerDown={e=>{lastPointer.current=e.pointerType||"mouse"}}
-            onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35);setHoverId(s.id)}}
-            onMouseLeave={()=>setHoverId(h=>h===s.id?null:h)}
-            onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35);setHoverId(s.id)}}
+            onPointerEnter={e=>{if(e.pointerType==="mouse")hoverEnter(s.id)}}
+            onPointerLeave={e=>{if(e.pointerType==="mouse")hoverLeave(s.id)}}
+            onFocus={()=>{clearTimeout(enterTimer.current);setHoverId(s.id)}}
             onBlur={()=>setHoverId(h=>h===s.id?null:h)}
-            onClick={()=>onCatClick(s,si)}
+            onClick={()=>onCatClick(s)}
             aria-current={si===active?"true":undefined}
             aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}, ${bySec(s.id).length} photos`}>
             <span className="cat-idx" aria-hidden="true">{String(si+1).padStart(2,"0")}</span>
@@ -229,15 +289,15 @@ export default function Home(){
             <span className="cat-meta" aria-hidden="true">{bySec(s.id).length}</span>
             </button></li>))}
       </ul>
-      {loaded&&activeSec&&<button
-        className={`open-pill${previewId===activeSec.id?" previewed":""}`}
-        onClick={()=>openCategory(activeSec.id)}>
-        Open {activeSec.title} · {bySec(activeSec.id).length} photos <ArrowRight/></button>}
+      {loaded&&displaySec&&<button
+        className={`open-pill${previewId===displaySec.id?" previewed":""}`}
+        onClick={()=>openCategory(displaySec.id)}>
+        Open {displaySec.title} · {bySec(displaySec.id).length} photos <ArrowRight/></button>}
       {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="open-pill previewed" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
       <div className="corso-count" role="status">{!loaded?(loadError?"Photos didn’t load":
         `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
-        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos`:"No chapters yet"}</div>
+        :displaySec?`${displaySec.title} — ${bySec(displaySec.id).length} photos`:"No chapters yet"}</div>
     </div>
   </section>
 
@@ -281,7 +341,7 @@ export default function Home(){
         <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
-        <img src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
+        <img key={activeSec.id} className="panel-img" src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
     </div>
     <h2 className="huge huge-2 reveal">ABOUT</h2>
     <div className="panel panel-b reveal">
@@ -312,7 +372,7 @@ export default function Home(){
   </section>
 
   <footer className="site-foot">
-    <span>© Sabrina Do Photography</span>
+    <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
     <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> Instagram</a>
     <a href="mailto:sabpdo@gmail.com"><MailIco/> Email</a>
     <a href="/contact">Contact</a>

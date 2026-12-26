@@ -4,12 +4,17 @@ import seed from "./seed.json";
 export type Section={id:string;title:string;subtitle:string;sort:number};
 export type Photo={id:string;sectionId:string;url:string;caption:string;location:string;date:string;sort:number;favorite?:boolean;hidden?:boolean};
 export const dbUrl=()=>process.env.DATABASE_URL||process.env.POSTGRES_URL||"";
-async function sql(){ if(!dbUrl()) return null; const s=neon(dbUrl());
- await s`CREATE TABLE IF NOT EXISTS sabrina_photo_sections(id text primary key,title text,subtitle text,sort int)`;
- await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
- await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
- await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
- return s; }
+// Schema DDL runs once per server instance, not on every request.
+let sqlReady:Promise<any>|null=null;
+function sql(){ if(!dbUrl()) return Promise.resolve(null);
+ if(!sqlReady){ const s=neon(dbUrl());
+  sqlReady=(async()=>{
+   await s`CREATE TABLE IF NOT EXISTS sabrina_photo_sections(id text primary key,title text,subtitle text,sort int)`;
+   await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
+   await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
+   await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+   return s; })().catch(e=>{sqlReady=null;throw e}); }
+ return sqlReady; }
 export async function getContent(includeHidden=false){
  const s=await sql(); if(!s) return {...seed,configured:false};
  let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;

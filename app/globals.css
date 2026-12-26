@@ -588,22 +588,33 @@ box-shadow:0 16px 36px -16px rgba(60,48,32,.5);transition:transform .25s,backgro
  .ring,.ring-guide,.ring-print{animation:none}
 }
 
-/* Hover title: transparent cover-photo overlay */
+/* Hover title: transparent cover-photo overlay. One container fades in/out;
+   two stacked layers crossfade between chapters. No scale, no transform,
+   no layout change — opacity only, so nothing jumps. Lighter than before
+   (.44 vs .58) with a single soft veil keeping titles readable. */
 .hover-cover{position:absolute;inset:0;z-index:2;opacity:0;pointer-events:none;
- transition:opacity .65s cubic-bezier(.22,1,.36,1)}
+ transition:opacity .5s cubic-bezier(.22,1,.36,1)}
 .hover-cover.on{opacity:1}
-.hover-cover img{width:100%;height:100%;object-fit:cover;opacity:.58;
- transform:scale(1.06);transition:transform 1.2s cubic-bezier(.22,1,.36,1)}
-.hover-cover.on img{transform:scale(1.01)}
+.hover-cover img{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;opacity:0;transition:opacity .55s cubic-bezier(.22,1,.36,1)}
+.hover-cover img.front{opacity:.44}
 .hover-cover-veil{position:absolute;inset:0;
- background:linear-gradient(90deg,rgba(20,14,8,.08),rgba(20,14,8,.34) 58%,rgba(20,14,8,.52))}
-.corso-list .cat.on{text-shadow:0 2px 22px rgba(0,0,0,.55)}
+ background:linear-gradient(90deg,rgba(20,14,8,.04),rgba(20,14,8,.20) 52%,rgba(20,14,8,.40))}
+.corso-list .cat{text-shadow:0 1px 14px rgba(0,0,0,.35);
+ transition:opacity .35s ease,text-shadow .35s ease}
+.corso-list .cat.on,.corso-list .cat.hovered{opacity:1;
+ text-shadow:0 2px 22px rgba(0,0,0,.55)}
+.corso-list .cat.hovered .cat-meta{opacity:.85}
+/* While one title is hovered/previewed the rest settle back a touch. */
+.corso-list:has(.cat.hovered) .cat:not(.hovered){opacity:.34}
+.panel-img{animation:lbIn .6s cubic-bezier(.22,1,.36,1)}
 /* Subcategory: horizontal scrolling only */
 .cat-gallery{overflow:hidden;display:flex;flex-direction:column;justify-content:center}
 .cat-gallery .stream-wrap{flex:0 0 auto}
 .cat-gallery .back-btn{align-self:center;margin-top:28px}
 @media (prefers-reduced-motion:reduce){
- .hover-cover,.hover-cover img{transition:none}
+ .hover-cover,.hover-cover img,.corso-list .cat{transition:none}
+ .panel-img{animation:none}
 }
 
 /* Admin: Apple Photos style select / rearrange / modal */

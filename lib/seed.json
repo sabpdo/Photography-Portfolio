@@ -1,273 +1,1197 @@
 {
  "sections": [
   {
-   "id": "travel",
-   "title": "Travel",
-   "subtitle": "Places collected along the way",
+   "id": "belize",
+   "title": "Belize",
+   "subtitle": "From the original Wix gallery \u2014 Belize",
    "sort": 0
   },
   {
-   "id": "concerts",
-   "title": "Concerts & Nights",
-   "subtitle": "Stage lights and city glow",
+   "id": "japan",
+   "title": "Japan",
+   "subtitle": "From the original Wix gallery \u2014 Japan",
    "sort": 1
   },
   {
-   "id": "friends",
-   "title": "Friends",
-   "subtitle": "The people in the frame",
+   "id": "france",
+   "title": "France",
+   "subtitle": "From the original Wix gallery \u2014 France",
    "sort": 2
   },
   {
-   "id": "nyc",
-   "title": "NYC Postgrad",
-   "subtitle": "A new city, settling in",
+   "id": "italy",
+   "title": "Italy",
+   "subtitle": "From the original Wix gallery \u2014 Italy",
    "sort": 3
+  },
+  {
+   "id": "peru",
+   "title": "Peru",
+   "subtitle": "From the original Wix gallery \u2014 Peru",
+   "sort": 4
+  },
+  {
+   "id": "machu-picchu",
+   "title": "Machu Picchu",
+   "subtitle": "From the original Wix gallery \u2014 Machu Picchu",
+   "sort": 5
+  },
+  {
+   "id": "hawaii",
+   "title": "Hawaii",
+   "subtitle": "From the original Wix gallery \u2014 Hawaii",
+   "sort": 6
+  },
+  {
+   "id": "jamaica",
+   "title": "Jamaica",
+   "subtitle": "From the original Wix gallery \u2014 Jamaica",
+   "sort": 7
+  },
+  {
+   "id": "florida",
+   "title": "Florida",
+   "subtitle": "From the original Wix gallery \u2014 Florida",
+   "sort": 8
+  },
+  {
+   "id": "socal",
+   "title": "SoCal",
+   "subtitle": "From the original Wix gallery \u2014 SoCal",
+   "sort": 9
+  },
+  {
+   "id": "miscellaneous",
+   "title": "Miscellaneous",
+   "subtitle": "From the original Wix gallery \u2014 Miscellaneous",
+   "sort": 10
   }
  ],
  "photos": [
   {
-   "id": "og-hero",
-   "sectionId": "travel",
-   "url": "https://static.wixstatic.com/media/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg/v1/fill/w_1920,h_1280,al_c,q_90,usm_0.66_1.00_0.01,enc_avif,quality_auto/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg",
-   "caption": "From sabrinadophotography.wixsite.com/photo",
-   "location": "",
+   "id": "wix-belize-1",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_a048f939719a4375b5cf48bf182dfd9c~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_a048f939719a4375b5cf48bf182dfd9c~mv2.jpg",
+   "caption": "Flight",
+   "location": "Belize",
    "date": "",
-   "sort": -1
-  },
-  {
-   "id": "seed-1",
-   "sectionId": "travel",
-   "url": "/photos/p01.webp",
-   "caption": "Iceland — Reynisfjara",
-   "location": "",
-   "date": "2026-03-26",
    "sort": 0
   },
   {
-   "id": "seed-2",
-   "sectionId": "travel",
-   "url": "/photos/p02.webp",
-   "caption": "Iceland ice cave",
-   "location": "",
-   "date": "2026-03-27",
+   "id": "wix-belize-2",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_76281184528d4927a010447b1d84ff55~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_76281184528d4927a010447b1d84ff55~mv2.jpg",
+   "caption": "Peace",
+   "location": "Belize",
+   "date": "",
    "sort": 1
   },
   {
-   "id": "seed-3",
-   "sectionId": "travel",
-   "url": "/photos/p03.webp",
-   "caption": "Mt. Kearsarge summit",
-   "location": "",
-   "date": "2026-04-18",
+   "id": "wix-belize-3",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_aee0bfc213ae4433befa1561996c927d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_aee0bfc213ae4433befa1561996c927d~mv2.jpg",
+   "caption": "Behind the Leaves",
+   "location": "Belize",
+   "date": "",
    "sort": 2
   },
   {
-   "id": "seed-4",
-   "sectionId": "travel",
-   "url": "/photos/p04.webp",
-   "caption": "Chicago Bean",
-   "location": "",
-   "date": "2026-06-08",
+   "id": "wix-belize-4",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_ae742115be804e868a586c9fec2a1b5b~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ae742115be804e868a586c9fec2a1b5b~mv2.jpg",
+   "caption": "Hunger",
+   "location": "Belize",
+   "date": "",
    "sort": 3
   },
   {
-   "id": "seed-5",
-   "sectionId": "travel",
-   "url": "/photos/p05.webp",
-   "caption": "Seattle waterfront",
-   "location": "",
-   "date": "2026-07-13",
+   "id": "wix-belize-5",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_308cb6a09b9a4447abc2f3594f674b19~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_308cb6a09b9a4447abc2f3594f674b19~mv2.jpg",
+   "caption": "Monkeying Around",
+   "location": "Belize",
+   "date": "",
    "sort": 4
   },
   {
-   "id": "seed-6",
-   "sectionId": "travel",
-   "url": "/photos/p06.webp",
-   "caption": "Mount Rainier",
-   "location": "",
-   "date": "2026-07-14",
+   "id": "wix-belize-6",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_c290eeac8f0c4e74bfd332430ac1e55f~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_c290eeac8f0c4e74bfd332430ac1e55f~mv2.jpeg",
+   "caption": "Reverse",
+   "location": "Belize",
+   "date": "",
    "sort": 5
   },
   {
-   "id": "seed-7",
-   "sectionId": "travel",
-   "url": "/photos/p07.webp",
-   "caption": "Golden Gate by boat",
-   "location": "",
-   "date": "2026-08-08",
+   "id": "wix-belize-7",
+   "sectionId": "belize",
+   "url": "https://static.wixstatic.com/media/5add34_956a11531a56455e9d36efb347e2b183~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_956a11531a56455e9d36efb347e2b183~mv2.jpg",
+   "caption": "Flow",
+   "location": "Belize",
+   "date": "",
    "sort": 6
   },
   {
-   "id": "seed-8",
-   "sectionId": "travel",
-   "url": "/photos/p08.webp",
-   "caption": "Cold Spring hike",
-   "location": "",
-   "date": "2026-11-11",
+   "id": "wix-japan-1",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_7336caa2d03b442f891391e6470238c7~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7336caa2d03b442f891391e6470238c7~mv2.jpeg",
+   "caption": "Tranquility",
+   "location": "Japan",
+   "date": "",
    "sort": 7
   },
   {
-   "id": "seed-9",
-   "sectionId": "concerts",
-   "url": "/photos/p09.webp",
-   "caption": "Zedd in the Park",
-   "location": "",
-   "date": "2026-08-15",
+   "id": "wix-japan-2",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_de31e6e324a14b81840f38fc60d3ba1c~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_de31e6e324a14b81840f38fc60d3ba1c~mv2.jpeg",
+   "caption": "Ephemeral Flame",
+   "location": "Japan",
+   "date": "",
    "sort": 8
   },
   {
-   "id": "seed-10",
-   "sectionId": "concerts",
-   "url": "/photos/p10.webp",
-   "caption": "Club night",
-   "location": "",
-   "date": "2026-10-03",
+   "id": "wix-japan-3",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_f6ba7a20756b4408b2b8d4a32ad2e3a7~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_f6ba7a20756b4408b2b8d4a32ad2e3a7~mv2.jpeg",
+   "caption": "Ataraxy",
+   "location": "Japan",
+   "date": "",
    "sort": 9
   },
   {
-   "id": "seed-11",
-   "sectionId": "concerts",
-   "url": "/photos/p11.webp",
-   "caption": "Mission club",
-   "location": "",
-   "date": "2026-11-19",
+   "id": "wix-japan-4",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_8e2290f0942a4b639052b0dd89f42ab5~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_8e2290f0942a4b639052b0dd89f42ab5~mv2.jpeg",
+   "caption": "Sakura's Protection",
+   "location": "Japan",
+   "date": "",
    "sort": 10
   },
   {
-   "id": "seed-12",
-   "sectionId": "concerts",
-   "url": "/photos/p12.webp",
-   "caption": "Halloween stoop",
-   "location": "",
-   "date": "2026-11-01",
+   "id": "wix-japan-5",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_69cd188db28e483388a9a6c0197414a0~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_69cd188db28e483388a9a6c0197414a0~mv2.jpeg",
+   "caption": "Nightly Wonders",
+   "location": "Japan",
+   "date": "",
    "sort": 11
   },
   {
-   "id": "seed-13",
-   "sectionId": "friends",
-   "url": "/photos/p13.webp",
-   "caption": "Photobooth",
-   "location": "",
-   "date": "2026-03-15",
+   "id": "wix-japan-6",
+   "sectionId": "japan",
+   "url": "https://static.wixstatic.com/media/5add34_b359a656a0964e438ba77a81ddbf2b37~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_b359a656a0964e438ba77a81ddbf2b37~mv2.jpeg",
+   "caption": "Bright Lights in Dotonbori",
+   "location": "Japan",
+   "date": "",
    "sort": 12
   },
   {
-   "id": "seed-14",
-   "sectionId": "friends",
-   "url": "/photos/p14.webp",
-   "caption": "Picnic cake",
-   "location": "",
-   "date": "2026-05-04",
+   "id": "wix-france-1",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_5455d1825dea4a29b70ddae142a90b12~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_5455d1825dea4a29b70ddae142a90b12~mv2.jpeg",
+   "caption": "Balance",
+   "location": "France",
+   "date": "",
    "sort": 13
   },
   {
-   "id": "seed-15",
-   "sectionId": "friends",
-   "url": "/photos/p15.webp",
-   "caption": "Pasta making",
-   "location": "",
-   "date": "2026-05-26",
+   "id": "wix-france-2",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_2ae2925848304298bb905672ccd8a4c2~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_2ae2925848304298bb905672ccd8a4c2~mv2.jpeg",
+   "caption": "Back In Time",
+   "location": "France",
+   "date": "",
    "sort": 14
   },
   {
-   "id": "seed-16",
-   "sectionId": "friends",
-   "url": "/photos/p16.webp",
-   "caption": "Senior spring formal",
-   "location": "",
-   "date": "2026-05-31",
+   "id": "wix-france-3",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_cf5a322c2d0541fcaa898af89d519d38~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_cf5a322c2d0541fcaa898af89d519d38~mv2.jpeg",
+   "caption": "Notre Dame",
+   "location": "France",
+   "date": "",
    "sort": 15
   },
   {
-   "id": "seed-17",
-   "sectionId": "friends",
-   "url": "/photos/p17.webp",
-   "caption": "LA friends",
-   "location": "",
-   "date": "2026-07-05",
+   "id": "wix-france-4",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_acdaee68ac204c4b9ced9433f136c120~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_acdaee68ac204c4b9ced9433f136c120~mv2.jpeg",
+   "caption": "Up",
+   "location": "France",
+   "date": "",
    "sort": 16
   },
   {
-   "id": "seed-18",
-   "sectionId": "friends",
-   "url": "/photos/p18.webp",
-   "caption": "Patio lunch",
-   "location": "",
-   "date": "2026-07-12",
+   "id": "wix-france-5",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_7d227e04268e4a4284a17ec154c0cf11~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7d227e04268e4a4284a17ec154c0cf11~mv2.jpeg",
+   "caption": "Wonder",
+   "location": "France",
+   "date": "",
    "sort": 17
   },
   {
-   "id": "seed-19",
-   "sectionId": "friends",
-   "url": "/photos/p19.webp",
-   "caption": "Park birthday",
-   "location": "",
-   "date": "2026-08-23",
+   "id": "wix-france-6",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_3124ab74f41544fba28d2f5a0e4dbc55~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3124ab74f41544fba28d2f5a0e4dbc55~mv2.jpeg",
+   "caption": "Traveler's Time",
+   "location": "France",
+   "date": "",
    "sort": 18
   },
   {
-   "id": "seed-20",
-   "sectionId": "friends",
-   "url": "/photos/p20.webp",
-   "caption": "Fall long table",
-   "location": "",
-   "date": "2026-10-16",
+   "id": "wix-france-7",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_103f6b7566574168a08e3ca87b0e79fe~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_103f6b7566574168a08e3ca87b0e79fe~mv2.jpg",
+   "caption": "Florid Angle",
+   "location": "France",
+   "date": "",
    "sort": 19
   },
   {
-   "id": "seed-21",
-   "sectionId": "nyc",
-   "url": "/photos/p21.webp",
-   "caption": "NYC apartment",
-   "location": "",
-   "date": "2026-09-05",
+   "id": "wix-france-8",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_9c6d7046958443af8a2cdfcb924eb8c2~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_9c6d7046958443af8a2cdfcb924eb8c2~mv2.jpeg",
+   "caption": "Repetition",
+   "location": "France",
+   "date": "",
    "sort": 20
   },
   {
-   "id": "seed-22",
-   "sectionId": "nyc",
-   "url": "/photos/p22.webp",
-   "caption": "Postgrad dinner",
-   "location": "",
-   "date": "2026-09-09",
+   "id": "wix-france-9",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_0a6b59f3d1744ba0ab8708ebaff475a5~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_0a6b59f3d1744ba0ab8708ebaff475a5~mv2.jpeg",
+   "caption": "Paris",
+   "location": "France",
+   "date": "",
    "sort": 21
   },
   {
-   "id": "seed-23",
-   "sectionId": "nyc",
-   "url": "/photos/p23.webp",
-   "caption": "NYC rooftop",
-   "location": "",
-   "date": "2026-10-10",
+   "id": "wix-france-10",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_616aca07412341faaf022565596c260a~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_616aca07412341faaf022565596c260a~mv2.jpeg",
+   "caption": "Holy",
+   "location": "France",
+   "date": "",
    "sort": 22
   },
   {
-   "id": "seed-24",
-   "sectionId": "nyc",
-   "url": "/photos/p24.webp",
-   "caption": "Brooklyn Bridge sunset",
-   "location": "",
-   "date": "2026-11-08",
+   "id": "wix-france-11",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_7efbdf690c394a6f9ee28b75c90d2c83~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7efbdf690c394a6f9ee28b75c90d2c83~mv2.jpeg",
+   "caption": "Regality",
+   "location": "France",
+   "date": "",
    "sort": 23
   },
   {
-   "id": "seed-25",
-   "sectionId": "nyc",
-   "url": "/photos/p25.webp",
-   "caption": "Washington Square",
-   "location": "",
-   "date": "2026-11-09",
+   "id": "wix-france-12",
+   "sectionId": "france",
+   "url": "https://static.wixstatic.com/media/5add34_fec75a874a7f4ba69877d10b3cc9db92~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_fec75a874a7f4ba69877d10b3cc9db92~mv2.jpg",
+   "caption": "Idyllic",
+   "location": "France",
+   "date": "",
    "sort": 24
   },
   {
-   "id": "seed-26",
-   "sectionId": "nyc",
-   "url": "/photos/p26.webp",
-   "caption": "MIT graduation",
-   "location": "",
-   "date": "2026-05-29",
+   "id": "wix-italy-1",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_ce8455485a3c44b5b561952d0a1b1ddb~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ce8455485a3c44b5b561952d0a1b1ddb~mv2.jpg",
+   "caption": "Symmetry",
+   "location": "Italy",
+   "date": "",
    "sort": 25
+  },
+  {
+   "id": "wix-italy-2",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_6499340a5f584a87a90f8e15cc0f2712~mv2.jpg",
+   "caption": "Alone",
+   "location": "Italy",
+   "date": "",
+   "sort": 26
+  },
+  {
+   "id": "wix-italy-3",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_7257e7e7616f4d0ab49111efc2bd7920~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7257e7e7616f4d0ab49111efc2bd7920~mv2.jpg",
+   "caption": "Distance",
+   "location": "Italy",
+   "date": "",
+   "sort": 27
+  },
+  {
+   "id": "wix-italy-4",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_799e4e18076f4f52836621812453b773~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_799e4e18076f4f52836621812453b773~mv2.jpg",
+   "caption": "Road to No Return",
+   "location": "Italy",
+   "date": "",
+   "sort": 28
+  },
+  {
+   "id": "wix-italy-5",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_caf863b2ced54766a7ac4ac8590c6b1a~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_caf863b2ced54766a7ac4ac8590c6b1a~mv2.jpg",
+   "caption": "Beyond the Reeds",
+   "location": "Italy",
+   "date": "",
+   "sort": 29
+  },
+  {
+   "id": "wix-italy-6",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_dc654628ab404397a26119609a56306b~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_dc654628ab404397a26119609a56306b~mv2.jpg",
+   "caption": "Spite",
+   "location": "Italy",
+   "date": "",
+   "sort": 30
+  },
+  {
+   "id": "wix-italy-7",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_feb7d00e2b8c435597777718faca3b46~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_feb7d00e2b8c435597777718faca3b46~mv2.jpg",
+   "caption": "Amidst the Storm",
+   "location": "Italy",
+   "date": "",
+   "sort": 31
+  },
+  {
+   "id": "wix-italy-8",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_6b158387ba8e4c7fb73384683c3d333e~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_6b158387ba8e4c7fb73384683c3d333e~mv2.jpg",
+   "caption": "Adventure",
+   "location": "Italy",
+   "date": "",
+   "sort": 32
+  },
+  {
+   "id": "wix-italy-9",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_77c07499e329481f875fad5d15d4a563~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_77c07499e329481f875fad5d15d4a563~mv2.jpg",
+   "caption": "Hill in the Far",
+   "location": "Italy",
+   "date": "",
+   "sort": 33
+  },
+  {
+   "id": "wix-italy-10",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_338c4a42d39242bda1c2d0d23e156ff1~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_338c4a42d39242bda1c2d0d23e156ff1~mv2.jpg",
+   "caption": "Sanctuary",
+   "location": "Italy",
+   "date": "",
+   "sort": 34
+  },
+  {
+   "id": "wix-italy-11",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_ef759d1f1de14ab09cc85d57a7883e5f~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ef759d1f1de14ab09cc85d57a7883e5f~mv2.jpg",
+   "caption": "Trail of Trees",
+   "location": "Italy",
+   "date": "",
+   "sort": 35
+  },
+  {
+   "id": "wix-italy-12",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_8b284423001c4cecb89d8c3c7ec57243~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_8b284423001c4cecb89d8c3c7ec57243~mv2.jpg",
+   "caption": "Solitude",
+   "location": "Italy",
+   "date": "",
+   "sort": 36
+  },
+  {
+   "id": "wix-italy-13",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_4f7fd1e59be640fda42987ccdd435e12~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_4f7fd1e59be640fda42987ccdd435e12~mv2.jpg",
+   "caption": "Amidst the Shadows",
+   "location": "Italy",
+   "date": "",
+   "sort": 37
+  },
+  {
+   "id": "wix-italy-14",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_7f8b17db486b4036b92528c099aacb3e~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7f8b17db486b4036b92528c099aacb3e~mv2.jpg",
+   "caption": "God's Gaze",
+   "location": "Italy",
+   "date": "",
+   "sort": 38
+  },
+  {
+   "id": "wix-italy-15",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_4c9af70426c240eb9e25a8fc1d527dac~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_4c9af70426c240eb9e25a8fc1d527dac~mv2.jpg",
+   "caption": "In Lucca",
+   "location": "Italy",
+   "date": "",
+   "sort": 39
+  },
+  {
+   "id": "wix-italy-16",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_f0a33943d0e74c5bb70de5f768e1fd6d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_f0a33943d0e74c5bb70de5f768e1fd6d~mv2.jpg",
+   "caption": "Italy 16",
+   "location": "Italy",
+   "date": "",
+   "sort": 40
+  },
+  {
+   "id": "wix-italy-17",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_3fa0499f171045fd87de144da7dc0d97~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3fa0499f171045fd87de144da7dc0d97~mv2.jpg",
+   "caption": "Mountainous",
+   "location": "Italy",
+   "date": "",
+   "sort": 41
+  },
+  {
+   "id": "wix-italy-18",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_d033f631a43f4d55b98493b8844cdf65~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_d033f631a43f4d55b98493b8844cdf65~mv2.jpg",
+   "caption": "Good Morning",
+   "location": "Italy",
+   "date": "",
+   "sort": 42
+  },
+  {
+   "id": "wix-italy-19",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_c11a81da8a244f44b5e6c01a4ab0ca5f~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_c11a81da8a244f44b5e6c01a4ab0ca5f~mv2.jpg",
+   "caption": "Stagger",
+   "location": "Italy",
+   "date": "",
+   "sort": 43
+  },
+  {
+   "id": "wix-italy-20",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_8404f0ede63f49ab9679cd950840dca3~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_8404f0ede63f49ab9679cd950840dca3~mv2.jpg",
+   "caption": "Train to Nowhere",
+   "location": "Italy",
+   "date": "",
+   "sort": 44
+  },
+  {
+   "id": "wix-italy-21",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_69b054986b994462a5ba2597e62b3aa6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_69b054986b994462a5ba2597e62b3aa6~mv2.jpg",
+   "caption": "Remote",
+   "location": "Italy",
+   "date": "",
+   "sort": 45
+  },
+  {
+   "id": "wix-italy-22",
+   "sectionId": "italy",
+   "url": "https://static.wixstatic.com/media/5add34_4962c8519aa6463d8942ae96e3fcff6d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_4962c8519aa6463d8942ae96e3fcff6d~mv2.jpg",
+   "caption": "Impossibility",
+   "location": "Italy",
+   "date": "",
+   "sort": 46
+  },
+  {
+   "id": "wix-peru-1",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_081e57d9edf14e99b5a3745529ffd442~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_081e57d9edf14e99b5a3745529ffd442~mv2.jpg",
+   "caption": "Child of Taquile",
+   "location": "Peru",
+   "date": "",
+   "sort": 47
+  },
+  {
+   "id": "wix-peru-2",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_32b5e0956c354efb93a0f3ed7d37db8d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_32b5e0956c354efb93a0f3ed7d37db8d~mv2.jpg",
+   "caption": "Focus",
+   "location": "Peru",
+   "date": "",
+   "sort": 48
+  },
+  {
+   "id": "wix-peru-3",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_ea2fc182e2a645bb92cda9f1028f6e2d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ea2fc182e2a645bb92cda9f1028f6e2d~mv2.jpg",
+   "caption": "Joy and Pride",
+   "location": "Peru",
+   "date": "",
+   "sort": 49
+  },
+  {
+   "id": "wix-peru-4",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_0dbd07cbb39b47b59bff402453b84044~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_0dbd07cbb39b47b59bff402453b84044~mv2.jpg",
+   "caption": "Taquile",
+   "location": "Peru",
+   "date": "",
+   "sort": 50
+  },
+  {
+   "id": "wix-peru-5",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_aa48c01f62704d6c8537a76dd86ab470~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_aa48c01f62704d6c8537a76dd86ab470~mv2.jpg",
+   "caption": "Resplendent",
+   "location": "Peru",
+   "date": "",
+   "sort": 51
+  },
+  {
+   "id": "wix-peru-6",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_3dede8301a744326b0db137a3960f1fe~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3dede8301a744326b0db137a3960f1fe~mv2.jpg",
+   "caption": "Solemn",
+   "location": "Peru",
+   "date": "",
+   "sort": 52
+  },
+  {
+   "id": "wix-peru-7",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_7ae0db4011ab4829bb2a5331d5c6829f~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_7ae0db4011ab4829bb2a5331d5c6829f~mv2.jpg",
+   "caption": "Arduous Journey",
+   "location": "Peru",
+   "date": "",
+   "sort": 53
+  },
+  {
+   "id": "wix-peru-8",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_885a96d51cf44667aa31c1a2cf2861d1~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_885a96d51cf44667aa31c1a2cf2861d1~mv2.jpg",
+   "caption": "Trip to the Grocery Store",
+   "location": "Peru",
+   "date": "",
+   "sort": 54
+  },
+  {
+   "id": "wix-peru-9",
+   "sectionId": "peru",
+   "url": "https://static.wixstatic.com/media/5add34_9f07ef5f8bc845b59977d820f5c893a6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_9f07ef5f8bc845b59977d820f5c893a6~mv2.jpg",
+   "caption": "Daily Walk",
+   "location": "Peru",
+   "date": "",
+   "sort": 55
+  },
+  {
+   "id": "wix-machu-picchu-1",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_31aff16ef5bb4451bff208d9fb9f2daa~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_31aff16ef5bb4451bff208d9fb9f2daa~mv2.jpeg",
+   "caption": "Mystical Mountain",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 56
+  },
+  {
+   "id": "wix-machu-picchu-2",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_aa85bcf911fd486eafc29156bfbeb4d0~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_aa85bcf911fd486eafc29156bfbeb4d0~mv2.jpg",
+   "caption": "Llama Love",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 57
+  },
+  {
+   "id": "wix-machu-picchu-3",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_cfddd1b3f38e42ff8d9674bea5b80e4d~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_cfddd1b3f38e42ff8d9674bea5b80e4d~mv2.jpeg",
+   "caption": "Machu Picchu",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 58
+  },
+  {
+   "id": "wix-machu-picchu-4",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_989bef2ef26c43bea12c3ab8103a8df5~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_989bef2ef26c43bea12c3ab8103a8df5~mv2.jpeg",
+   "caption": "Serenity",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 59
+  },
+  {
+   "id": "wix-machu-picchu-5",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_70a92683ffb4492e8e5d566fa664e54a~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_70a92683ffb4492e8e5d566fa664e54a~mv2.jpeg",
+   "caption": "Light of the Gods",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 60
+  },
+  {
+   "id": "wix-machu-picchu-6",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_e452564cac684f30a5b47f0b76507398~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e452564cac684f30a5b47f0b76507398~mv2.jpg",
+   "caption": "Up and Close",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 61
+  },
+  {
+   "id": "wix-machu-picchu-7",
+   "sectionId": "machu-picchu",
+   "url": "https://static.wixstatic.com/media/5add34_1dae52e865c3416a9f949c3f4a27c2f3~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1dae52e865c3416a9f949c3f4a27c2f3~mv2.jpeg",
+   "caption": "Peace",
+   "location": "Machu Picchu",
+   "date": "",
+   "sort": 62
+  },
+  {
+   "id": "wix-hawaii-1",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_83399790f6c84879a36eddf142c579d6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_83399790f6c84879a36eddf142c579d6~mv2.jpg",
+   "caption": "Weathering the Storm",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 63
+  },
+  {
+   "id": "wix-hawaii-2",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_1cabece26b5246048c1ca00a11dd61c7~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1cabece26b5246048c1ca00a11dd61c7~mv2.jpg",
+   "caption": "Weathering the Storm",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 64
+  },
+  {
+   "id": "wix-hawaii-3",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_1bfdb64c42e944b78cd86a03039bb377~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1bfdb64c42e944b78cd86a03039bb377~mv2.jpg",
+   "caption": "Weathering the Storm",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 65
+  },
+  {
+   "id": "wix-hawaii-4",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_48ddc162140a44d6acfa252fad4a8212~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_48ddc162140a44d6acfa252fad4a8212~mv2.jpg",
+   "caption": "Ruby",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 66
+  },
+  {
+   "id": "wix-hawaii-5",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_25f1c0851b7645328d93d1763aa6a709~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_25f1c0851b7645328d93d1763aa6a709~mv2.jpeg",
+   "caption": "Serenity",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 67
+  },
+  {
+   "id": "wix-hawaii-6",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_e7d538b4594345d6a4fbbfa9f8d397db~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e7d538b4594345d6a4fbbfa9f8d397db~mv2.jpg",
+   "caption": "Veins of Earth",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 68
+  },
+  {
+   "id": "wix-hawaii-7",
+   "sectionId": "hawaii",
+   "url": "https://static.wixstatic.com/media/5add34_6b0c9113ba7d43149e38f15dddd3a0c6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_6b0c9113ba7d43149e38f15dddd3a0c6~mv2.jpg",
+   "caption": "Afternoon Nap",
+   "location": "Hawaii",
+   "date": "",
+   "sort": 69
+  },
+  {
+   "id": "wix-jamaica-1",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_083ec6a15d25401288ddfac174738d1c~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_083ec6a15d25401288ddfac174738d1c~mv2.jpg",
+   "caption": "Reticent Joy",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 70
+  },
+  {
+   "id": "wix-jamaica-2",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_bd21e50ad2ae4ba999916d6aa1da7765~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_bd21e50ad2ae4ba999916d6aa1da7765~mv2.jpg",
+   "caption": "All Smiles",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 71
+  },
+  {
+   "id": "wix-jamaica-3",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_1deebc1f4ba94d0cb17a3553a8d5f8da~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1deebc1f4ba94d0cb17a3553a8d5f8da~mv2.jpg",
+   "caption": "Alliance",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 72
+  },
+  {
+   "id": "wix-jamaica-4",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_91d1485d728a4dbc9bf645fb253344b6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_91d1485d728a4dbc9bf645fb253344b6~mv2.jpg",
+   "caption": "Hard to Say Goodbye",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 73
+  },
+  {
+   "id": "wix-jamaica-5",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_3eefa68dbfeb411598d2a3473a551c20~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3eefa68dbfeb411598d2a3473a551c20~mv2.jpg",
+   "caption": "Curiosity",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 74
+  },
+  {
+   "id": "wix-jamaica-6",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_72ecb2c59760495c8eb2ca98388bb91e~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_72ecb2c59760495c8eb2ca98388bb91e~mv2.jpg",
+   "caption": "Waiting",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 75
+  },
+  {
+   "id": "wix-jamaica-7",
+   "sectionId": "jamaica",
+   "url": "https://static.wixstatic.com/media/5add34_35938e3ea84c4daf816b91c1ec75fc6c~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_35938e3ea84c4daf816b91c1ec75fc6c~mv2.jpeg",
+   "caption": "Anticipation",
+   "location": "Jamaica",
+   "date": "",
+   "sort": 76
+  },
+  {
+   "id": "wix-florida-1",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_be1cbb0d496f46c59f96ecf03f7c86bd~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_be1cbb0d496f46c59f96ecf03f7c86bd~mv2.jpg",
+   "caption": "Florida 1",
+   "location": "Florida",
+   "date": "",
+   "sort": 77
+  },
+  {
+   "id": "wix-florida-2",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_f7062d45e618497f8427073bf8eda257~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_f7062d45e618497f8427073bf8eda257~mv2.jpg",
+   "caption": "Florida 2",
+   "location": "Florida",
+   "date": "",
+   "sort": 78
+  },
+  {
+   "id": "wix-florida-3",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_b87292e0eb9d44a399ed9144e7825761~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_b87292e0eb9d44a399ed9144e7825761~mv2.jpg",
+   "caption": "Florida 3",
+   "location": "Florida",
+   "date": "",
+   "sort": 79
+  },
+  {
+   "id": "wix-florida-4",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_c737d95005654b1693792a47cd82b212~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_c737d95005654b1693792a47cd82b212~mv2.jpg",
+   "caption": "Florida 4",
+   "location": "Florida",
+   "date": "",
+   "sort": 80
+  },
+  {
+   "id": "wix-florida-5",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_91adb620d5474f05b0b881c44d9e74b9~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_91adb620d5474f05b0b881c44d9e74b9~mv2.jpg",
+   "caption": "Florida 5",
+   "location": "Florida",
+   "date": "",
+   "sort": 81
+  },
+  {
+   "id": "wix-florida-6",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_dc1da8c3a36f4bccaf14aa088a01168c~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_dc1da8c3a36f4bccaf14aa088a01168c~mv2.jpg",
+   "caption": "Florida 6",
+   "location": "Florida",
+   "date": "",
+   "sort": 82
+  },
+  {
+   "id": "wix-florida-7",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_3be65962f5e2473d901c8feb97e822f7~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3be65962f5e2473d901c8feb97e822f7~mv2.jpg",
+   "caption": "Florida 7",
+   "location": "Florida",
+   "date": "",
+   "sort": 83
+  },
+  {
+   "id": "wix-florida-8",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_3deaba58ea334ae2b44ab4a9507eb961~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3deaba58ea334ae2b44ab4a9507eb961~mv2.jpg",
+   "caption": "Florida 8",
+   "location": "Florida",
+   "date": "",
+   "sort": 84
+  },
+  {
+   "id": "wix-florida-9",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_16a46834c9c948a1af068155ccb66489~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_16a46834c9c948a1af068155ccb66489~mv2.jpg",
+   "caption": "Florida 9",
+   "location": "Florida",
+   "date": "",
+   "sort": 85
+  },
+  {
+   "id": "wix-florida-10",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_bd70b961cecc4294b5a525c51b4ceb8d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_bd70b961cecc4294b5a525c51b4ceb8d~mv2.jpg",
+   "caption": "Florida 10",
+   "location": "Florida",
+   "date": "",
+   "sort": 86
+  },
+  {
+   "id": "wix-florida-11",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_e7cd681522f0412da2223593a6d4482d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e7cd681522f0412da2223593a6d4482d~mv2.jpg",
+   "caption": "Florida 11",
+   "location": "Florida",
+   "date": "",
+   "sort": 87
+  },
+  {
+   "id": "wix-florida-12",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_2be8d530ffe140d5a99e507288444f6e~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_2be8d530ffe140d5a99e507288444f6e~mv2.jpg",
+   "caption": "Florida 12",
+   "location": "Florida",
+   "date": "",
+   "sort": 88
+  },
+  {
+   "id": "wix-florida-13",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_d968f2cc55f043c6940bd80defe5498d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_d968f2cc55f043c6940bd80defe5498d~mv2.jpg",
+   "caption": "Florida 13",
+   "location": "Florida",
+   "date": "",
+   "sort": 89
+  },
+  {
+   "id": "wix-florida-14",
+   "sectionId": "florida",
+   "url": "https://static.wixstatic.com/media/5add34_a415f602d61d4e75b469472779a04c2b~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_a415f602d61d4e75b469472779a04c2b~mv2.jpg",
+   "caption": "Florida 14",
+   "location": "Florida",
+   "date": "",
+   "sort": 90
+  },
+  {
+   "id": "wix-socal-1",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_21400d74d9e54a3f952b140f1347ad91~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_21400d74d9e54a3f952b140f1347ad91~mv2.jpg",
+   "caption": "The Arc",
+   "location": "SoCal",
+   "date": "",
+   "sort": 91
+  },
+  {
+   "id": "wix-socal-2",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_28d8eaa746e0493092418019e49cea13~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_28d8eaa746e0493092418019e49cea13~mv2.jpg",
+   "caption": "Distance",
+   "location": "SoCal",
+   "date": "",
+   "sort": 92
+  },
+  {
+   "id": "wix-socal-3",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_ed0f9794903645a38b9b3bcef4731f44~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ed0f9794903645a38b9b3bcef4731f44~mv2.jpg",
+   "caption": "The Arc",
+   "location": "SoCal",
+   "date": "",
+   "sort": 93
+  },
+  {
+   "id": "wix-socal-4",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_065f7aedc8134ae4961366a8c6bf1f76~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_065f7aedc8134ae4961366a8c6bf1f76~mv2.jpg",
+   "caption": "Sunset Dream",
+   "location": "SoCal",
+   "date": "",
+   "sort": 94
+  },
+  {
+   "id": "wix-socal-5",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_3ebff27b1325415fab6573c788c38076~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3ebff27b1325415fab6573c788c38076~mv2.jpg",
+   "caption": "Solitude",
+   "location": "SoCal",
+   "date": "",
+   "sort": 95
+  },
+  {
+   "id": "wix-socal-6",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_41ecfbde4fb64104800cacf5774450a5~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_41ecfbde4fb64104800cacf5774450a5~mv2.jpg",
+   "caption": "Fatherly Love",
+   "location": "SoCal",
+   "date": "",
+   "sort": 96
+  },
+  {
+   "id": "wix-socal-7",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_bbf9389f4f224fa49586b75252c79ad9~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_bbf9389f4f224fa49586b75252c79ad9~mv2.jpg",
+   "caption": "Midsummer Night",
+   "location": "SoCal",
+   "date": "",
+   "sort": 97
+  },
+  {
+   "id": "wix-socal-8",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_e6a2bb051bb549f08badf4cd1cb00042~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e6a2bb051bb549f08badf4cd1cb00042~mv2.jpg",
+   "caption": "Star",
+   "location": "SoCal",
+   "date": "",
+   "sort": 98
+  },
+  {
+   "id": "wix-socal-9",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_dd91b474360a48dd8f0fe0802fc994de~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_dd91b474360a48dd8f0fe0802fc994de~mv2.jpg",
+   "caption": "Floral Skies",
+   "location": "SoCal",
+   "date": "",
+   "sort": 99
+  },
+  {
+   "id": "wix-socal-10",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_1d66af1938a24796821af5409cd80ff0~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1d66af1938a24796821af5409cd80ff0~mv2.jpg",
+   "caption": "Over the Pier",
+   "location": "SoCal",
+   "date": "",
+   "sort": 100
+  },
+  {
+   "id": "wix-socal-11",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_a73ea31e8a594faa8a12859ec04438c8~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_a73ea31e8a594faa8a12859ec04438c8~mv2.jpg",
+   "caption": "Tree of Light",
+   "location": "SoCal",
+   "date": "",
+   "sort": 101
+  },
+  {
+   "id": "wix-socal-12",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_61505d8fb88e42a981be4fc534c0fb04~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_61505d8fb88e42a981be4fc534c0fb04~mv2.jpg",
+   "caption": "Joy",
+   "location": "SoCal",
+   "date": "",
+   "sort": 102
+  },
+  {
+   "id": "wix-socal-13",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_daa53da1a6574523a3ba2a87b1992436~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_daa53da1a6574523a3ba2a87b1992436~mv2.jpg",
+   "caption": "Flight",
+   "location": "SoCal",
+   "date": "",
+   "sort": 103
+  },
+  {
+   "id": "wix-socal-14",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_0fa6cac429004215b805f1664a1417fc~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_0fa6cac429004215b805f1664a1417fc~mv2.jpeg",
+   "caption": "Triumphant",
+   "location": "SoCal",
+   "date": "",
+   "sort": 104
+  },
+  {
+   "id": "wix-socal-15",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_1c8e389b2b3e4e3dba916f22a9480ae7~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_1c8e389b2b3e4e3dba916f22a9480ae7~mv2.jpg",
+   "caption": "Hope",
+   "location": "SoCal",
+   "date": "",
+   "sort": 105
+  },
+  {
+   "id": "wix-socal-16",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_9f87675f9c4d42829e412d07a574381a~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_9f87675f9c4d42829e412d07a574381a~mv2.jpg",
+   "caption": "Graceful Hunter",
+   "location": "SoCal",
+   "date": "",
+   "sort": 106
+  },
+  {
+   "id": "wix-socal-17",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_47466d2abb5c4a5a88e77590ec0a31fa~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_47466d2abb5c4a5a88e77590ec0a31fa~mv2.jpg",
+   "caption": "Graceful Hunter",
+   "location": "SoCal",
+   "date": "",
+   "sort": 107
+  },
+  {
+   "id": "wix-socal-18",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_6ceba0f074014b1eac7368e886a6127d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_6ceba0f074014b1eac7368e886a6127d~mv2.jpg",
+   "caption": "SoCal 18",
+   "location": "SoCal",
+   "date": "",
+   "sort": 108
+  },
+  {
+   "id": "wix-socal-19",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_a4f89d578ce34a0686c69858f91c2d4d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_a4f89d578ce34a0686c69858f91c2d4d~mv2.jpg",
+   "caption": "Graceful Hunter",
+   "location": "SoCal",
+   "date": "",
+   "sort": 109
+  },
+  {
+   "id": "wix-socal-20",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_69b2660ceedd49829ae78ff4b26e9370~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_69b2660ceedd49829ae78ff4b26e9370~mv2.jpg",
+   "caption": "Reflections",
+   "location": "SoCal",
+   "date": "",
+   "sort": 110
+  },
+  {
+   "id": "wix-socal-21",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_0ef11708f8634d049e27976afb7d2cf6~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_0ef11708f8634d049e27976afb7d2cf6~mv2.jpg",
+   "caption": "The Face",
+   "location": "SoCal",
+   "date": "",
+   "sort": 111
+  },
+  {
+   "id": "wix-socal-22",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_8baca44a733e4acb9cb45d183c8c254a~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_8baca44a733e4acb9cb45d183c8c254a~mv2.jpg",
+   "caption": "Monochrome",
+   "location": "SoCal",
+   "date": "",
+   "sort": 112
+  },
+  {
+   "id": "wix-socal-23",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_a52d6540e313464f8a71256d668a258b~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_a52d6540e313464f8a71256d668a258b~mv2.jpg",
+   "caption": "SoCal 23",
+   "location": "SoCal",
+   "date": "",
+   "sort": 113
+  },
+  {
+   "id": "wix-socal-24",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_2bbaadb54cc54a0fa2266a2071c53a1d~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_2bbaadb54cc54a0fa2266a2071c53a1d~mv2.jpg",
+   "caption": "SoCal 24",
+   "location": "SoCal",
+   "date": "",
+   "sort": 114
+  },
+  {
+   "id": "wix-socal-25",
+   "sectionId": "socal",
+   "url": "https://static.wixstatic.com/media/5add34_2a74a7e7ca1d44f3bcb5b1c1776deee3~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_2a74a7e7ca1d44f3bcb5b1c1776deee3~mv2.jpg",
+   "caption": "SoCal 25",
+   "location": "SoCal",
+   "date": "",
+   "sort": 115
+  },
+  {
+   "id": "wix-miscellaneous-1",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_9d99af63b01949ed92e1dc5c822ca92b~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_9d99af63b01949ed92e1dc5c822ca92b~mv2.jpeg",
+   "caption": "Oak Alley",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 116
+  },
+  {
+   "id": "wix-miscellaneous-2",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_536c3e83123646f4b1d084cae7266b46~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_536c3e83123646f4b1d084cae7266b46~mv2.jpg",
+   "caption": "Over the Rainbow",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 117
+  },
+  {
+   "id": "wix-miscellaneous-3",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_d984536d6cab495dbb379cdb81e284b1~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_d984536d6cab495dbb379cdb81e284b1~mv2.jpeg",
+   "caption": "Swan Lake",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 118
+  },
+  {
+   "id": "wix-miscellaneous-4",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_17eae18ad26049deb5025bdf89f40902~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_17eae18ad26049deb5025bdf89f40902~mv2.jpeg",
+   "caption": "Clan of Crabs",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 119
+  },
+  {
+   "id": "wix-miscellaneous-5",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_9119e32493cc49cca6627963b21190cb~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_9119e32493cc49cca6627963b21190cb~mv2.jpg",
+   "caption": "After-Bath",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 120
+  },
+  {
+   "id": "wix-miscellaneous-6",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_49e9f123b22e4950905ee43d17f9b886~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_49e9f123b22e4950905ee43d17f9b886~mv2.jpg",
+   "caption": "Silent Silhouette",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 121
+  },
+  {
+   "id": "wix-miscellaneous-7",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_0fb126636b0d489ba4c01ad7e914159f~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_0fb126636b0d489ba4c01ad7e914159f~mv2.jpeg",
+   "caption": "Lunar Reflection",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 122
+  },
+  {
+   "id": "wix-miscellaneous-8",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_e7ad8357f4df4c23b25d3b1250a7f1fc~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e7ad8357f4df4c23b25d3b1250a7f1fc~mv2.jpg",
+   "caption": "Miscellaneous 8",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 123
+  },
+  {
+   "id": "wix-miscellaneous-9",
+   "sectionId": "miscellaneous",
+   "url": "https://static.wixstatic.com/media/5add34_ace573dba5544125b3ec67c6f82eb7de~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_ace573dba5544125b3ec67c6f82eb7de~mv2.jpg",
+   "caption": "Miscellaneous 9",
+   "location": "Miscellaneous",
+   "date": "",
+   "sort": 124
   }
  ]
 }

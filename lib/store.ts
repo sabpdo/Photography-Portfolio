@@ -10,8 +10,14 @@ async function sql(){ if(!dbUrl()) return null; const s=neon(dbUrl());
  return s; }
 export async function getContent(){
  const s=await sql(); if(!s) return {...seed,configured:false};
- const secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
- const ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY sort`;
+ let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
+ let ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY sort`;
+ // Dec 26 2026: Sabrina said photos must ONLY be from her OG Wix. If DB still
+ // holds only the old Wrapped/Instagram seed (no user uploads), replace it.
+ if(ph.length&&ph.every((p:any)=>String(p.id).startsWith("seed-")||p.id==="og-hero")){
+   await s`DELETE FROM sabrina_photo_photos`; await s`DELETE FROM sabrina_photo_sections`;
+   secs=[]; ph=[];
+ }
  if(!secs.length){ // seed once
    for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
    for(const p of seed.photos) await s`INSERT INTO sabrina_photo_photos VALUES(${p.id},${p.sectionId},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
@@ -28,6 +34,7 @@ export async function mutate(action:string,p:any){
  if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${x.sort} WHERE id=${x.id}`;
  if(action==="addPhoto") await s`INSERT INTO sabrina_photo_photos VALUES(${p.id},${p.sectionId},${p.url},${p.caption||""},${p.location||""},${p.date||""},${p.sort||99})`;
  if(action==="deletePhoto") await s`DELETE FROM sabrina_photo_photos WHERE id=${p.id}`;
+ if(action==="updatePhoto") await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""},location=${p.location||""},date=${p.date||""},section_id=${p.sectionId} WHERE id=${p.id}`;
  if(action==="reorderPhotos") for(const x of p.photos) await s`UPDATE sabrina_photo_photos SET sort=${x.sort},section_id=${x.sectionId} WHERE id=${x.id}`;
  return getContent();
 }

@@ -3,8 +3,6 @@
   "private": true,
   "version": "1.0.0",
   "scripts": {
-    "predev": "node scripts/decode-photos.mjs",
-    "prebuild": "node scripts/decode-photos.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",

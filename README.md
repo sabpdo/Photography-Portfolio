@@ -1,6 +1,6 @@
 # Sabrina Do Photography
 Next.js + React + TypeScript + Three.js. Minimalist clean cream editorial gallery (#FAF6EF), elegant serif display, thin rules, small-caps labels, photos as matted gallery prints. Subtle Three.js warm dust motes with slow parallax drift. Vertical chapters with horizontal print streams, lightbox, index grid, reduced-motion fallback.
-Seed: OG Wix hero image + 27 photos from her Wrapped/Instagram set (Wix site is JS-heavy; only HOME hero was exposed to text fetch — replace via /admin uploads).
+Seed: ONLY her OG Wix photos — 125 photos, 11 sections (Belize, Japan, France, Italy, Peru, Machu Picchu, Hawaii, Jamaica, Florida, SoCal, Miscellaneous), scraped Dec 26 2026 with titles. Layout mimics her screenshots: Corso serif list over full-bleed photo, Theo Nolan white scatter + huge type + ring, Aejeong cream Lets-talk contact.
 ## Admin setup (Vercel env vars, Production, then redeploy)
 - ADMIN_PASSWORD — single-admin login password (signed HttpOnly cookie)
 - DATABASE_URL — Neon Postgres (tables sabrina_photo_sections/photos, seeded on first read)

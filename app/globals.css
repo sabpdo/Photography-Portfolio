@@ -529,3 +529,30 @@ box-shadow:0 16px 36px -16px rgba(60,48,32,.5);transition:transform .25s,backgro
 .about-links{margin:14px 0 0;font-size:14px;letter-spacing:.04em}
 .about-links a{color:inherit}
 @media (prefers-reduced-motion:reduce){.line-camera .cam-aperture,.line-camera .cam-pupil{transition:none}}
+
+/* See-other-chapters transparent modal + reliable photo taps */
+.stream{touch-action:pan-x pan-y}
+.stream .print{touch-action:pan-x pan-y;-webkit-tap-highlight-color:transparent}
+.overlay-actions{display:inline-flex;align-items:center;gap:10px}
+.chapters-btn{background:rgba(255,253,248,.72);backdrop-filter:blur(10px);
+ border:1px solid #D8CDBB;color:#2B2620;border-radius:999px;padding:11px 18px;
+ min-height:44px;font:inherit;font-size:12px;font-weight:600;letter-spacing:.08em;cursor:pointer}
+.chapters-btn:hover{background:#FFFDF8}
+.overlay-actions .cat-close{padding:11px 14px}
+.chapters-modal{position:fixed;inset:0;z-index:11;display:flex;align-items:center;
+ justify-content:center;padding:24px;background:rgba(250,246,239,.52);
+ backdrop-filter:blur(16px) saturate(1.1);-webkit-backdrop-filter:blur(16px) saturate(1.1);
+ animation:lbIn .35s cubic-bezier(.22,1,.36,1)}
+.chapters-panel{width:min(560px,100%);max-height:86vh;overflow-y:auto;text-align:left}
+.chapters-panel .eyebrow{color:#8A7D6B;letter-spacing:.24em;text-transform:uppercase;font-size:11px}
+.chapters-panel ul{list-style:none;margin:10px 0 22px;padding:0}
+.chapter-link{width:100%;display:flex;justify-content:space-between;align-items:baseline;
+ gap:20px;background:none;border:0;border-bottom:1px solid rgba(43,38,32,.16);
+ padding:13px 4px;cursor:pointer;font-family:Georgia,serif;font-size:clamp(26px,4.4vw,40px);
+ color:rgba(43,38,32,.55);text-align:left;transition:color .25s,padding-left .25s}
+.chapter-link:hover,.chapter-link:focus-visible,.chapter-link.on{color:#2B2620;padding-left:14px}
+.chapter-link.on{font-style:italic}
+.chapter-count{font-family:inherit;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#8A7D6B;white-space:nowrap}
+.chapters-home{display:inline-flex;align-items:center;gap:8px;background:none;border:0;
+ cursor:pointer;font:inherit;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:#5C5348;padding:10px 4px}
+@media (prefers-reduced-motion:reduce){.chapters-modal{animation:none}.chapter-link{transition:none}}

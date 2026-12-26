@@ -30,7 +30,7 @@ export default function Home(){
  const [light,setLight]=useState<{list:P[];idx:number}|null>(null);
  const [loaded,setLoaded]=useState(false); const [loadError,setLoadError]=useState(false);
  const [previewId,setPreviewId]=useState<string|null>(null);
- const [dragHint,setDragHint]=useState(true);
+ const [dragHint,setDragHint]=useState(true); const [chaptersOpen,setChaptersOpen]=useState(false);
  const lastPointer=useRef("mouse");
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [active,setActive]=useState(0);
@@ -64,6 +64,8 @@ export default function Home(){
      timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},2400))},[]);
  const closeCategory=useCallback(()=>{clearTimers();if(reduced()){setOpenId(null);return}
    setPhase("closing");timers.current.push(window.setTimeout(()=>setOpenId(null),650))},[]);
+ const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setLight(null);
+   setOpenId(id);setDragHint(true);setPhase("gallery")};
  useEffect(()=>()=>clearTimers(),[]);
  useEffect(()=>{document.documentElement.style.overflow=openId?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId]);
@@ -83,12 +85,12 @@ export default function Home(){
        setActiveSeg(si,.35);setPreviewId(sec.id);return}}
    openCategory(sec.id)};
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
-   if(e.key==="Escape"){if(light)setLight(null);else if(openId)closeCategory()}
+   if(e.key==="Escape"){if(light)setLight(null);else if(chaptersOpen)setChaptersOpen(false);else if(openId)closeCategory()}
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
    if(openId&&phase==="ring"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();zoomIn()}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
-  [light,openId,phase,closeCategory,zoomIn,stepLight]);
+  [light,openId,phase,closeCategory,zoomIn,stepLight,chaptersOpen]);
  useEffect(()=>{if(reduced())return;gsap.registerPlugin(ScrollTrigger);
   const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});lenis.on("scroll",ScrollTrigger.update);
   const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
@@ -289,8 +291,11 @@ export default function Home(){
     <div className="theo-top overlay-top">
       <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
-      <button className="cat-close" onClick={closeCategory} aria-label="Back to all chapters">
-        <ArrowLeft/> Back to all chapters</button>
+      <span className="overlay-actions">
+        <button className="chapters-btn" onClick={()=>setChaptersOpen(true)}>
+          See other chapters</button>
+        <button className="cat-close" onClick={closeCategory} aria-label="Close chapter">
+          <CloseIco/></button></span>
       <span>IG&nbsp;&nbsp;EM</span>
     </div>
     {(phase==="ring"||phase==="zoom"||phase==="closing")&&
@@ -326,8 +331,24 @@ export default function Home(){
         <figure key={p.id} onClick={()=>openLight(openPhotos,p)}>
           <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
           <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>
-      <button className="back-btn" onClick={closeCategory}><ArrowLeft/> Back to all chapters</button>
+      <button className="back-btn" onClick={()=>setChaptersOpen(true)}>See other chapters</button>
     </div>}
+  </div>}
+
+  {chaptersOpen&&<div className="chapters-modal" role="dialog" aria-modal="true"
+    aria-label="See other chapters" onClick={()=>setChaptersOpen(false)}>
+    <button className="lb-close" aria-label="Close chapters"
+      onClick={e=>{e.stopPropagation();setChaptersOpen(false)}}><CloseIco/> Close</button>
+    <div className="chapters-panel" onClick={e=>e.stopPropagation()}>
+      <p className="eyebrow">Chapters</p>
+      <ul>{secs.map(sec=>(
+        <li key={sec.id}><button className={sec.id===openId?"chapter-link on":"chapter-link"}
+          onClick={()=>switchChapter(sec.id)} aria-current={sec.id===openId?"true":undefined}>
+          <span>{sec.title}</span><span className="chapter-count">{bySec(sec.id).length} photos</span>
+        </button></li>))}</ul>
+      <button className="chapters-home" onClick={()=>{setChaptersOpen(false);closeCategory()}}>
+        <ArrowLeft/> Back to home</button>
+    </div>
   </div>}
 
   {light&&lightPhoto&&<div className="lightbox" role="dialog" aria-modal="true"

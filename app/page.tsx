@@ -23,14 +23,14 @@ const ArrowRight=()=><Ico d="M5 12h14m-6-7 7 7-7 7"/>;
 const ChevLeft=()=><Ico d="m14 6-6 6 6 6"/>;
 const ChevRight=()=><Ico d="m10 6 6 6-6 6"/>;
 const CloseIco=()=><Ico d="M6 6l12 12M18 6L6 18"/>;
-const DragIco=()=><Ico d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/>;
 
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
  const [light,setLight]=useState<{list:P[];idx:number}|null>(null);
  const [loaded,setLoaded]=useState(false); const [loadError,setLoadError]=useState(false);
  const [previewId,setPreviewId]=useState<string|null>(null);
- const [dragHint,setDragHint]=useState(true); const [chaptersOpen,setChaptersOpen]=useState(false);
+ const [hoverId,setHoverId]=useState<string|null>(null);
+ const [chaptersOpen,setChaptersOpen]=useState(false);
  const lastPointer=useRef("mouse");
  const touchStart=useRef<{x:number;y:number}|null>(null);
  const [active,setActive]=useState(0);
@@ -58,14 +58,14 @@ export default function Home(){
  const clearTimers=()=>{timers.current.forEach(clearTimeout);timers.current=[]};
  const zoomIn=useCallback(()=>{clearTimers();if(reduced()){setPhase("gallery");return}
    setPhase(p=>p==="ring"?"zoom":p);timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},[]);
- const openCategory=useCallback((id:string)=>{clearTimers();setOpenId(id);setDragHint(true);setPreviewId(null);
+ const openCategory=useCallback((id:string)=>{clearTimers();setOpenId(id);setPreviewId(null);setHoverId(null);
    if(reduced()){setPhase("gallery");return} setPhase("ring");
    timers.current.push(window.setTimeout(()=>{setPhase("zoom");
      timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},2400))},[]);
  const closeCategory=useCallback(()=>{clearTimers();if(reduced()){setOpenId(null);return}
    setPhase("closing");timers.current.push(window.setTimeout(()=>setOpenId(null),650))},[]);
  const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setLight(null);
-   setOpenId(id);setDragHint(true);setPhase("gallery")};
+   setOpenId(id);setPhase("gallery")};
  useEffect(()=>()=>clearTimers(),[]);
  useEffect(()=>{document.documentElement.style.overflow=openId?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId]);
@@ -82,7 +82,7 @@ export default function Home(){
  const onCatClick=(sec:S,si:number)=>{
    if(lastPointer.current==="touch"||lastPointer.current==="pen"){
      if(previewId!==sec.id){hoverLock.current=Date.now()+6000;
-       setActiveSeg(si,.35);setPreviewId(sec.id);return}}
+       setActiveSeg(si,.35);setPreviewId(sec.id);setHoverId(sec.id);return}}
    openCategory(sec.id)};
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
    if(e.key==="Escape"){if(light)setLight(null);else if(chaptersOpen)setChaptersOpen(false);else if(openId)closeCategory()}
@@ -167,7 +167,7 @@ export default function Home(){
  const activeSec=secs[active];
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
  const ringAll=secs.map(s=>bySec(s.id)[0]).filter(Boolean) as P[];
- const ringPhotos=openPhotos.slice(0,14);
+ const ringPhotos=openPhotos.slice(0,12);
 
  return <main aria-busy={!loaded}>
   <canvas ref={canvasRef} className="dust"/>
@@ -182,6 +182,11 @@ export default function Home(){
             decoding="async" fetchPriority={si===active?"high":"low"}/>}
           <div className="corso-veil"/></div>)})}
       {!loaded&&<div className="stage-skeleton" aria-hidden="true"/>}
+      {loaded&&secs.map(sec=>{const cover=bySec(sec.id)[0];if(!cover)return null;return (
+        <div key={`hover-${sec.id}`} aria-hidden="true"
+          className={`hover-cover${hoverId===sec.id?" on":""}`}>
+          <img src={sized(cover.url,1600)} alt="" decoding="async"/>
+          <div className="hover-cover-veil"/></div>)})}
       <div className="corso-top">
         <span>Sabrina Do. Photographer. New York</span>
         <span className="corso-nav"><button onClick={()=>document.getElementById("work")?.scrollIntoView({behavior:"smooth"})}>Work</button>,{" "}
@@ -197,8 +202,10 @@ export default function Home(){
         :secs.map((s,si)=>(
           <li key={s.id}><button className={si===active?"cat on":"cat"}
             onPointerDown={e=>{lastPointer.current=e.pointerType||"mouse"}}
-            onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
-            onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35)}}
+            onMouseEnter={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35);setHoverId(s.id)}}
+            onMouseLeave={()=>setHoverId(h=>h===s.id?null:h)}
+            onFocus={()=>{hoverLock.current=Date.now()+1600;setActiveSeg(si,.35);setHoverId(s.id)}}
+            onBlur={()=>setHoverId(h=>h===s.id?null:h)}
             onClick={()=>onCatClick(s,si)}
             aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}, ${bySec(s.id).length} photos`}>
             {s.title}</button></li>))}
@@ -209,13 +216,9 @@ export default function Home(){
         Open {activeSec.title} · {bySec(activeSec.id).length} photos <ArrowRight/></button>}
       {!loaded&&loadError&&<button className="open-pill previewed" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
-      <div className="tap-hint" aria-hidden="true">
-        <span className="hint-mouse">Hover to preview · click a chapter to open</span>
-        <span className="hint-touch">Tap a chapter to preview · tap again to open</span>
-      </div>
       <div className="corso-count">{!loaded?(loadError?"Photos didn’t load":
         `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
-        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos · scroll to preview`:""}</div>
+        :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos`:""}</div>
     </div>
   </section>
 
@@ -239,7 +242,6 @@ export default function Home(){
             <img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/>
             <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
       </div>
-      <span className="theo-scroll">[Scroll]</span>
     </div>
   </section>
 
@@ -273,10 +275,9 @@ export default function Home(){
       <div className="mini-ring" aria-hidden="true">
         {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
           <span key={p.id} className="mini-ring-img"
-            style={{transform:`rotate(${a}deg) translateY(calc(var(--mini-r) * -1)) rotate(${i%2?6:-6}deg)`}}>
+            style={{transform:`rotate(${a}deg) translateY(calc(var(--mini-r) * -1)) rotate(${i%2?3:-3}deg)`}}>
             <img src={sized(p.url,300)} alt="" loading="lazy" decoding="async"/></span>)})}
       </div>
-      <span className="theo-scroll">[Scroll]</span>
     </div>
   </section>
 
@@ -300,37 +301,29 @@ export default function Home(){
     </div>
     {(phase==="ring"||phase==="zoom"||phase==="closing")&&
     <div className="ring-wrap" onClick={phase==="ring"?zoomIn:undefined}>
-      <span className="sparkle s1">✦</span><span className="sparkle s2">✦</span><span className="sparkle s3">✦</span>
+      <div className="ring-guide" aria-hidden="true"/>
       <div className="ring">
         {ringPhotos.map((p,i)=>{const a=(360/Math.max(ringPhotos.length,1))*i;return (
           <span key={p.id} className="ring-print"
-            style={{transform:`rotate(${a}deg) translateY(calc(var(--ring-r) * -1)) rotate(${i%2?6:-6}deg)`}}>
+            style={{transform:`rotate(${a}deg) translateY(calc(var(--ring-r) * -1)) rotate(${i%2?3:-3}deg) scale(${i%2?.94:1})`,
+              opacity:i%2?.92:1,animationDelay:`${i*70}ms`}}>
             <img src={sized(p.url,400)} alt={p.caption} decoding="async"/></span>)})}
       </div>
       <div className="ring-center">
         <p className="eyebrow">{openPhotos.length} photos</p>
         <h2>{openSec.title}</h2>
-        {phase==="ring"&&<span className="ring-hint">zooming in… tap to hurry ✦</span>}
       </div>
     </div>}
     {phase==="gallery"&&<div className="cat-gallery">
       <h2 className="huge gallery-huge">{openSec.title.toUpperCase()}</h2>
-      <p className="layer-sub">{openPhotos.length} photos — drag sideways, tap a photo to enlarge</p>
+      <p className="layer-sub">{openPhotos.length} photos</p>
       <div className="stream-wrap">
-      {dragHint&&openPhotos.length>1&&<div className="drag-hint" aria-hidden="true">
-        <DragIco/> Drag or swipe sideways</div>}
-      <div className="stream" ref={streamRef}
-        onScroll={e=>{if(e.currentTarget.scrollLeft>24)setDragHint(false)}}
-        onPointerDown={()=>setDragHint(false)}>{openPhotos.map((p,i)=>(
+      <div className="stream" ref={streamRef}>{openPhotos.map((p,i)=>(
         <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
           onClick={()=>openLight(openPhotos,p)}>
           <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
           <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
         </button>))}</div></div>
-      <section className="grid cat-grid">{openPhotos.map(p=>(
-        <figure key={p.id} onClick={()=>openLight(openPhotos,p)}>
-          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
-          <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>
       <button className="back-btn" onClick={()=>setChaptersOpen(true)}>See other chapters</button>
     </div>}
   </div>}
@@ -370,9 +363,6 @@ export default function Home(){
       onClick={e=>e.stopPropagation()} draggable={false}/>
     <p onClick={e=>e.stopPropagation()}>
       {lightPhoto.caption}{meta(lightPhoto)?` — ${meta(lightPhoto)}`:""}</p>
-    {light.list.length>1&&<span className="lb-hint">
-      <span className="hint-mouse">Arrow keys or buttons to browse · Esc to close</span>
-      <span className="hint-touch">Swipe to browse · tap outside to close</span></span>}
   </div>}
  </main>;
 }

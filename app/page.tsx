@@ -13,7 +13,6 @@ const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-moti
 const EXPECTED=[["Japan",6],["Belize",7],["France",12],["Peru",9],["Italy",22],
 ["Machu Picchu",7],["Hawaii",7],["Jamaica",7],["Florida",14],["SoCal",25],
 ["Miscellaneous",9]] as const;
-const EXPECTED_TOTAL=EXPECTED.reduce((a,[,n])=>a+n,0);
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -40,8 +39,6 @@ const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView(
 const meaningfulSubtitle=(sub?:string)=>{
  const t=(sub||"").trim();
  return /^from the original wix gallery/i.test(t)?"":t};
-const PRINT_SIZES=["8 × 10 in","11 × 14 in","16 × 20 in","24 × 36 in","Not sure yet"];
-const LinkIco=()=><Ico d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1"/>;
 const StreamIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" aria-hidden="true">
  <rect x="3" y="6" width="5" height="12" rx="1"/><rect x="10" y="6" width="5" height="12" rx="1"/>
@@ -158,9 +155,6 @@ export default function Home(){
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [viewMode,setViewMode]=useState<"stream"|"grid">("stream");
  const [canPrev,setCanPrev]=useState(false); const [canNext,setCanNext]=useState(true);
- const [copied,setCopied]=useState("");
- const [printPhotoId,setPrintPhotoId]=useState<string|null>(null);
- const [printSize,setPrintSize]=useState(PRINT_SIZES[1]);
  const stripRef=useRef<HTMLDivElement>(null); const filmRef=useRef<HTMLDivElement>(null);
  const sdRef=useRef(0); const routeReady=useRef(false);
  const secsRef=useRef<S[]>([]); const photosRef=useRef<P[]>([]);
@@ -173,6 +167,7 @@ export default function Home(){
  const [previewId,setPreviewId]=useState<string|null>(null);
  const [hoverId,setHoverId]=useState<string|null>(null);
  const [chaptersOpen,setChaptersOpen]=useState(false);
+ const [chapterPreviewId,setChapterPreviewId]=useState<string|null>(null);
  const lastPointer=useRef("mouse");
  const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
@@ -268,7 +263,13 @@ export default function Home(){
    if(sdRef.current>0){history.back();return}
    replaceRoute(location.pathname);closeCategoryNow()},
   [replaceRoute,closeCategoryNow]);
- const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setLight(null);
+ const goHome=useCallback(()=>{clearTimers();setChaptersOpen(false);
+   setLight(null);setPreviewId(null);setHoverId(null);
+   if(location.hash||location.search)pushRoute(location.pathname);
+   setOpenId(null);setPhase("ring");
+   requestAnimationFrame(()=>window.scrollTo({top:0,
+     behavior:reduced()?"auto":"smooth"}))},[pushRoute]);
+ const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setChapterPreviewId(null);setLight(null);
    pushRoute(chapterHash(id,viewMode));setOpenId(id);setPhase("gallery")};
  const setView=(v:"stream"|"grid")=>{setViewMode(v);
    if(openId)replaceRoute(chapterHash(openId,v))};
@@ -296,10 +297,6 @@ export default function Home(){
    replaceRoute(l&&l.origin==="chapter"&&l.chapterId
      ?chapterHash(l.chapterId,viewRef.current):location.pathname);
    setLight(null)},[replaceRoute]);
- const copyLink=useCallback((label:string)=>{
-   const done=()=>{setCopied(label);setTimeout(()=>setCopied(""),2200)};
-   if(navigator.clipboard?.writeText)navigator.clipboard.writeText(location.href).then(done).catch(done);
-   else done()},[]);
  const lightPhoto=light?light.list[light.idx]:null;
  useEffect(()=>{if(!light||light.list.length<2)return;
    [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
@@ -334,7 +331,7 @@ export default function Home(){
    setLight(null);
    if(openRef.current&&!initial)closeCategoryNow();else setOpenId(null);
    const anchor=hash.replace("#","");
-   if(["work","about","prints","favorites"].includes(anchor))
+   if(["work","about","favorites"].includes(anchor))
      setTimeout(()=>scrollTo(anchor),initial?350:60);
  },[closeCategoryNow]);
  useEffect(()=>{ // seed history depth so UI-close knows if Back stays on-site
@@ -466,7 +463,6 @@ export default function Home(){
  // ("Fatherly Love", portrait orientation) — no invented imagery.
  const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love"&&x.sectionId==="socal")
    ||bySec("socal")[0]||photos[0]||null;
- const printPhoto=photos.find(x=>x.id===printPhotoId)||favoritesList[0]||null;
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
 
  return <main aria-busy={!loaded}>
@@ -488,20 +484,19 @@ export default function Home(){
             className={i===coverFront?"front":""}/>))}
         <div className="hover-cover-veil"/></div>
       <div className="corso-top">
-        <span className="corso-brand">Sabrina Do <span>Photographer, New York</span></span>
+        <a className="corso-brand brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}>Sabrina Do <span>Photographer, New York</span></a>
         <nav className="corso-nav" aria-label="Primary">
           <button onClick={()=>scrollTo("work")}>Work</button>
           <button onClick={()=>scrollTo("about")}>About</button>
           <a href="/contact">Contact</a></nav>
         <span className="corso-social">
           <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
-          <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
+          <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
       </div>
       <ul className="cat-list corso-list">
-        {!loaded?EXPECTED.map(([title,count],si)=>(
+        {!loaded?EXPECTED.map(([title],si)=>(
           <li key={title} className={si===0?"cat-skel on":"cat-skel"} aria-hidden="true">
-            <span className="skel-bar"/><span>{title}</span>
-            <span className="cat-skel-count">{count} photos</span></li>))
+            <span className="skel-bar"/><span>{title}</span></li>))
         :secs.map((s,si)=>(
           <li key={s.id}><button
             className={`cat${si===active?" on":""}${hoverId===s.id?" hovered":""}`}
@@ -512,38 +507,36 @@ export default function Home(){
             onBlur={()=>setHoverId(h=>h===s.id?null:h)}
             onClick={()=>onCatClick(s)}
             aria-current={si===active?"true":undefined}
-            aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}, ${bySec(s.id).length} photos`}>
+            aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}`}>
             <span className="cat-idx" aria-hidden="true">{String(si+1).padStart(2,"0")}</span>
             <span className="cat-name">{s.title}</span>
-            <span className="cat-meta" aria-hidden="true">{bySec(s.id).length}</span>
             </button></li>))}
       </ul>
       {loaded&&displaySec&&<button
         className={`open-pill${previewId===displaySec.id?" previewed":""}`}
         onClick={()=>openCategory(displaySec.id)}>
-        Open {displaySec.title} · {bySec(displaySec.id).length} photos <ArrowRight/></button>}
+        Open {displaySec.title} <ArrowRight/></button>}
       {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="open-pill previewed" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
       <div className="corso-count" role="status">{!loaded?(loadError?"Photos didn’t load":
-        `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
-        :displaySec?`${displaySec.title} — ${bySec(displaySec.id).length} photos`:"No chapters yet"}</div>
+        "Loading photographs")
+        :displaySec?displaySec.title:"No chapters yet"}</div>
     </div>
   </section>
 
   {/* 2 — Theo Nolan: white, tiny meta top bar, intro left, scattered tilted images */}
   <section className="theo" id="work">
     <div className="theo-top">
-      <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
+      <a className="brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}><b>Sabrina Do</b><br/><i>Photographer</i></a>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
       <nav className="theo-nav" aria-label="Sections">
         <button onClick={()=>scrollTo("work")}>Work</button>
         <button onClick={()=>scrollTo("favorites")}>Favorites</button>
         <button onClick={()=>scrollTo("about")}>About</button>
-        <button onClick={()=>scrollTo("prints")}>Prints</button>
         <a href="/contact">Contact</a></nav>
       <span className="theo-social">
         <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
-        <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
+        <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
     </div>
     <div className="theo-body">
       <p className="theo-intro reveal">Sabrina Do is a photographer based in
@@ -604,7 +597,6 @@ export default function Home(){
       {activeSec&&meaningfulSubtitle(activeSec.subtitle)&&
         <p className="panel-subtitle">{meaningfulSubtitle(activeSec.subtitle)}</p>}
       <div className="panel-meta"><span>Series<br/>Travel</span>
-        <span>Photos<br/>{loaded?(activeSec?bySec(activeSec.id).length:0):EXPECTED[0][1]}</span>
         <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
@@ -616,7 +608,7 @@ export default function Home(){
         <div>
           <p className="theo-intro">I photograph the places I travel to and the
             people I meet along the way. Browse the series below, or get in
-            touch about collaborations and prints.</p>
+            touch about collaborations.</p>
           <p className="about-links"><a href="/contact">Contact</a> ·{" "}
             <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
         </div>
@@ -630,17 +622,17 @@ export default function Home(){
           <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
         </figure>}
       </div>
-      <ul className="good-list">{!loaded?EXPECTED.map(([title,count])=>(
+      <ul className="good-list">{!loaded?EXPECTED.map(([title])=>(
         <li key={title} className="good-skel" aria-hidden="true">
-          <span className="skel-bar dark"/><span>{title}</span><span>{count}</span></li>))
+          <span className="skel-bar dark"/><span>{title}</span></li>))
         :secs.map(s=>(
         <li key={s.id}><button onClick={()=>openCategory(s.id)}
-          aria-label={`Open ${s.title}, ${bySec(s.id).length} photos`}>
+          aria-label={`Open ${s.title}`}>
           {bySec(s.id)[0]
             ?<img className="good-thumb" src={sized(bySec(s.id)[0].url,200)} alt="" loading="lazy" decoding="async"/>
             :<span className="good-thumb good-thumb-empty" aria-hidden="true"/>}
           <span className="good-name">{s.title}</span>
-          <span className="good-count">{bySec(s.id).length} photos <ArrowRight/></span></button></li>))}</ul>
+          <span className="good-count"><ArrowRight/></span></button></li>))}</ul>
       {!loaded&&<div className="mini-ring-skel skel-block" aria-hidden="true"/>}
       <div className="mini-ring" aria-hidden="true">
         {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
@@ -651,56 +643,11 @@ export default function Home(){
     </div>
   </section>
 
-  {/* Prints: choose a photograph and a size, then send an inquiry.
-      No payment is taken on this site. */}
-  <section className="prints" id="prints" aria-label="Prints">
-    <div className="prints-inner">
-      <div className="prints-copy">
-        <p className="eyebrow">Prints</p>
-        <h2 className="fav-title">Take one home.</h2>
-        <p className="prints-text">Prints are made to order. Choose a
-          photograph and a size, send an inquiry, and Sabrina will reply
-          with details. No payment is taken here.</p>
-        <div className="field-label" id="print-size-label">Print size</div>
-        <div className="size-chips" role="radiogroup" aria-labelledby="print-size-label">
-          {PRINT_SIZES.map(sz=>(
-            <button key={sz} role="radio" aria-checked={printSize===sz}
-              className={`size-chip${printSize===sz?" on":""}`}
-              onClick={()=>setPrintSize(sz)}>{sz}</button>))}
-        </div>
-        {printPhoto
-          ?<a className="btn-primary print-cta"
-             href={`/contact?print=${encodeURIComponent(printPhoto.id)}&size=${encodeURIComponent(printSize)}`}>
-             Ask about “{printPhoto.caption||"this photograph"}” <ArrowRight/></a>
-          :<a className="btn-primary print-cta" href="/contact">Ask about a print <ArrowRight/></a>}
-      </div>
-      <div className="prints-picker">
-        <div className="field-label">Choose a photograph</div>
-        <div className="print-thumbs" role="radiogroup" aria-label="Choose a photograph to print">
-          {favoritesList.map(ph=>(
-            <button key={ph.id} role="radio"
-              aria-checked={printPhoto?.id===ph.id}
-              aria-label={`${ph.caption||"Photograph"}, ${secTitle(ph.sectionId)}`}
-              className={`print-thumb${printPhoto?.id===ph.id?" on":""}`}
-              onClick={()=>setPrintPhotoId(ph.id)}>
-              <img src={sized(ph.url,300)} alt="" loading="lazy" decoding="async"/>
-              <span>{ph.caption}</span>
-            </button>))}
-        </div>
-        {printPhoto&&<figure className="print-preview">
-          <span className="mat"><img src={sized(printPhoto.url,900)}
-            alt={printPhoto.caption} loading="lazy" decoding="async"/></span>
-          <figcaption>{printPhoto.caption} — {secTitle(printPhoto.sectionId)} · {printSize}</figcaption>
-        </figure>}
-      </div>
-    </div>
-  </section>
 
   <footer className="site-foot">
     <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
     <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> Instagram</a>
     <a href="mailto:sabpdo@gmail.com"><MailIco/> Email</a>
-    <button className="foot-link" onClick={()=>scrollTo("prints")}>Prints</button>
     <a href="/contact">Contact</a>
     <a className="foot-admin" href="/admin">admin</a>
   </footer>
@@ -708,16 +655,16 @@ export default function Home(){
   {/* Click category → rotating ring → zoom → gallery */}
   {openSec&&<div className={`cat-overlay phase-${phase}`} role="dialog" aria-modal="true" aria-label={openSec.title}>
     <div className="theo-top overlay-top">
-      <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
+      <a className="brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}><b>Sabrina Do</b><br/><i>Photographer</i></a>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
       <span className="overlay-actions">
         <button className="chapters-btn" onClick={()=>setChaptersOpen(true)}>
-          <GridIco/> See other chapters</button>
+          See other chapters</button>
         <button className="cat-close" onClick={closeCategory} aria-label="Close chapter">
-          <CloseIco/></button></span>
+          <span>Close</span><CloseIco/></button></span>
       <span className="theo-social">
         <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
-        <a href="mailto:sabpdo@gmail.com" aria-label="Email Sabrina Do"><MailIco/></a></span>
+        <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
     </div>
     {(phase==="ring"||phase==="zoom"||phase==="closing")&&
     <div className="ring-wrap" onClick={phase==="ring"?zoomIn:undefined}>
@@ -730,7 +677,7 @@ export default function Home(){
             <img src={sized(p.url,400)} alt={p.caption} decoding="async"/></span>)})}
       </div>
       <div className="ring-center">
-        <p className="eyebrow">{openPhotos.length} photos</p>
+        <p className="eyebrow">Chapter</p>
         <h2>{openSec.title}</h2>
         {meaningfulSubtitle(openSec.subtitle)&&
           <p className="ring-subtitle">{meaningfulSubtitle(openSec.subtitle)}</p>}
@@ -738,15 +685,15 @@ export default function Home(){
     </div>}
     {phase==="gallery"&&<div className={`cat-gallery view-${viewMode}`}>
       <div className="gallery-head">
-        <h2 className="huge gallery-huge">{openSec.title.toUpperCase()}</h2>
+        <div className="gallery-title-wrap"><p className="eyebrow gallery-eyebrow">Chapter</p><h2 className="gallery-huge">{openSec.title}</h2></div>
         <div className="gallery-controls">
           <span className="segmented view-toggle" role="radiogroup" aria-label="Gallery layout">
             <button role="radio" aria-checked={viewMode==="stream"}
               className={`seg-btn${viewMode==="stream"?" on":""}`}
-              onClick={()=>setView("stream")}><StreamIco/> Stream</button>
+              onClick={()=>setView("stream")}>Stream</button>
             <button role="radio" aria-checked={viewMode==="grid"}
               className={`seg-btn${viewMode==="grid"?" on":""}`}
-              onClick={()=>setView("grid")}><GridIco/> Grid</button>
+              onClick={()=>setView("grid")}>Grid</button>
           </span>
           {viewMode==="stream"&&openPhotos.length>1&&<span className="gallery-arrows">
             <button aria-label="Scroll photographs back" disabled={!canPrev}
@@ -756,9 +703,8 @@ export default function Home(){
           </span>}
         </div>
       </div>
-      <p className="layer-sub">{openPhotos.length} photos
-        {meaningfulSubtitle(openSec.subtitle)&&
-          <span className="chapter-subtitle"> — {meaningfulSubtitle(openSec.subtitle)}</span>}</p>
+      {meaningfulSubtitle(openSec.subtitle)&&
+        <p className="layer-sub chapter-subtitle">{meaningfulSubtitle(openSec.subtitle)}</p>}
       {openPhotos.length===0&&<p className="gallery-empty">No photos in this chapter yet.</p>}
       {viewMode==="stream"
       ?<div className="stream-wrap">
@@ -779,11 +725,6 @@ export default function Home(){
             <span className="mat"><img src={sized(p.url,600)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
           </button>))}</div></div>}
-      <div className="gallery-foot">
-        <button className="back-btn" onClick={()=>setChaptersOpen(true)}><GridIco/> See other chapters</button>
-        <button className="chapters-btn" onClick={()=>copyLink("chapter")}
-          aria-live="polite"><LinkIco/> {copied==="chapter"?"Link copied":"Copy chapter link"}</button>
-      </div>
     </div>}
   </div>}
 
@@ -799,16 +740,22 @@ export default function Home(){
         items[(i+(e.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus()}}>
       <p className="eyebrow">Chapters</p>
       <ul>{secs.map(sec=>{const cover=bySec(sec.id)[0];return (
-        <li key={sec.id}><button className={sec.id===openId?"chapter-link on":"chapter-link"}
+        <li key={sec.id}><button className={`chapter-link${sec.id===openId?" on":""}${chapterPreviewId===sec.id?" previewed":""}`}
+          onPointerDown={()=>setChapterPreviewId(sec.id)}
+          onPointerEnter={e=>{if(e.pointerType==="mouse")setChapterPreviewId(sec.id)}}
+          onPointerLeave={e=>{if(e.pointerType==="mouse")setChapterPreviewId(null)}}
+          onFocus={()=>setChapterPreviewId(sec.id)}
+          onBlur={()=>setChapterPreviewId(null)}
           onClick={()=>switchChapter(sec.id)} aria-current={sec.id===openId?"true":undefined}
-          aria-label={`${sec.title}, ${bySec(sec.id).length} photos${sec.id===openId?", currently viewing":""}`}>
+          aria-label={`${sec.title}${sec.id===openId?", currently viewing":""}`}>
+          {cover&&<span className="chapter-fill" aria-hidden="true">
+            <img src={sized(cover.url,900)} alt="" loading="lazy" decoding="async"/></span>}
           {cover?<img className="chapter-thumb" src={sized(cover.url,200)} alt="" loading="lazy" decoding="async"/>
             :<span className="chapter-thumb chapter-thumb-empty" aria-hidden="true"/>}
           <span className="chapter-name">{sec.title}
             {meaningfulSubtitle(sec.subtitle)&&
               <small className="chapter-sub">{meaningfulSubtitle(sec.subtitle)}</small>}</span>
           {sec.id===openId&&<span className="viewing-pill">Viewing</span>}
-          <span className="chapter-count">{bySec(sec.id).length} photos</span>
         </button></li>)})}</ul>
       <button className="chapters-home" onClick={()=>{setChaptersOpen(false);closeCategory()}}>
         <ArrowLeft/> Back to home</button>
@@ -816,9 +763,8 @@ export default function Home(){
   </div>}
 
   {light&&lightPhoto&&<div className="lightbox" role="dialog" aria-modal="true"
-    aria-label={`${lightPhoto.caption}, photo ${light.idx+1} of ${light.list.length}`}
+    aria-label={lightPhoto.caption||"Photograph"}
     onClick={closeLight}>
-    <span className="lb-counter" aria-live="polite">{light.idx+1} / {light.list.length}</span>
     <button className="lb-close" autoFocus
       onClick={e=>{e.stopPropagation();closeLight()}}
       aria-label="Close photo viewer"><CloseIco/> Close</button>
@@ -833,20 +779,13 @@ export default function Home(){
       <p className="lb-caption">{lightPhoto.caption}
         {meta(lightPhoto)?` — ${meta(lightPhoto)}`:""}
         <span className="lb-hint">Pinch, scroll, or double-tap to zoom</span></p>
-      <span className="lb-actions">
-        <a className="lb-print-link"
-          href={`/contact?print=${encodeURIComponent(lightPhoto.id)}`}>
-          Ask about a print <ArrowRight/></a>
-        <button className="lb-copy" onClick={()=>copyLink("photo")} aria-live="polite">
-          <LinkIco/> {copied==="photo"?"Link copied":"Copy link"}</button>
-      </span>
     </div>
     {light.list.length>1&&<div className="filmstrip" ref={filmRef} data-lenis-prevent
       onClick={e=>e.stopPropagation()} role="listbox" aria-label="Photographs">
       {light.list.map((ph,i)=>(
         <button key={ph.id} role="option" aria-selected={i===light.idx}
           className={`film-thumb${i===light.idx?" on":""}`}
-          aria-label={`Photo ${i+1}: ${ph.caption||"Untitled"}`}
+          aria-label={ph.caption||"Untitled photograph"}
           onClick={()=>jumpLight(i)}>
           <img src={sized(ph.url,200)} alt="" loading="lazy" decoding="async" draggable={false}/>
         </button>))}

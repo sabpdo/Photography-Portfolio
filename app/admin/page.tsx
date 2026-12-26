@@ -67,6 +67,7 @@ export default function Admin(){
  const [moveOpen,setMoveOpen]=useState(false); const [sortOpen,setSortOpen]=useState(false);
  const [confirmDlg,setConfirmDlg]=useState<{title:string;body:string;label:string;run:()=>void}|null>(null);
  const [renameOpen,setRenameOpen]=useState(false); const [renameVal,setRenameVal]=useState("");
+ const [secMenu,setSecMenu]=useState<{id:string;x:number;y:number}|null>(null);
  const [subVal,setSubVal]=useState("");
  const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
  const ghostRef=useRef<HTMLDivElement>(null);
@@ -77,7 +78,7 @@ export default function Admin(){
  const flipRef=useRef<{kind:string;rects:Map<string,DOMRect>}|null>(null);
  const suppressClick=useRef(0); const lastPick=useRef<string|null>(null);
  const paint=useRef<{on:boolean;add:boolean}|null>(null);
- const undoTimer=useRef<any>(null);
+ const undoTimer=useRef<any>(null); const longPress=useRef<any>(null);
 
  const say=(m:string)=>{if(!m)return;setToast(m);setTimeout(()=>setToast(""),3600)};
  const load=async()=>{const r=await fetch("/api/content");const d=await r.json();
@@ -280,11 +281,27 @@ export default function Admin(){
    if(await act("createSection",{id,title:t,subtitle:"",sort:secs.length},"Section “"+t+"” created")){
      setNewTitle("");setSel(id)}}
 
+ function confirmDeleteSection(sec:Sec){
+   const list=secPhotos(sec.id);
+   setSecMenu(null);
+   setConfirmDlg({title:`Delete “${sec.title}”?`,
+     body:list.length
+       ?`This deletes the section and its ${list.length} photo${list.length===1?"":"s"}. The photos are removed too. This can't be undone.`
+       :"This deletes the empty section. This can't be undone.",
+     label:"Delete section",run:()=>{void (async()=>{
+       const d=await act("deleteSection",{id:sec.id},"Section deleted");
+       if(d)setSel(d.sections[0]?.id||"")})()}})}
+ function openSecMenu(sec:Sec,x:number,y:number){
+   setSel(sec.id);
+   setSecMenu({id:sec.id,
+     x:Math.max(8,Math.min(x,innerWidth-228)),
+     y:Math.max(8,Math.min(y,innerHeight-92))})}
+
  /* ---------- modal ---------- */
  function openModal(p:Photo){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
    setMSec(p.sectionId);setMFav(!!p.favorite);setMHid(!!p.hidden)}
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
-   setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false)}};
+   setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null)}};
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
@@ -294,7 +311,7 @@ export default function Admin(){
  if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
  if(!authed) return <div className="admin2 admin-login-wrap">
    <form className="admin-login" onSubmit={login}>
-     <p className="eyebrow">Sabrina Do Photography</p>
+     <p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
      <h1>Photo admin</h1>
      <p className="admin-sub">Log in to add photos and sections.</p>
      <label>Password
@@ -308,7 +325,7 @@ export default function Admin(){
 
  return <div className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"?" selecting":"")}>
   <header className="admin-head">
-    <div><p className="eyebrow">Sabrina Do Photography</p>
+    <div><p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
       <h1>Photo admin</h1>
       <p className="admin-sub">{photos.length} photos · {secs.length} sections
         {photos.some(p=>p.hidden)?` · ${photos.filter(p=>p.hidden).length} hidden`:""}
@@ -339,9 +356,20 @@ export default function Admin(){
       <div key={s.id}
         ref={el=>{el?secEls.current.set(s.id,el):secEls.current.delete(s.id)}}
         tabIndex={0} role="button" aria-pressed={s.id===sel}
-        aria-label={`${s.title}, ${ps.length} photos`}
-        onPointerDown={e=>startDrag("section",s.id,cover?.url||"",s.title,e)}
-        onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();setSel(s.id)}return}
+        aria-label={`${s.title}, ${ps.length} photos. Right-click or long-press for section options`}
+        onContextMenu={e=>{e.preventDefault();openSecMenu(s,e.clientX,e.clientY)}}
+        onPointerDown={e=>{startDrag("section",s.id,cover?.url||"",s.title,e);
+          if(mode!=="edit"&&e.pointerType!=="mouse"){
+            clearTimeout(longPress.current);
+            longPress.current=setTimeout(()=>{suppressClick.current=Date.now();
+              openSecMenu(s,e.clientX,e.clientY)},550)}}}
+        onPointerUp={()=>clearTimeout(longPress.current)}
+        onPointerLeave={()=>clearTimeout(longPress.current)}
+        onPointerCancel={()=>clearTimeout(longPress.current)}
+        onKeyDown={e=>{if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){
+            e.preventDefault();const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
+            openSecMenu(s,r.left+16,r.bottom-8);return}
+          if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();setSel(s.id)}return}
           if(!draftSecs)return;const i=draftSecs.indexOf(s.id);
           if(e.key==="ArrowUp"&&i>0){e.preventDefault();moveDraft("section",s.id,i-1)}
           if(e.key==="ArrowDown"&&i<draftSecs.length-1){e.preventDefault();moveDraft("section",s.id,i+1)}}}
@@ -356,8 +384,9 @@ export default function Admin(){
     {mode!=="edit"&&<div className="new-sec">
       <label>New section name
         <input value={newTitle} onChange={e=>setNewTitle(e.target.value)}
-          placeholder="e.g. Iceland" onKeyDown={e=>e.key==="Enter"&&createSection()}/></label>
-      <button className="btn-primary" onClick={createSection} disabled={busy}><PlusIco/> Create section</button>
+          placeholder="e.g. Iceland" aria-describedby="new-sec-hint"
+          onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();createSection()}}}/></label>
+      <span className="new-sec-hint" id="new-sec-hint">Press Enter to create</span>
     </div>}
    </aside>
 
@@ -367,13 +396,7 @@ export default function Admin(){
       <h2>{current.title}</h2>
       {mode!=="edit"&&<div className="main-actions">
         <button className="btn-ghost" onClick={()=>{setRenameVal(current.title);setRenameOpen(true)}}><PencilIco/> Rename</button>
-        <button className="btn-danger" onClick={()=>{
-          const list=secPhotos(sel);
-          setConfirmDlg({title:`Delete “${current.title}”?`,
-            body:`This deletes the section and its ${list.length} photos. This can't be undone.`,
-            label:"Delete section",run:()=>{void (async()=>{
-              const d=await act("deleteSection",{id:current.id},"Section deleted");
-              if(d&&d.sections[0])setSel(d.sections[0].id)})()}})}}><TrashIco/> Delete section</button>
+        <button className="btn-danger" onClick={()=>confirmDeleteSection(current)}><TrashIco/> Delete section</button>
       </div>}
     </div>
 
@@ -510,7 +533,7 @@ export default function Admin(){
    </main>
   </div>
 
-  <section className="inbox" aria-label="Messages and print inquiries">
+  <section className="inbox" aria-label="Messages">
     <div className="inbox-head">
       <h2>Messages{inquiries&&inquiries.length?` (${inquiries.length})`:""}</h2>
       <button className="btn-ghost" onClick={loadInquiries}>Refresh</button>
@@ -657,6 +680,17 @@ export default function Admin(){
       </div>
     </div>
   </div>}
+
+  {secMenu&&(()=>{const sec=secs.find(x=>x.id===secMenu.id);if(!sec)return null;return <>
+    <span className="menu-scrim" onClick={()=>setSecMenu(null)}
+      onContextMenu={e=>{e.preventDefault();setSecMenu(null)}}/>
+    <div className="sec-context-menu" role="menu" aria-label={`Options for ${sec.title}`}
+      style={{left:secMenu.x,top:secMenu.y}}>
+      <span className="sec-context-title">{sec.title}</span>
+      <button role="menuitem" autoFocus className="sec-context-delete"
+        onClick={()=>confirmDeleteSection(sec)}>
+        <TrashIco/> Delete section</button>
+    </div></>})()}
 
   {confirmDlg&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setConfirmDlg(null)}}>
     <div className="photo-modal small confirm-modal" role="alertdialog" aria-modal="true"

@@ -2,7 +2,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import "../globals.css";
 
-type Sec={id:string;title:string;subtitle:string;sort?:number};
+type Sec={id:string;title:string;subtitle:string;sort?:number;coverX?:number;coverY?:number;coverZoom?:number};
 type Photo={id:string;sectionId:string;url:string;caption:string;location:string;date:string;sort?:number;favorite?:boolean;hidden?:boolean};
 type Pending={file:File;url:string;caption:string;location:string};
 type Mode="normal"|"select"|"edit";
@@ -69,6 +69,8 @@ export default function Admin(){
  const [renameOpen,setRenameOpen]=useState(false); const [renameVal,setRenameVal]=useState("");
  const [secMenu,setSecMenu]=useState<{id:string;x:number;y:number}|null>(null);
  const [subVal,setSubVal]=useState("");
+ const [crop,setCrop]=useState({x:50,y:50,zoom:1});
+ const cropDrag=useRef<{x:number;y:number;cx:number;cy:number;w:number;h:number}|null>(null);
  const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
  const ghostRef=useRef<HTMLDivElement>(null);
  const draftPhotosRef=useRef<typeof draftPhotos>(null); draftPhotosRef.current=draftPhotos;
@@ -92,7 +94,8 @@ export default function Admin(){
  useEffect(()=>{if(authed)loadInquiries()},[authed]);
  // Subtitle editor follows the selected chapter (blank = none shown).
  useEffect(()=>{const sec=(data?.sections||[]).find(x=>x.id===sel);
-   setSubVal(meaningfulSubtitle(sec?.subtitle))},[sel]); // eslint-disable-line
+   setSubVal(meaningfulSubtitle(sec?.subtitle));
+   setCrop({x:sec?.coverX??50,y:sec?.coverY??50,zoom:sec?.coverZoom??1})},[sel]); // eslint-disable-line
  async function login(e?:React.FormEvent){e?.preventDefault();setBusy(true);
    const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},
      body:JSON.stringify({password:pw})});const d=await r.json();setBusy(false);
@@ -375,7 +378,7 @@ export default function Admin(){
           if(e.key==="ArrowDown"&&i<draftSecs.length-1){e.preventDefault();moveDraft("section",s.id,i+1)}}}
         className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")}
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(s.id)}}>
-        {cover?<img src={cover.url} alt="" draggable={false}/>:<span className="sec-empty"><CoverIco/></span>}
+        {cover?<img src={cover.url} alt="" draggable={false} style={{objectPosition:`${s.coverX??50}% ${s.coverY??50}%`,transform:`scale(${s.coverZoom??1})`,transformOrigin:`${s.coverX??50}% ${s.coverY??50}%`}}/>:<span className="sec-empty"><CoverIco/></span>}
         <span className="sec-meta"><b>{s.title}</b><small>{ps.length} photos</small></span>
         {s.id===sel&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
         {mode==="edit"&&<span className="drag-handle" aria-hidden="true"><GripIco/></span>}
@@ -414,6 +417,55 @@ export default function Admin(){
       <span className="subtitle-note">Shown under “{current.title}” on the site.
         Leave blank to hide it.</span>
     </div>}
+
+    {mode!=="edit"&&(()=>{const cover=secPhotos(sel).find(x=>!x.hidden)||secPhotos(sel)[0];
+      if(!cover)return null;
+      const dirty=Math.abs(crop.x-(current.coverX??50))>.01||
+        Math.abs(crop.y-(current.coverY??50))>.01||
+        Math.abs(crop.zoom-(current.coverZoom??1))>.001;
+      return <div className="cover-editor">
+        <div className="cover-editor-head">
+          <span className="field-label">Cover photo crop</span>
+          <span className="subtitle-note">Drag the preview to reposition. Original photo is untouched.</span>
+        </div>
+        <div className="cover-preview" tabIndex={0} role="slider"
+          aria-label={`Cover focal point for ${current.title}. Arrow keys move, plus and minus zoom`}
+          aria-valuetext={`Horizontal ${Math.round(crop.x)} percent, vertical ${Math.round(crop.y)} percent, zoom ${crop.zoom.toFixed(2)}`}
+          onKeyDown={e=>{const step=e.shiftKey?5:1;
+            if(e.key.startsWith("Arrow")){e.preventDefault();
+              setCrop(c=>({...c,
+                x:Math.min(100,Math.max(0,c.x+(e.key==="ArrowRight"?step:e.key==="ArrowLeft"?-step:0))),
+                y:Math.min(100,Math.max(0,c.y+(e.key==="ArrowDown"?step:e.key==="ArrowUp"?-step:0)))}))}
+            if(e.key==="+"||e.key==="=")setCrop(c=>({...c,zoom:Math.min(2.5,c.zoom+.05)}));
+            if(e.key==="-"||e.key==="_")setCrop(c=>({...c,zoom:Math.max(1,c.zoom-.05)}))}}
+          onPointerDown={e=>{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
+            cropDrag.current={x:e.clientX,y:e.clientY,cx:crop.x,cy:crop.y,w:r.width,h:r.height}}}
+          onPointerMove={e=>{const d=cropDrag.current;if(!d)return;
+            setCrop(c=>({...c,
+              x:Math.min(100,Math.max(0,d.cx-(e.clientX-d.x)/d.w*100/c.zoom)),
+              y:Math.min(100,Math.max(0,d.cy-(e.clientY-d.y)/d.h*100/c.zoom))}))}}
+          onPointerUp={()=>{cropDrag.current=null}}
+          onPointerCancel={()=>{cropDrag.current=null}}>
+          <img src={cover.url} alt="" draggable={false}
+            style={{objectPosition:`${crop.x}% ${crop.y}%`,
+              transform:`scale(${crop.zoom})`,transformOrigin:`${crop.x}% ${crop.y}%`}}/>
+          <span className="cover-focal" aria-hidden="true"
+            style={{left:`${crop.x}%`,top:`${crop.y}%`}}/>
+        </div>
+        <label className="cover-zoom">Zoom
+          <input type="range" min={1} max={2.5} step={0.01} value={crop.zoom}
+            aria-label="Cover zoom"
+            onChange={e=>setCrop(c=>({...c,zoom:Number(e.target.value)}))}/>
+          <span>{crop.zoom.toFixed(2)}×</span></label>
+        <div className="cover-editor-actions">
+          <button className="btn-primary" disabled={busy||!dirty}
+            onClick={()=>act("updateCoverCrop",{id:current.id,...crop},"Cover crop saved")}>
+            <CheckIco/> Save cover crop</button>
+          <button className="btn-ghost" disabled={busy}
+            onClick={()=>setCrop({x:50,y:50,zoom:1})}>Reset</button>
+        </div>
+      </div>})()}
 
     {mode!=="edit"&&<div className="admin-toolbar">
       <span className="search-wrap"><SearchIco/>

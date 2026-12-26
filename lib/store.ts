@@ -1,7 +1,7 @@
 
 import {neon} from "@neondatabase/serverless";
 import seed from "./seed.json";
-export type Section={id:string;title:string;subtitle:string;sort:number};
+export type Section={id:string;title:string;subtitle:string;sort:number;coverX?:number;coverY?:number;coverZoom?:number};
 export type Photo={id:string;sectionId:string;url:string;caption:string;location:string;date:string;sort:number;favorite?:boolean;hidden?:boolean};
 export const dbUrl=()=>process.env.DATABASE_URL||process.env.POSTGRES_URL||"";
 // Schema DDL runs once per server instance, not on every request.
@@ -13,6 +13,9 @@ function sql(){ if(!dbUrl()) return Promise.resolve(null);
    await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
    await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
    await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+   await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_x double precision DEFAULT 50`;
+   await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_y double precision DEFAULT 50`;
+   await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_zoom double precision DEFAULT 1`;
    await s`CREATE TABLE IF NOT EXISTS sabrina_photo_inquiries(id text primary key,kind text,name text,email text,topic text,message text,photo_id text,photo_caption text,print_size text,created_at timestamptz DEFAULT now())`;
    return s; })().catch(e=>{sqlReady=null;throw e}); }
  return sqlReady; }
@@ -25,20 +28,25 @@ export async function getContent(includeHidden=false){
    secs=[]; ph=[];
  }
  if(!secs.length){
-   for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
+   for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
    for(const p of seed.photos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${p.sectionId},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
    return {...seed,configured:true};
  }
  const photos=ph.map((p:any)=>({id:p.id,sectionId:p.section_id,url:p.url,caption:p.caption,location:p.location,date:p.date,sort:p.sort,favorite:!!p.favorite,hidden:!!p.hidden}));
- return {configured:true,sections:secs.map((x:any)=>({id:x.id,title:x.title,subtitle:x.subtitle,sort:x.sort})),
+ return {configured:true,sections:secs.map((x:any)=>({id:x.id,title:x.title,subtitle:x.subtitle,sort:x.sort,coverX:x.cover_x??50,coverY:x.cover_y??50,coverZoom:x.cover_zoom??1})),
  photos:includeHidden?photos:photos.filter((p:any)=>!p.hidden)};
 }
 export async function mutate(action:string,p:any){
  const s=await sql(); if(!s) throw new Error("Saving isn't available right now. Please try again later.");
  const ids:string[]=Array.isArray(p?.ids)?p.ids:[];
- if(action==="createSection") await s`INSERT INTO sabrina_photo_sections VALUES(${p.id},${p.title},${p.subtitle||""},${p.sort||99})`;
+ if(action==="createSection") await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${p.id},${p.title},${p.subtitle||""},${p.sort||99})`;
  if(action==="renameSection") await s`UPDATE sabrina_photo_sections SET title=${p.title},subtitle=${p.subtitle||""} WHERE id=${p.id}`;
  if(action==="updateSubtitle") await s`UPDATE sabrina_photo_sections SET subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
+ if(action==="updateCoverCrop"){
+   const cx=Math.min(100,Math.max(0,Number(p.x)||50));
+   const cy=Math.min(100,Math.max(0,Number(p.y)||50));
+   const cz=Math.min(2.5,Math.max(1,Number(p.zoom)||1));
+   await s`UPDATE sabrina_photo_sections SET cover_x=${cx},cover_y=${cy},cover_zoom=${cz} WHERE id=${p.id}`; }
  if(action==="deleteSection"){ await s`DELETE FROM sabrina_photo_photos WHERE section_id=${p.id}`; await s`DELETE FROM sabrina_photo_sections WHERE id=${p.id}`; }
  if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${x.sort} WHERE id=${x.id}`;
  if(action==="addPhoto") await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${p.sectionId},${p.url},${p.caption||""},${p.location||""},${p.date||""},${p.sort||99},${!!p.favorite},${!!p.hidden})`;

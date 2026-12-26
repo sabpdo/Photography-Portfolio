@@ -5,7 +5,7 @@ import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./globals.css";
 type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean};
-type S={id:string;title:string;subtitle:string};
+type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Real counts (125 photos / 11 chapters, live DB order) so the loading
@@ -32,6 +32,13 @@ const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="cu
 const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
+// Non-destructive cover crop: focal point + zoom saved per section.
+const coverStyle=(sec?:S|null):React.CSSProperties=>{
+ const x=Math.min(100,Math.max(0,sec?.coverX??50));
+ const y=Math.min(100,Math.max(0,sec?.coverY??50));
+ const z=Math.min(2.5,Math.max(1,sec?.coverZoom??1));
+ return{objectPosition:`${x}% ${y}%`,transform:`scale(${z})`,
+   transformOrigin:`${x}% ${y}%`}};
 const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView(
  {behavior:reduced()?"auto":"smooth"});
 // Seed subtitles are boilerplate ("From the original Wix gallery — Japan");
@@ -182,7 +189,8 @@ export default function Home(){
  // Hover cover: two stacked layers crossfading. Hover never touches the
  // scroll-driven stage (that double transition + transform jump + delayed
  // snap-back was the "weird" hover), it only fades a transparent cover in.
- const [coverSlots,setCoverSlots]=useState<[string|null,string|null]>([null,null]);
+ type CoverSlot={url:string;sec:S}|null;
+ const [coverSlots,setCoverSlots]=useState<[CoverSlot,CoverSlot]>([null,null]);
  const [coverFront,setCoverFront]=useState(0);
  const coverSeq=useRef(0); const enterTimer=useRef(0);
  const previewScrollY=useRef(0); const previewRef=useRef<string|null>(null);
@@ -190,7 +198,8 @@ export default function Home(){
  const openRef=useRef<string|null>(null);
  useEffect(()=>{openRef.current=openId},[openId]);
  const applySeg=(v:number)=>{segRef.current=v;const img=stageImgs.current[activeRef.current];
-   if(img)img.style.transform=`scale(${1.14-v*.08}) translateY(${(v-.5)*-2.5}%)`};
+   const zoom=Math.min(2.5,Math.max(1,secsRef.current[activeRef.current]?.coverZoom??1));
+   if(img)img.style.transform=`scale(${(1.14-v*.08)*zoom}) translateY(${(v-.5)*-2.5}%)`};
  const load=useCallback(()=>{setLoadError(false);
    fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
    .then(d=>{setSecs(d.sections||[]);setPhotos(d.photos||[]);setLoaded(true)})
@@ -213,11 +222,12 @@ export default function Home(){
  // Swap the back layer only once the new cover has decoded, so a chapter
  // change is a clean crossfade with no blank/flicker frame in between.
  useEffect(()=>{const url=coverUrl(hoverId);if(!url)return;
-   if(coverSlots[coverFront]===url)return;
+   const sec=secsRef.current.find(x=>x.id===hoverId);if(!sec)return;
+   if(coverSlots[coverFront]?.url===url&&coverSlots[coverFront]?.sec===sec)return;
    const seq=++coverSeq.current;const im=new Image();im.src=url;
    const flip=()=>{if(coverSeq.current!==seq)return;
-     setCoverSlots(s=>{const n:[string|null,string|null]=[...s];
-       n[1-coverFront]=url;return n});
+     setCoverSlots(s=>{const n:[CoverSlot,CoverSlot]=[...s];
+       n[1-coverFront]={url,sec};return n});
      requestAnimationFrame(()=>requestAnimationFrame(()=>{
        if(coverSeq.current===seq)setCoverFront(1-coverFront)}))};
    if(im.decode)im.decode().then(flip).catch(flip);else{im.onload=flip;im.onerror=flip}
@@ -479,8 +489,9 @@ export default function Home(){
           <div className="corso-veil"/></div>)})}
       {!loaded&&<div className="stage-skeleton" aria-hidden="true"/>}
       <div aria-hidden="true" className={`hover-cover${hoverId?" on":""}`}>
-        {coverSlots.map((url,i)=>url&&(
-          <img key={i} src={url} alt="" decoding="async"
+        {coverSlots.map((slot,i)=>slot&&(
+          <img key={i} src={slot.url} alt="" decoding="async"
+            style={coverStyle(slot.sec)}
             className={i===coverFront?"front":""}/>))}
         <div className="hover-cover-veil"/></div>
       <div className="corso-top">
@@ -600,7 +611,7 @@ export default function Home(){
         <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
-        <img key={activeSec.id} className="panel-img" src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
+        <img key={activeSec.id} className="panel-img" style={coverStyle(activeSec)} src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
     </div>
     <h2 className="huge huge-2 reveal">ABOUT</h2>
     <div className="panel panel-b reveal">
@@ -629,7 +640,7 @@ export default function Home(){
         <li key={s.id}><button onClick={()=>openCategory(s.id)}
           aria-label={`Open ${s.title}`}>
           {bySec(s.id)[0]
-            ?<img className="good-thumb" src={sized(bySec(s.id)[0].url,200)} alt="" loading="lazy" decoding="async"/>
+            ?<img className="good-thumb" style={coverStyle(s)} src={sized(bySec(s.id)[0].url,200)} alt="" loading="lazy" decoding="async"/>
             :<span className="good-thumb good-thumb-empty" aria-hidden="true"/>}
           <span className="good-name">{s.title}</span>
           <span className="good-count"><ArrowRight/></span></button></li>))}</ul>
@@ -749,8 +760,8 @@ export default function Home(){
           onClick={()=>switchChapter(sec.id)} aria-current={sec.id===openId?"true":undefined}
           aria-label={`${sec.title}${sec.id===openId?", currently viewing":""}`}>
           {cover&&<span className="chapter-fill" aria-hidden="true">
-            <img src={sized(cover.url,900)} alt="" loading="lazy" decoding="async"/></span>}
-          {cover?<img className="chapter-thumb" src={sized(cover.url,200)} alt="" loading="lazy" decoding="async"/>
+            <img style={coverStyle(sec)} src={sized(cover.url,900)} alt="" loading="lazy" decoding="async"/></span>}
+          {cover?<img className="chapter-thumb" style={coverStyle(sec)} src={sized(cover.url,200)} alt="" loading="lazy" decoding="async"/>
             :<span className="chapter-thumb chapter-thumb-empty" aria-hidden="true"/>}
           <span className="chapter-name">{sec.title}
             {meaningfulSubtitle(sec.subtitle)&&

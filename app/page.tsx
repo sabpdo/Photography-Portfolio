@@ -28,7 +28,6 @@ const DragIco=()=><Ico d="M8 7l-5 5 5 5M16 7l5 5-5 5M3 12h18"/>;
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
  const [light,setLight]=useState<{list:P[];idx:number}|null>(null);
- const [index,setIndex]=useState(false);
  const [loaded,setLoaded]=useState(false); const [loadError,setLoadError]=useState(false);
  const [previewId,setPreviewId]=useState<string|null>(null);
  const [dragHint,setDragHint]=useState(true);
@@ -37,14 +36,13 @@ export default function Home(){
  const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
- const [sound,setSound]=useState(true); const [time,setTime]=useState("");
+ const [sound]=useState(true); const [time,setTime]=useState("");
  const canvasRef=useRef<HTMLCanvasElement>(null);
  const showcaseRef=useRef<HTMLElement>(null);
  const hoverLock=useRef(0); const timers=useRef<number[]>([]);
  const segRef=useRef(0); const activeRef=useRef(0);
  const stageImgs=useRef<(HTMLImageElement|null)[]>([]);
  const streamRef=useRef<HTMLDivElement>(null);
- const [shot,setShot]=useState(false);
  const applySeg=(v:number)=>{segRef.current=v;const img=stageImgs.current[activeRef.current];
    if(img)img.style.transform=`scale(${1.14-v*.08}) translateY(${(v-.5)*-2.5}%)`};
  const setActiveSeg=(i:number,v:number)=>{activeRef.current=i;setActive(i);requestAnimationFrame(()=>applySeg(v))};
@@ -134,7 +132,7 @@ export default function Home(){
 
  // Gallery stream: smooth wheel/drag momentum, hidden scrollbar
  useEffect(()=>{if(phase!=="gallery")return;const el=streamRef.current;if(!el)return;
-  let target=el.scrollLeft,raf=0,dragging=false,startX=0,startL=0,lastX=0,vel=0,moved=0;
+  let target=el.scrollLeft,raf=0,dragging=false,captured=false,startX=0,startL=0,lastX=0,vel=0,moved=0;
   const max=()=>el.scrollWidth-el.clientWidth;
   const animate=()=>{raf=0;const d=target-el.scrollLeft;
     if(Math.abs(d)<.6){el.scrollLeft=target;el.style.scrollSnapType="";return}
@@ -144,11 +142,16 @@ export default function Home(){
   const wheel=(e:WheelEvent)=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
     if(!d)return;const atStart=target<=0&&d<0,atEnd=target>=max()-1&&d>0;
     if(atStart||atEnd)return;e.preventDefault();go(target+d*1.15)};
-  const down=(e:PointerEvent)=>{dragging=true;moved=0;startX=lastX=e.clientX;startL=el.scrollLeft;vel=0;
-    cancelAnimationFrame(raf);raf=0;el.setPointerCapture(e.pointerId);el.classList.add("dragging")};
+  // Do NOT capture on pointerdown: capture retargets the click to the stream
+  // and photo buttons never receive it. Capture only once a real drag starts.
+  const down=(e:PointerEvent)=>{dragging=true;captured=false;moved=0;startX=lastX=e.clientX;startL=el.scrollLeft;vel=0;
+    cancelAnimationFrame(raf);raf=0;target=el.scrollLeft};
   const move=(e:PointerEvent)=>{if(!dragging)return;const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
+    if(moved<=8)return; // still a click/tap, not a drag
+    if(!captured){captured=true;try{el.setPointerCapture(e.pointerId)}catch{}el.classList.add("dragging")}
     vel=lastX-e.clientX;lastX=e.clientX;target=Math.max(0,Math.min(max(),startL-dx));el.scrollLeft=target};
-  const up=()=>{if(!dragging)return;dragging=false;el.classList.remove("dragging");go(target+vel*14)};
+  const up=()=>{if(!dragging)return;dragging=false;el.classList.remove("dragging");
+    if(captured)go(target+vel*14);captured=false};
   const click=(e:MouseEvent)=>{if(moved>7){e.preventDefault();e.stopPropagation();moved=0}};
   el.addEventListener("wheel",wheel,{passive:false});
   el.addEventListener("pointerdown",down);el.addEventListener("pointermove",move);
@@ -181,7 +184,7 @@ export default function Home(){
         <span>Sabrina Do. Photographer. New York</span>
         <span className="corso-nav"><button onClick={()=>document.getElementById("work")?.scrollIntoView({behavior:"smooth"})}>Work</button>,{" "}
           <button onClick={()=>document.getElementById("about")?.scrollIntoView({behavior:"smooth"})}>About</button>,{" "}
-          <button onClick={()=>document.getElementById("contact")?.scrollIntoView({behavior:"smooth"})}>Contact</button></span>
+          <a href="/contact">Contact</a></span>
         <span><a href="https://www.instagram.com/sabrinaa.do">Instagram</a>. <a href="mailto:sabpdo@gmail.com">Email</a></span>
       </div>
       <ul className="cat-list corso-list">
@@ -208,8 +211,6 @@ export default function Home(){
         <span className="hint-mouse">Hover to preview · click a chapter to open</span>
         <span className="hint-touch">Tap a chapter to preview · tap again to open</span>
       </div>
-      <button className="sound-toggle" onClick={()=>setSound(!sound)}>
-        {sound?"Sound On":"Sound Off"}</button>
       <div className="corso-count">{!loaded?(loadError?"Photos didn’t load":
         `Loading ${EXPECTED_TOTAL} photos · ${EXPECTED.length} chapters`)
         :activeSec?`${activeSec.title} — ${bySec(activeSec.id).length} photos · scroll to preview`:""}</div>
@@ -221,12 +222,13 @@ export default function Home(){
     <div className="theo-top">
       <span><b>Sabrina Do</b><br/><i>Photographer</i></span>
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
-      <span className="theo-nav">WORK&nbsp;&nbsp;ABOUT&nbsp;&nbsp;CONTACT</span>
+      <span className="theo-nav">WORK&nbsp;&nbsp;ABOUT&nbsp;&nbsp;<a href="/contact">CONTACT</a></span>
       <span>IG&nbsp;&nbsp;EM</span>
     </div>
     <div className="theo-body">
-      <p className="theo-intro reveal">Independent photographer in New York.
-        I shoot places, people, and stage lights, start to finish.</p>
+      <p className="theo-intro reveal">Sabrina Do is a photographer based in
+        New York. Her work follows travel, landscape, and everyday life —
+        from Belize and Peru to Japan, France, and Italy.</p>
       <div className="theo-scatter">
         {!loaded&&[0,1,2,3,4,5].map(i=>(
           <div key={i} className={`scatter-img sc${i} skel-block`} aria-hidden="true"/>))}
@@ -236,27 +238,29 @@ export default function Home(){
             <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
       </div>
       <span className="theo-scroll">[Scroll]</span>
-      <button className="theo-sound" onClick={()=>setSound(!sound)}>◂ {sound?"SOUND ON":"SOUND OFF"}</button>
     </div>
   </section>
 
   {/* 3 — Theo collage: huge bold type, overlapping panels, ring of tilted photos */}
   <section className="collage" id="about">
-    <h2 className="huge reveal">STUFF I SHOT<br/>(19–26)</h2>
+    <h2 className="huge reveal">SELECTED<br/>WORK</h2>
     <div className="panel panel-a reveal">
-      <p className="panel-kicker">Project</p>
+      <p className="panel-kicker">Selected series</p>
       <h3>{activeSec?.title||"Belize"}</h3>
-      <div className="panel-meta"><span>Category<br/>Photography</span>
+      <div className="panel-meta"><span>Series<br/>Travel</span>
         <span>Photos<br/>{loaded?(activeSec?bySec(activeSec.id).length:0):EXPECTED[0][1]}</span>
-        <span>Source<br/>Original Wix</span></div>
+        <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
         <img src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
     </div>
-    <h2 className="huge huge-2 reveal">THINGS I’M GOOD AT</h2>
+    <h2 className="huge huge-2 reveal">ABOUT</h2>
     <div className="panel panel-b reveal">
-      <p className="theo-intro">I’m Sabrina. Travel, portraits, wildlife,
-        and the small moments in between — shot on Canon, kept honest.</p>
+      <p className="theo-intro">I photograph the places I travel to and the
+        people I meet along the way. Browse the series below, or get in
+        touch about collaborations and prints.</p>
+      <p className="about-links"><a href="/contact">Contact</a> ·{" "}
+        <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       <ul className="good-list">{!loaded?EXPECTED.map(([title,count])=>(
         <li key={title} className="good-skel" aria-hidden="true">
           <span className="skel-bar dark"/><span>{title}</span><span>{count}</span></li>))
@@ -272,88 +276,13 @@ export default function Home(){
       </div>
       <span className="theo-scroll">[Scroll]</span>
     </div>
-    <div className="index-row">
-      <button className="index-btn" disabled={!loaded} onClick={()=>setIndex(!index)}>
-        {!loaded?`Index — loading ${EXPECTED_TOTAL} photos`
-          :index?"Hide index":"Index — all "+photos.length+" photos"}</button>
-      <a className="index-btn" href="/admin">Admin</a>
-    </div>
-    {index&&<section className="grid">{photos.map(p=>(
-      <figure key={p.id} onClick={()=>openLight(photos,p)}>
-        <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
-        <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>}
   </section>
 
-  {/* 4 — Aejeong Han: cream contact, sparkle texture, drawn camera, hover to focus */}
-  <section className="talk" id="contact">
-    <div className="talk-nav"><span>Home</span><span>Work</span><span>About</span>
-      <span className="on">Contact</span><span className="talk-menu">Menu&nbsp; +</span></div>
-    <div className="talk-body">
-      <div>
-        <h2 className="talk-title reveal">Let’s talk.</h2>
-        <p>For collaborations and enquiries.</p>
-        <a className="talk-link" href="mailto:sabpdo@gmail.com">Contact details <span>↗</span></a>
-      </div>
-      <div className={`camera-wrap reveal${shot?" shot":""}`}
-        onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();
-          e.currentTarget.style.setProperty("--rx",`${((e.clientY-r.top)/r.height-.5)*-9}deg`);
-          e.currentTarget.style.setProperty("--ry",`${((e.clientX-r.left)/r.width-.5)*13}deg`);
-          e.currentTarget.style.setProperty("--lx",`${(e.clientX-r.left)/r.width*100}%`);
-          e.currentTarget.style.setProperty("--ly",`${(e.clientY-r.top)/r.height*100}%`)}}
-        onMouseLeave={e=>{e.currentTarget.style.setProperty("--rx","0deg");e.currentTarget.style.setProperty("--ry","0deg")}}>
-        <button type="button" className="camera-btn" aria-label="Camera — hover to focus, click to take a photo"
-          onClick={()=>{setShot(true);setTimeout(()=>setShot(false),1400)}}>
-        <svg className="camera-svg" viewBox="0 0 520 330" role="img" aria-label="A drawn film camera">
-          <ellipse cx="260" cy="292" rx="178" ry="26" fill="#C9D8B4"/>
-          <ellipse cx="260" cy="284" rx="152" ry="20" fill="#B7C9A3"/>
-          <path d="M96 150 Q40 210 92 262" fill="none" stroke="#8A7D6B" strokeWidth="7" strokeLinecap="round"/>
-          <path d="M424 150 Q480 210 428 262" fill="none" stroke="#8A7D6B" strokeWidth="7" strokeLinecap="round"/>
-          <g className="cam-photo">
-            <rect x="206" y="34" width="108" height="118" rx="4" fill="#FFFDF8" stroke="#E3D9C8"/>
-            {photos[0]&&<image href={sized(photos[0].url,400)} x="216" y="44" width="88" height="82" preserveAspectRatio="xMidYMid slice"/>}
-            <rect x="232" y="136" width="56" height="6" rx="3" fill="#D8CDBB"/>
-          </g>
-          <g className="cam-body">
-            <rect x="196" y="92" width="128" height="42" rx="14" fill="#2B2620"/>
-            <rect x="238" y="104" width="44" height="20" rx="5" fill="#FAF6EF"/>
-            <circle cx="138" cy="112" r="17" fill="#C9A86A"/><circle cx="138" cy="112" r="7" fill="#2B2620"/>
-            <rect x="372" y="98" width="38" height="18" rx="8" className="cam-shutter" fill="#C96F5A"/>
-            <rect x="88" y="128" width="344" height="150" rx="30" fill="#2B2620"/>
-            <rect x="88" y="128" width="344" height="44" rx="22" fill="#3A332A"/>
-            <rect x="108" y="188" width="58" height="66" rx="14" fill="#3A332A"/>
-            <circle cx="138" cy="150" r="10" fill="#FAF6EF"/><circle cx="138" cy="150" r="4.5" fill="#C96F5A"/>
-            <circle cx="386" cy="150" r="11" fill="#C9A86A"/>
-            <text x="386" y="155" textAnchor="middle" fontSize="12" fill="#2B2620" fontWeight="700">S</text>
-            <g className="cam-lens">
-              <circle cx="260" cy="208" r="66" fill="#171310"/>
-              <circle cx="260" cy="208" r="56" fill="#FAF6EF"/>
-              <circle cx="260" cy="208" r="47" fill="#2E3B46"/>
-              <g className="cam-aperture">
-                {[0,60,120,180,240,300].map(a=>(
-                  <path key={a} d="M260 208 L260 164 A44 44 0 0 1 298 186 Z"
-                    fill="#4A5B68" opacity=".85" transform={`rotate(${a} 260 208)`}/>))}
-              </g>
-              <circle className="cam-pupil" cx="260" cy="208" r="17" fill="#10161C"/>
-              <circle className="cam-glint" cx="244" cy="192" r="8" fill="#DCEBF2" opacity=".9"/>
-              <circle cx="276" cy="226" r="4" fill="#AFCBD8" opacity=".7"/>
-            </g>
-          </g>
-          <g className="cam-flash">
-            <path d="M410 62 l7 22 22-8-15 18 20 12-24 3 7 22-17-16-12 20-4-24-23 6 14-19-21-10 24-5-6-22 16 15z" fill="#F2C94C"/>
-            <circle cx="410" cy="92" r="13" fill="#FFF3C4"/>
-          </g>
-          <circle className="cam-dot d1" cx="112" cy="76" r="5" fill="#C9A86A"/>
-          <circle className="cam-dot d2" cx="448" cy="196" r="4" fill="#C96F5A"/>
-          <circle className="cam-dot d3" cx="70" cy="196" r="4" fill="#9DB8C4"/>
-        </svg>
-        <span className="camera-hint">hover to focus — click to shoot</span>
-        </button>
-      </div>
-    </div>
-    <footer className="talk-foot"><span>© Sabrina Do Photography</span>
-      <a href="https://sabrinadophotography.wixsite.com/photo">Original Wix site</a>
-      <span>New York — and elsewhere</span></footer>
-  </section>
+  <footer className="site-foot">
+    <span>© Sabrina Do Photography</span>
+    <a href="/contact">Contact</a>
+    <a className="foot-admin" href="/admin">admin</a>
+  </footer>
 
   {/* Click category → rotating ring → zoom → gallery */}
   {openSec&&<div className={`cat-overlay phase-${phase}`} role="dialog" aria-modal="true" aria-label={openSec.title}>
@@ -390,12 +319,12 @@ export default function Home(){
         onPointerDown={()=>setDragHint(false)}>{openPhotos.map((p,i)=>(
         <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
           onClick={()=>openLight(openPhotos,p)}>
-          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
+          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
           <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
         </button>))}</div></div>
       <section className="grid cat-grid">{openPhotos.map(p=>(
         <figure key={p.id} onClick={()=>openLight(openPhotos,p)}>
-          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/></span>
+          <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
           <figcaption>{p.caption} — {p.location}</figcaption></figure>))}</section>
       <button className="back-btn" onClick={closeCategory}><ArrowLeft/> Back to all chapters</button>
     </div>}

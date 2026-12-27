@@ -1829,3 +1829,173 @@ html,body{overflow-x:clip}
  .morph-word{font-size:clamp(34px,10vw,46px)}
 }
 @media (max-height:600px){.morph-title{display:none}}
+
+/* ===== Mobile overhaul Dec 26 (390/360 screenshot-verified) =====
+   Fixes: wrapped home nav, duplicate morph title overlapping the
+   chapter list, scatter prints covering intro text, gallery header
+   overlapping chapter title, translucent lightbox, oversized type. */
+@media (max-width:760px){
+ /* Home stage */
+ .corso-top{flex-wrap:wrap;align-items:center;row-gap:2px;
+  padding:calc(10px + env(safe-area-inset-top)) 20px 8px}
+ .corso-brand{order:1;font-size:13px}
+ .corso-social{order:2;margin-left:auto}
+ .corso-social a{width:40px;height:40px}
+ .corso-nav{order:3;flex:1 1 100%;gap:2px;margin-top:2px}
+ .corso-nav button,.corso-nav a{padding:10px 10px 10px 0;margin-right:14px;
+  font-size:11px;letter-spacing:.18em;text-transform:uppercase}
+ .corso-veil{background:linear-gradient(180deg,rgba(20,14,8,.34),
+  rgba(20,14,8,.08) 34%,rgba(20,14,8,.12) 62%,rgba(20,14,8,.46))}
+ .corso-list{left:20px;right:20px;top:53%}
+ .corso-list .cat{font-size:clamp(21px,3.1vh,27px);line-height:1.16;
+  min-height:40px;padding:3px 0;gap:10px}
+ .corso-list .cat.on{font-style:italic}
+ .cat-skel{font-size:clamp(21px,3.1vh,27px);min-height:40px}
+ .morph-title{display:none}
+ .open-pill{left:20px;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));
+  transform:none;justify-content:center;font-size:14px;
+  padding:14px 20px;min-height:50px}
+ .open-pill:active{transform:scale(.98)}
+ .tap-hint{display:none}
+
+ /* Work / intro scatter becomes a tidy two-column grid */
+ .theo{padding:20px 20px 8px}
+ .theo-top{flex-wrap:wrap;align-items:center;row-gap:4px}
+ .theo-top>span:nth-child(2){display:none}
+ .theo-social{margin-left:auto}
+ .theo-social a{width:40px;height:40px}
+ .theo-nav{order:3;flex:1 1 100%;flex-wrap:nowrap;overflow-x:auto;
+  scrollbar-width:none;margin-top:4px}
+ .theo-nav::-webkit-scrollbar{display:none}
+ .theo-nav button,.theo-nav a{padding:10px 12px 10px 0;margin-right:10px;
+  font-size:11px;white-space:nowrap}
+ .theo-body{min-height:0;padding:30px 0 44px}
+ .theo-intro{font-size:19px;line-height:1.5;max-width:none}
+ .theo-scatter{position:static;display:grid;grid-template-columns:1fr 1fr;
+  gap:22px 14px;margin-top:34px;pointer-events:auto}
+ .scatter-img{position:static;width:auto!important;transform:none!important}
+ .scatter-img:nth-child(odd){margin-top:22px}
+ .scatter-img .blur-wrap{height:158px}
+ .scatter-img img{height:158px!important;width:100%}
+ .scatter-img span{font-size:11.5px;line-height:1.45;margin-top:8px}
+
+ /* Favorites */
+ .favorites{padding:52px 0 26px}
+ .fav-head{padding:0 20px}
+ .fav-title{font-size:38px}
+ .fav-strip{padding:28px 20px 22px;gap:18px;scroll-padding-left:20px}
+ .fav-card{width:min(76vw,300px)}
+ .fav-card .mat{padding:10px}
+ .fav-card .mat img{height:228px}
+ .fav-note{padding:0 20px 20px;font-size:11px;line-height:1.6}
+
+ /* Selected work / About collage */
+ .collage{padding:52px 20px 60px}
+ .huge{font-size:clamp(38px,11vw,48px);line-height:.98}
+ .huge-2{margin-top:40px}
+ .panel{padding:20px}
+ .panel-a{width:100%;margin:20px 0 0}
+ .panel-a h3{font-size:30px;line-height:1.12;overflow-wrap:break-word}
+ .panel-a .blur-wrap .blur-main,.panel-a img{height:272px;object-fit:cover}
+ .panel-b{width:100%;margin:20px 0 0;padding:20px 20px 28px}
+ .about-portrait{max-width:none}
+ .about-portrait .mat{padding:10px}
+ .about-portrait .mat img{height:330px}
+ .about-journey{margin-top:34px}
+ .journey-map{aspect-ratio:4/3}
+ .journey-dot-label{display:none}
+ .good-list{margin-top:26px}
+ .good-name{font-size:17px}
+
+ /* Gallery overlay: header in flow, nothing overlaps the title */
+ .cat-overlay{display:flex;flex-direction:column}
+ .overlay-top{position:relative;flex:0 0 auto;align-items:center;
+  padding:calc(10px + env(safe-area-inset-top)) 20px 8px;gap:10px}
+ .overlay-top>span:nth-child(2),.overlay-top .theo-social{display:none}
+ .overlay-actions{margin-left:auto;gap:16px;flex-wrap:nowrap}
+ .overlay-actions .chapters-btn{font-size:10.5px;letter-spacing:.12em;
+  white-space:nowrap;padding:12px 0}
+ .cat-gallery{flex:1;min-height:0}
+ .gallery-head{padding:20px 20px 0;gap:6px}
+ .gallery-eyebrow{margin-bottom:6px}
+ .gallery-huge{font-size:clamp(34px,10vw,44px)}
+ .gallery-controls{gap:14px}
+ .view-toggle.segmented{gap:20px}
+ .gallery-arrows{gap:8px}
+ .gallery-arrows button{width:42px;height:42px}
+ .cat-gallery .layer-sub{margin:8px 20px 0}
+ .cat-gallery .stream{gap:26px;padding:24px 20px 20px;
+  scroll-padding-left:20px}
+ .cat-gallery .mat img{width:min(78vw,520px);height:min(36vh,300px)}
+ .cat-gallery .cap{max-width:calc(min(78vw,520px) + 14px)}
+ .cat-grid{padding:24px 20px 30px;gap:24px 14px}
+ .cat-gallery .grid-print .mat img{height:132px}
+ .cat-gallery .grid-print .cap{flex-direction:column;gap:3px}
+ .gallery-filmbar{margin:0 20px;padding:10px 0 calc(12px + env(safe-area-inset-bottom))}
+ .gallery-filmstrip .film-thumb{width:54px;height:40px}
+ .ring-wrap{--ring-r:min(36vmin,300px)}
+ .ring-center{max-width:170px}
+ .ring-center h2{font-size:clamp(26px,8vw,36px)}
+
+ /* Chapters modal */
+ .chapters-modal{padding:14px}
+ .chapters-modal .lb-close{top:calc(10px + env(safe-area-inset-top));right:14px}
+ .chapters-panel{max-height:82svh;padding:22px 18px 16px}
+
+ /* Lightbox: opaque, compact chrome */
+ .lightbox{background:#FAF6EF;padding:calc(62px + env(safe-area-inset-top)) 16px
+  calc(12px + env(safe-area-inset-bottom));gap:8px}
+ .lb-close{top:calc(12px + env(safe-area-inset-top));right:14px;
+  padding:10px 15px;min-height:42px;font-size:12.5px}
+ .lb-stage img{max-width:100%;border-width:7px}
+ .lb-nav{width:42px;height:42px}
+ .lb-prev{left:8px}.lb-next{right:8px}
+ .lb-zoom{bottom:8px}
+ .lb-zoom button{width:40px;height:40px}
+ .lb-meta{flex-direction:row;align-items:baseline}
+ .lb-caption{font-size:16px}
+ .lb-hint{display:none}
+ .filmstrip{padding:4px 2px 6px;scrollbar-width:none}
+ .filmstrip::-webkit-scrollbar{display:none}
+ .film-thumb{width:54px;height:40px}
+ .film-thumb img{width:100%;height:100%;object-fit:cover}
+
+ /* Contact + footer */
+ .talk{padding:18px 20px 0}
+ .talk-nav{gap:6px 14px}
+ .talk-title{font-size:clamp(44px,13vw,58px)}
+ .talk-body{padding:34px 0 44px;gap:30px}
+ .contact-card{padding:20px;border-radius:18px}
+ .site-foot{padding:22px 20px calc(26px + env(safe-area-inset-bottom));
+  gap:4px 16px}
+ .foot-admin{margin-left:0}
+
+ /* Admin */
+ .admin2{padding:24px 16px calc(90px + env(safe-area-inset-bottom))}
+ .admin-login{padding:30px 24px}
+ .admin-head{align-items:flex-start}
+ .photo-grid{grid-template-columns:1fr 1fr;gap:14px 12px}
+ .photo-grid figure img{height:132px}
+ .bulk-bar{bottom:calc(10px + env(safe-area-inset-bottom))}
+ .toast,.undo-bar{bottom:calc(18px + env(safe-area-inset-bottom))}
+}
+@media (max-width:400px){
+ .corso-list .cat{font-size:clamp(20px,2.95vh,25px);min-height:38px}
+ .scatter-img .blur-wrap,.scatter-img img{height:140px!important}
+ .fav-card .mat img{height:208px}
+ .cat-gallery .mat img{width:80vw;height:min(34vh,280px)}
+ .overlay-actions{gap:12px}
+ .gallery-arrows button{width:40px;height:40px}
+}
+@media (max-height:600px) and (max-width:760px){
+ .corso-list{top:56%}
+ .corso-list .cat{font-size:19px;min-height:32px}
+ .open-pill{bottom:14px;left:auto;right:16px;padding:11px 16px;min-height:44px}
+}
+@media (max-width:760px){
+ .cat-gallery{position:relative;inset:auto}
+ .ring-wrap{position:relative;flex:1;min-height:0}
+ .lightbox{justify-content:center}
+ .lb-stage{flex:0 1 auto;max-height:60svh;width:100%}
+ .film-thumb img{border:0;max-width:none;max-height:none;box-shadow:none}
+}

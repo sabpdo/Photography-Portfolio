@@ -80,19 +80,6 @@ const parseRoute=(hash:string):Route=>{
  m=hash.match(/^#\/selected\/photo\/([^/?]+)$/);
  if(m)return{kind:"selected",photoId:dec(m[1])};
  return{kind:"home"}};
-/* Approximate chapter coordinates for the About map, keyed by chapter
-   title or photo location. Unknown chapters simply get no dot — the
-   timeline still lists them. No counts, no invented dates. */
-const CHAPTER_COORDS:Record<string,[number,number]>={japan:[138.2,36.2],
- belize:[-88.7,17.2],france:[2.5,46.6],peru:[-75.0,-9.2],italy:[12.5,42.8],
- "machu picchu":[-72.5,-13.2],hawaii:[-157.0,20.3],jamaica:[-77.3,18.1],
- florida:[-81.7,27.8],socal:[-117.8,33.7],"southern california":[-117.8,33.7],
- california:[-119.4,37.2],"new york":[-74.0,40.7]};
-const chapterCoord=(title:string,location?:string)=>{
- const norm=(v?:string)=>(v||"").trim().toLowerCase();
- return CHAPTER_COORDS[norm(title)]||CHAPTER_COORDS[norm(location)]||null};
-const coordXY=([lon,lat]:[number,number])=>({
- x:((lon+180)/360)*100,y:((75-lat)/135)*100});
 const chapterHash=(id:string,view?:"grid"|"stream")=>
  `#/chapter/${encodeURIComponent(id)}${view==="grid"?"?view=grid":""}`;
 
@@ -358,11 +345,13 @@ export default function Home(){
  useEffect(()=>{if(!light||light.list.length<2)return;
    [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
      if(n){const im=new Image();im.src=sized(n.url,1600)}})},[light]);
- // Touch: first tap previews the chapter (hover equivalent), second tap opens.
+ // Touch: tapping the active (on-screen) title opens it straight away;
+ // tapping another title previews it first, second tap opens. Scrolling
+ // never triggers a click, so no accidental opens mid-scroll.
  // Mouse/keyboard click opens immediately, as before.
- const onCatClick=(sec:S)=>{
+ const onCatClick=(sec:S,si:number)=>{
    if(lastPointer.current==="touch"||lastPointer.current==="pen"){
-     if(previewId!==sec.id){previewScrollY.current=scrollY;
+     if(si!==active&&previewId!==sec.id){previewScrollY.current=scrollY;
        setPreviewId(sec.id);setHoverId(sec.id);return}}
    openCategory(sec.id)};
  const applyRoute=useCallback((hash:string,initial=false)=>{
@@ -553,7 +542,7 @@ export default function Home(){
     el.removeEventListener("click",click,true)}},[phase,openId,viewMode]);
  const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(" · ");
  const activeSec=secs[active];
- // Count + open pill follow the hovered/previewed chapter; the stage
+ // Morph title follows the hovered/previewed chapter; the stage
  // background and the Selected panel below stay scroll-driven.
  const displaySec=secs.find(s=>s.id===hoverId)||activeSec;
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
@@ -586,6 +575,9 @@ export default function Home(){
             style={coverStyle(slot.sec)}
             className={i===coverFront?"front":""}/>))}
         <div className="hover-cover-veil"/></div>
+      {loaded&&displaySec&&<button type="button" className="stage-tap" tabIndex={-1}
+        aria-label={`Open ${displaySec.title} chapter`}
+        onClick={()=>openCategory(displaySec.id)}/>}
       <div className="corso-top">
         <a className="corso-brand brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}>Sabrina Do <span>Photographer, New York</span></a>
         <nav className="corso-nav" aria-label="Primary">
@@ -608,18 +600,15 @@ export default function Home(){
             onPointerLeave={e=>{if(e.pointerType==="mouse")hoverLeave(s.id)}}
             onFocus={()=>{clearTimeout(enterTimer.current);setHoverId(s.id)}}
             onBlur={()=>setHoverId(h=>h===s.id?null:h)}
-            onClick={()=>onCatClick(s)}
+            onClick={()=>onCatClick(s,si)}
             aria-current={si===active?"true":undefined}
-            aria-label={`${previewId===s.id?"Open":"Preview or open"} ${s.title}`}>
+            aria-label={`${si===active||previewId===s.id?"Open":"Preview or open"} ${s.title}`}>
             <span className="cat-idx" aria-hidden="true">{String(si+1).padStart(2,"0")}</span>
             <span className="cat-name">{s.title}</span>
+            <span className="cat-arrow" aria-hidden="true"><ArrowRight/></span>
             </button></li>))}
       </ul>
-      {loaded&&displaySec&&<button
-        className={`open-pill${previewId===displaySec.id?" previewed":""}`}
-        onClick={()=>openCategory(displaySec.id)}>
-        Open {displaySec.title} <ArrowRight/></button>}
-      {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="open-pill previewed" onClick={load}>
+      {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="load-retry" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
       {loaded&&displaySec&&<div className="morph-title" aria-hidden="true">
         <span key={displaySec.id} className="morph-word">{displaySec.title}</span>
@@ -736,32 +725,6 @@ export default function Home(){
       </div>
       {loaded&&secs.length>0&&<div className="about-journey">
         <p className="eyebrow journey-eyebrow">Chapters, in order</p>
-        <div className="journey-map" role="group"
-          aria-label="Map of chapter locations">
-          <svg viewBox="0 0 1000 500" preserveAspectRatio="none"
-            aria-hidden="true" focusable="false">
-            <g className="journey-land">
-              <path d="M70 95 L205 55 L300 80 L315 140 L270 185 L235 240 L205 300 L175 285 L150 225 L105 190 L65 150 Z"/>
-              <path d="M215 300 L275 285 L315 340 L300 435 L265 475 L240 405 L215 350 Z"/>
-              <path d="M455 105 L545 80 L575 125 L540 165 L485 170 L450 140 Z"/>
-              <path d="M470 200 L560 190 L600 260 L565 375 L515 400 L480 300 L460 240 Z"/>
-              <path d="M575 85 L760 55 L880 95 L905 160 L830 215 L760 200 L720 260 L665 215 L600 180 L565 130 Z"/>
-              <path d="M790 320 L885 305 L920 360 L865 405 L800 385 Z"/>
-            </g>
-            {secs.map(sec=>{const c=chapterCoord(sec.title,bySec(sec.id)[0]?.location);
-              if(!c)return null;const{x,y}=coordXY(c);
-              return <circle key={sec.id} className="journey-dot-halo"
-                cx={x*10} cy={y*5} r="13"/>})}
-          </svg>
-          {secs.map(sec=>{const c=chapterCoord(sec.title,bySec(sec.id)[0]?.location);
-            if(!c)return null;const{x,y}=coordXY(c);
-            return <button key={sec.id} className="journey-dot"
-              style={{left:`${x}%`,top:`${y}%`}}
-              onClick={()=>openCategory(sec.id)}
-              aria-label={`Open ${sec.title} chapter`}>
-              <span className="journey-dot-label">{sec.title}</span>
-            </button>})}
-        </div>
         <ol className="journey-timeline">
           {secs.map(sec=>{const loc=bySec(sec.id)[0]?.location;
             return <li key={sec.id}>

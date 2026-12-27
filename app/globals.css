@@ -455,13 +455,6 @@ padding:11px 2px;font-size:16px;color:#A08F76}
 background:rgba(20,14,8,.55);color:#fff;font-size:11px;letter-spacing:.12em;text-transform:uppercase;
 padding:9px 16px;border-radius:999px;white-space:nowrap;pointer-events:none;
 backdrop-filter:blur(6px);animation:hintPulse 2.4s ease-in-out infinite}
-.open-pill{position:absolute;left:50%;bottom:104px;transform:translateX(-50%);z-index:5;
-display:none;align-items:center;gap:8px;background:#FAF6EF;color:#2B2620;border:0;cursor:pointer;
-font:inherit;font-size:14px;font-weight:600;padding:13px 22px;min-height:48px;border-radius:999px;
-box-shadow:0 18px 40px -14px rgba(0,0,0,.55);white-space:nowrap}
-.open-pill.previewed{display:inline-flex;animation:popIn .45s cubic-bezier(.34,1.4,.4,1) both}
-@media (hover:none),(pointer:coarse){.open-pill{display:inline-flex}}
-.open-pill:active{transform:translateX(-50%) scale(.97)}
 .corso-list .cat{min-height:44px;align-items:center}
 .stream-wrap{position:relative}
 .drag-hint{position:absolute;right:6vw;top:2px;z-index:3;display:inline-flex;align-items:center;gap:8px;
@@ -492,7 +485,6 @@ box-shadow:0 16px 36px -16px rgba(60,48,32,.5);transition:transform .25s,backgro
 @media (max-width:760px){
  .cat-skel{font-size:clamp(20px,3.6vh,30px)}
  .tap-hint{bottom:88px;font-size:10px;max-width:94vw;white-space:normal;text-align:center}
- .open-pill{bottom:136px}
  .corso-count{max-width:62vw;text-align:right}
  .drag-hint{right:24px}
  .lb-prev{left:10px}.lb-next{right:10px}
@@ -502,7 +494,6 @@ box-shadow:0 16px 36px -16px rgba(60,48,32,.5);transition:transform .25s,backgro
  .overlay-top{flex-wrap:wrap}
 }
 @media (prefers-reduced-motion:reduce){
- .stage-skeleton,.skel-block,.tap-hint,.drag-hint,.open-pill.previewed{animation:none}
  .lb-nav{transition:none}
 }
 
@@ -844,7 +835,7 @@ input[type="range"]::-moz-range-thumb{width:18px;height:18px;border-radius:50%;
 
 /* Buttons: one pill system */
 .btn-primary,.btn-ghost,.btn-danger,.chip,.chapters-btn,.back-btn,.lb-close,
-.open-pill,.cat-close{border-radius:var(--radius-pill);font-size:13.5px;font-weight:600;
+.cat-close{border-radius:var(--radius-pill);font-size:13.5px;font-weight:600;
  letter-spacing:.01em;line-height:1;min-height:44px;padding:12px 20px;
  transition:transform .22s cubic-bezier(.22,1,.36,1),background .2s,border-color .2s,box-shadow .2s,color .2s}
 .btn-primary{background:var(--ink);color:var(--cream);box-shadow:var(--shadow-btn)}
@@ -1059,15 +1050,12 @@ html,body{overflow-x:clip}
 @media (max-width:480px){
  .corso-nav button,.corso-nav a{padding:10px 6px}
  .corso-social a{width:36px;height:36px}
- .open-pill{max-width:94vw;white-space:normal;text-align:center}
  .bulk-bar{left:8px;right:8px;transform:none;max-width:none}
 }
 /* Short/landscape screens: all 11 titles stay on stage, pill clears them. */
 @media (max-height:600px){
  .corso-list .cat{font-size:clamp(16px,4.6vh,30px);min-height:32px;padding:0}
  .corso-count{display:none}
- .open-pill{bottom:16px;left:auto;right:16px;transform:none}
- .open-pill:active{transform:scale(.97)}
  .cat-skel{font-size:clamp(16px,4.6vh,30px)}
 }
 @media (prefers-reduced-motion:reduce){.move-menu{animation:none}}
@@ -1651,7 +1639,7 @@ html,body{overflow-x:clip}
  .tile-copy{transition:none}
 }
 
-/* ===== Dec 26 improvements: snap home, filmstrip, journey map,
+/* ===== Dec 26 improvements: snap home, filmstrip, journey timeline,
    EXIF lightbox, blur-up loading, admin palette/tools ===== */
 /* Blur-up: tiny blurred copy behind the real image, crossfade on load */
 .blur-wrap{position:relative;display:block;overflow:hidden;background:#EFE6D6}
@@ -1715,30 +1703,9 @@ html,body{overflow-x:clip}
 .lb-exif{margin:6px 0 0;font-size:10.5px;font-weight:500;letter-spacing:.22em;
  text-transform:uppercase;color:var(--muted);overflow-wrap:anywhere}
 
-/* About journey: stylized map + timeline */
+/* About journey: chapter timeline */
 .about-journey{margin:44px 0 8px;max-width:760px}
 .journey-eyebrow{margin-bottom:16px}
-.journey-map{position:relative;width:100%;aspect-ratio:2/1;max-height:380px;
- border:1px solid rgba(43,38,32,.14);background:#FBF7EE;overflow:hidden}
-.journey-map svg{position:absolute;inset:0;width:100%;height:100%}
-.journey-land path{fill:#EFE4CF;stroke:rgba(138,125,107,.45);stroke-width:1.5}
-.journey-dot-halo{fill:rgba(201,168,106,.28)}
-.journey-dot{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;
- border-radius:50%;background:none;border:0;cursor:pointer;padding:0;z-index:2}
-.journey-dot:before{content:"";position:absolute;left:50%;top:50%;
- width:9px;height:9px;border-radius:50%;background:#8A6D3B;
- border:2px solid #FFFDF8;box-shadow:0 2px 8px rgba(60,48,32,.4);
- transform:translate(-50%,-50%);transition:transform .25s}
-.journey-dot:hover:before,.journey-dot:focus-visible:before{
- transform:translate(-50%,-50%) scale(1.45)}
-.journey-dot-label{position:absolute;left:50%;bottom:calc(100% - 8px);
- transform:translate(-50%,4px);white-space:nowrap;background:#2B2620;
- color:#FAF6EF;font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;
- padding:5px 9px;border-radius:2px;opacity:0;pointer-events:none;
- transition:opacity .25s,transform .25s}
-.journey-dot:hover .journey-dot-label,
-.journey-dot:focus-visible .journey-dot-label{opacity:1;transform:translate(-50%,0)}
-.journey-timeline{list-style:none;margin:26px 0 0;padding:0;position:relative}
 .journey-timeline:before{content:"";position:absolute;left:5px;top:12px;
  bottom:12px;width:1px;background:rgba(43,38,32,.18)}
 .journey-timeline li{position:relative}
@@ -1807,7 +1774,6 @@ html,body{overflow-x:clip}
  .cat-gallery .mat img{height:min(38vh,300px)}
  .gallery-filmbar{margin:0 20px;padding-bottom:12px}
  .gallery-filmstrip .film-thumb{width:52px;height:38px}
- .journey-map{aspect-ratio:4/3}
  .journey-name{font-size:17px}
  .lb-exif{letter-spacing:.16em}
  .palette-overlay{padding-top:5vh}
@@ -1819,8 +1785,7 @@ html,body{overflow-x:clip}
 }
 @media (prefers-reduced-motion:reduce){
  .morph-word,.morph-sub,.gallery-film-caption,.lb-meta{animation:none}
- .blur-wrap .blur-thumb,.blur-wrap .blur-main,.lb-stage .lb-main,
- .journey-dot:before,.journey-dot-label{transition:none}
+ .blur-wrap .blur-thumb,.blur-wrap .blur-main,.lb-stage .lb-main{transition:none}
 }
 .corso-count.sr-status{position:absolute;width:1px;height:1px;overflow:hidden;
  clip:rect(0 0 0 0);white-space:nowrap}
@@ -1852,10 +1817,6 @@ html,body{overflow-x:clip}
  .corso-list .cat.on{font-style:italic}
  .cat-skel{font-size:clamp(21px,3.1vh,27px);min-height:40px}
  .morph-title{display:none}
- .open-pill{left:20px;right:20px;bottom:calc(22px + env(safe-area-inset-bottom));
-  transform:none;justify-content:center;font-size:14px;
-  padding:14px 20px;min-height:50px}
- .open-pill:active{transform:scale(.98)}
  .tap-hint{display:none}
 
  /* Work / intro scatter becomes a tidy two-column grid */
@@ -1902,8 +1863,6 @@ html,body{overflow-x:clip}
  .about-portrait .mat{padding:10px}
  .about-portrait .mat img{height:330px}
  .about-journey{margin-top:34px}
- .journey-map{aspect-ratio:4/3}
- .journey-dot-label{display:none}
  .good-list{margin-top:26px}
  .good-name{font-size:17px}
 
@@ -1990,7 +1949,6 @@ html,body{overflow-x:clip}
 @media (max-height:600px) and (max-width:760px){
  .corso-list{top:56%}
  .corso-list .cat{font-size:19px;min-height:32px}
- .open-pill{bottom:14px;left:auto;right:16px;padding:11px 16px;min-height:44px}
 }
 @media (max-width:760px){
  .cat-gallery{position:relative;inset:auto}
@@ -1999,3 +1957,22 @@ html,body{overflow-x:clip}
  .lb-stage{flex:0 1 auto;max-height:60svh;width:100%}
  .film-thumb img{border:0;max-width:none;max-height:none;box-shadow:none}
 }
+
+/* ===== Dec 27: no About map; title/cover tap replaces Open pill ===== */
+.stage-tap{position:absolute;inset:0;z-index:1;background:none;border:0;
+ padding:0;cursor:pointer;pointer-events:none;-webkit-tap-highlight-color:transparent}
+@media (hover:none),(pointer:coarse){.stage-tap{pointer-events:auto}}
+.cat-arrow{display:inline-flex;align-items:center;flex:0 0 auto;opacity:0;
+ transform:translateX(-6px);transition:opacity .35s ease,transform .35s ease}
+.cat-arrow .ico{width:20px;height:20px}
+.corso-list .cat.on .cat-arrow,.corso-list .cat:hover .cat-arrow,
+.corso-list .cat:focus-visible .cat-arrow{opacity:.9;transform:none}
+.corso-list .cat.on .cat-name{text-decoration:underline;
+ text-decoration-thickness:1px;text-underline-offset:7px;
+ text-decoration-color:rgba(255,255,255,.55)}
+.load-retry{position:absolute;left:50%;bottom:calc(28px + env(safe-area-inset-bottom));
+ transform:translateX(-50%);z-index:5;background:none;border:0;cursor:pointer;
+ font:inherit;font-size:13px;letter-spacing:.06em;color:#fff;padding:12px 16px;
+ min-height:44px;text-decoration:underline;text-underline-offset:5px;
+ text-shadow:0 1px 10px rgba(20,14,8,.5);white-space:normal;max-width:94vw}
+@media (prefers-reduced-motion:reduce){.cat-arrow{transition:none}}

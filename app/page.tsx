@@ -8,11 +8,12 @@ type P={id:string;sectionId:string;url:string;caption:string;location:string;dat
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
-// Real counts (125 photos / 11 chapters, live DB order) so the loading
-// skeleton shows true titles/numbers in place instead of swapping on load.
-const EXPECTED=[["Japan",6],["Belize",7],["France",12],["Peru",9],["Italy",22],
-["Machu Picchu",7],["Hawaii",7],["Jamaica",7],["Florida",14],["SoCal",25],
-["Miscellaneous",9]] as const;
+// Theme chapters (Dec 27, 2026) so the loading skeleton shows true
+// titles in place instead of swapping on load. Places are photo tags.
+const EXPECTED=[["Coastlines",21],["Mountains & Altitude",18],["Cities",32],
+["Golden Hour",14],["People & Moments",17],["Details",23]] as const;
+const PLACES=["Belize","Japan","France","Italy","Peru","Machu Picchu",
+"Hawaii","Jamaica","Florida","SoCal"];
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -549,10 +550,9 @@ export default function Home(){
  const ringAll=secs.map(s=>bySec(s.id)[0]).filter(Boolean) as P[];
  const ringPhotos=openPhotos.slice(0,12);
  const hasFavorites=photos.some(x=>x.favorite);
- // About portrait: an existing photograph from her SoCal chapter
- // ("Fatherly Love", portrait orientation) — no invented imagery.
- const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love"&&x.sectionId==="socal")
-   ||bySec("socal")[0]||photos[0]||null;
+ // About portrait: "Fatherly Love" (now in People & Moments).
+ const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love")
+   ||bySec("people-moments")[0]||photos[0]||null;
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
 
  return <main aria-busy={!loaded}>
@@ -724,21 +724,12 @@ export default function Home(){
         </figure>}
       </div>
       {loaded&&secs.length>0&&<div className="about-journey">
-        <p className="eyebrow journey-eyebrow">Chapters, in order</p>
-        <ol className="journey-timeline">
-          {secs.map(sec=>{const loc=bySec(sec.id)[0]?.location;
-            return <li key={sec.id}>
-              <button onClick={()=>openCategory(sec.id)}
-                aria-label={`Open ${sec.title} chapter`}>
-                <span className="journey-node" aria-hidden="true"/>
-                <span className="journey-name">{sec.title}</span>
-                {loc&&loc!==sec.title&&
-                  <span className="journey-loc">{loc}</span>}
-                {meaningfulSubtitle(sec.subtitle)&&
-                  <span className="journey-sub">
-                    {meaningfulSubtitle(sec.subtitle)}</span>}
-              </button></li>})}
-        </ol>
+        <p className="eyebrow journey-eyebrow">Places</p>
+        <p className="places-index">{PLACES.filter(place=>
+          photos.some(ph=>(ph.location||"").includes(place)))
+          .join("  ·  ")}</p>
+        <p className="places-note">Chapters are organized by mood now;
+          every photograph keeps its place.</p>
       </div>}
       <ul className="good-list">{!loaded?EXPECTED.map(([title])=>(
         <li key={title} className="good-skel" aria-hidden="true">

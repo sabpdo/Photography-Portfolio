@@ -7,6 +7,7 @@
 // whose section no longer exists.
 import {filterPublicPhotos,toSectionId} from "./pool";
 import type {Photo,Section} from "./pool";
+import {THEME_SECTIONS,THEME_ASSIGN,PLACE_OVERRIDES} from "./themes";
 
 export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
 export type Seed={sections:Section[];photos:Photo[]};
@@ -35,6 +36,43 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
  if(ph.length&&ph.every((p:any)=>String(p.id).startsWith("seed-")||p.id==="og-hero")){
    await s`DELETE FROM sabrina_photo_photos`; await s`DELETE FROM sabrina_photo_sections`;
    secs=[]; ph=[];
+ }
+ // One-time recategorization (Dec 27, 2026): place chapters -> mood/theme
+ // chapters, places kept on each photo's location. Idempotent: runs only
+ // while old chapters exist and theme chapters don't. Pool photos
+ // (section_id NULL) are never touched; an old chapter is deleted only
+ // once empty, so nothing can be lost. Revert map:
+ // recategorize-backup-2026-12-27.json in the repo.
+ const OLD_CHAPTERS=["japan","belize","france","peru","italy","machu-picchu",
+   "hawaii","jamaica","florida","socal","miscellaneous"];
+ if(secs.some((x:any)=>OLD_CHAPTERS.includes(x.id))&&
+    !secs.some((x:any)=>x.id==="coastlines")){
+   for(const t of THEME_SECTIONS)
+     await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort)
+       VALUES(${t.id},${t.title},${t.subtitle},${t.sort}) ON CONFLICT DO NOTHING`;
+   const locOf=new Map(ph.map((p:any)=>[p.id,p.location]));
+   for(const [tid,ids] of Object.entries(THEME_ASSIGN))
+     for(let i=0;i<ids.length;i++){
+       const id=ids[i];
+       const loc=PLACE_OVERRIDES[id]||
+         (locOf.get(id)==="Miscellaneous"?"":locOf.get(id)||"");
+       await s`UPDATE sabrina_photo_photos SET section_id=${tid},sort=${i},
+         location=${loc} WHERE id=${id} AND section_id IS NOT NULL`;
+     }
+   // Anything not in the assignment map (e.g. uploaded to an old chapter
+   // after the backup, or hidden there) lands in Details with its flags
+   // intact rather than keeping an empty place chapter alive.
+   for(const old of OLD_CHAPTERS)
+     await s`UPDATE sabrina_photo_photos SET section_id='details',
+       sort=sort+1000 WHERE section_id=${old}`;
+   for(const old of OLD_CHAPTERS){
+     const left=await s`SELECT id FROM sabrina_photo_photos
+       WHERE section_id=${old} LIMIT 1`;
+     if(!left.length)
+       await s`DELETE FROM sabrina_photo_sections WHERE id=${old}`;
+   }
+   secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
+   ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY section_id NULLS LAST,sort`;
  }
  if(!secs.length){
    for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;

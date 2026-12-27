@@ -61,6 +61,13 @@ function BlurImg({src,thumb,alt,className,style,loading,fetchPriority,draggable,
  </span>;
 }
 const thumbOf=(u:string)=>sized(u,48);
+/* Gallery stream feel — tweak these to change intensity.
+   lerp: lower = floatier glide. focusScale: how much the centered
+   photo grows vs neighbours. parallax: px the image drifts inside
+   its frame. snapRange: fraction of viewport within which the
+   stream gently centers a photo when it settles. */
+const STREAM={lerp:.085,dragLerp:.38,momentum:16,snapRange:.20,
+ focusScale:.055,parallax:16,dim:.42,desat:.30};
 // Seed subtitles are boilerplate ("From the original Wix gallery — Japan");
 // only a subtitle Sabrina actually wrote is shown publicly.
 const meaningfulSubtitle=(sub?:string)=>{
@@ -188,6 +195,8 @@ export default function Home(){
  const stripRef=useRef<HTMLDivElement>(null); const filmRef=useRef<HTMLDivElement>(null);
  const galleryFilmRef=useRef<HTMLDivElement>(null);
  const progressRef=useRef<HTMLDivElement>(null);
+ const streamProgressRef=useRef<HTMLDivElement>(null);
+ const streamApiRef=useRef<{goTo:(x:number)=>void;goBy:(d:number)=>void}|null>(null);
  const snapTimer=useRef(0); const snapping=useRef(false);
  const [galleryIdx,setGalleryIdx]=useState(0);
  const galleryIdxRef=useRef(0);
@@ -392,7 +401,31 @@ export default function Home(){
   [applyRoute]);
  useEffect(()=>{if(!loaded||routeReady.current)return;routeReady.current=true;
    applyRoute(location.hash,true)},[loaded,applyRoute]);
+ /* Center-focus paint: transform/opacity/filter only, visible prints
+    only. Focused photo grows + saturates, neighbours recede, image
+    parallaxes inside its frame, caption fades with focus. */
+ const paintStreamFocus=useCallback(()=>{const el=streamRef.current;if(!el)return;
+   if(streamProgressRef.current){const max=el.scrollWidth-el.clientWidth;
+     streamProgressRef.current.style.transform=
+       `scaleX(${max>0?Math.min(1,Math.max(0,el.scrollLeft/max)):0})`}
+   if(reduced())return;
+   const mid=el.scrollLeft+el.clientWidth/2;
+   el.querySelectorAll<HTMLElement>("[data-gallery-idx]").forEach(node=>{
+     const c=node.offsetLeft+node.offsetWidth/2;
+     const d=(c-mid)/Math.max(1,el.clientWidth);
+     if(Math.abs(d)>1.15){node.style.opacity="";return}
+     const f=Math.max(0,1-Math.abs(d)*1.55);const e=f*f*(3-2*f);
+     node.style.transform=`scale(${1-STREAM.focusScale+STREAM.focusScale*e})`;
+     node.style.opacity=String(1-STREAM.dim+STREAM.dim*e);
+     const img=node.querySelector<HTMLElement>(".mat img.blur-main");
+     if(img)img.style.transform=
+       `translateX(${(-d*STREAM.parallax).toFixed(1)}px) scale(1.09)`;
+     const mat=node.querySelector<HTMLElement>(".mat");
+     if(mat)mat.style.filter=`saturate(${(1-STREAM.desat+STREAM.desat*e).toFixed(3)})`;
+     const cap=node.querySelector<HTMLElement>(".cap");
+     if(cap)cap.style.opacity=String(.18+.82*e)})},[]);
  const syncStreamArrows=useCallback(()=>{const el=streamRef.current;if(!el)return;
+   paintStreamFocus();
    setCanPrev(el.scrollLeft>8);
    setCanNext(el.scrollLeft<el.scrollWidth-el.clientWidth-8);
    // Filmstrip active thumb follows whichever print is nearest centre.
@@ -400,21 +433,26 @@ export default function Home(){
    if(prints.length){const mid=el.scrollLeft+el.clientWidth/2;let best=0,bd=Infinity;
      prints.forEach((node,i)=>{const c=node.offsetLeft+node.offsetWidth/2;
        const d=Math.abs(c-mid);if(d<bd){bd=d;best=i}});
-     if(best!==galleryIdxRef.current)setGalleryIdx(best)}},[]);
+     if(best!==galleryIdxRef.current)setGalleryIdx(best)}},[paintStreamFocus]);
  const jumpGallery=useCallback((idx:number)=>{
    const list=photosRef.current.filter(x=>x.sectionId===openRef.current);
    if(!list.length)return;
    const next=Math.min(list.length-1,Math.max(0,idx));
    setGalleryIdx(next);
-   const node=document.querySelector<HTMLElement>(
-     `[data-gallery-idx="${next}"]`);
-   node?.scrollIntoView({behavior:reduced()?"auto":"smooth",
-     block:"nearest",inline:"center"});
-   setTimeout(syncStreamArrows,480)},[syncStreamArrows]);
+   const el=streamRef.current;
+   const node=el?.querySelector<HTMLElement>(`[data-gallery-idx="${next}"]`);
+   if(el&&node&&streamApiRef.current&&viewRef.current==="stream"){
+     streamApiRef.current.goTo(
+       node.offsetLeft+node.offsetWidth/2-el.clientWidth/2)}
+   else document.querySelector<HTMLElement>(`[data-gallery-idx="${next}"]`)
+     ?.scrollIntoView({behavior:reduced()?"auto":"smooth",
+       block:"nearest",inline:"center"});
+   setTimeout(syncStreamArrows,700)},[syncStreamArrows]);
  const scrollStream=useCallback((d:number)=>{const el=streamRef.current;if(!el)return;
-   el.scrollBy({left:d*Math.max(280,el.clientWidth*.72),
-     behavior:reduced()?"auto":"smooth"});
-   setTimeout(syncStreamArrows,420)},[syncStreamArrows]);
+   const step=d*Math.max(300,el.clientWidth*.78);
+   if(streamApiRef.current)streamApiRef.current.goBy(step);
+   else el.scrollBy({left:step,behavior:reduced()?"auto":"smooth"});
+   setTimeout(syncStreamArrows,700)},[syncStreamArrows]);
  useEffect(()=>{if(phase==="gallery"&&viewMode==="stream")
    requestAnimationFrame(syncStreamArrows)},[phase,viewMode,openId,syncStreamArrows]);
  // Filmstrip keeps the current thumbnail in view.
@@ -510,37 +548,93 @@ export default function Home(){
   cleanup=()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}});
   return ()=>{dead=true;cleanup()}},[]);
 
- // Gallery stream: smooth wheel/drag momentum, hidden scrollbar
- useEffect(()=>{if(phase!=="gallery"||viewMode!=="stream")return;const el=streamRef.current;if(!el)return;
-  let target=el.scrollLeft,raf=0,dragging=false,captured=false,startX=0,startL=0,lastX=0,vel=0,moved=0;
-  const max=()=>el.scrollWidth-el.clientWidth;
-  const animate=()=>{raf=0;const d=target-el.scrollLeft;
-    if(Math.abs(d)<.6){el.scrollLeft=target;el.style.scrollSnapType="";return}
-    el.scrollLeft+=d*.14;raf=requestAnimationFrame(animate)};
-  const go=(v:number)=>{target=Math.max(0,Math.min(max(),v));el.style.scrollSnapType="none";
-    if(!raf)raf=requestAnimationFrame(animate)};
-  const wheel=(e:WheelEvent)=>{const d=Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY;
-    if(!d)return;const atStart=target<=0&&d<0,atEnd=target>=max()-1&&d>0;
-    if(atStart||atEnd)return;e.preventDefault();go(target+d*1.15)};
-  // Do NOT capture on pointerdown: capture retargets the click to the stream
-  // and photo buttons never receive it. Capture only once a real drag starts.
-  const down=(e:PointerEvent)=>{dragging=true;captured=false;moved=0;startX=lastX=e.clientX;startL=el.scrollLeft;vel=0;
-    cancelAnimationFrame(raf);raf=0;target=el.scrollLeft};
-  const move=(e:PointerEvent)=>{if(!dragging)return;const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
-    if(moved<=8)return; // still a click/tap, not a drag
-    if(!captured){captured=true;try{el.setPointerCapture(e.pointerId)}catch{}el.classList.add("dragging")}
-    vel=lastX-e.clientX;lastX=e.clientX;target=Math.max(0,Math.min(max(),startL-dx));el.scrollLeft=target};
-  const up=()=>{if(!dragging)return;dragging=false;el.classList.remove("dragging");
-    if(captured)go(target+vel*14);captured=false};
-  const click=(e:MouseEvent)=>{if(moved>7){e.preventDefault();e.stopPropagation();moved=0}};
+ // Gallery stream physics: one lerp engine for wheel, trackpad,
+ // mouse drag (with release momentum), arrows and keyboard. Touch
+ // keeps native scrolling (best inertia on phones); focus paint and
+ // gentle center-snap still apply. rAF stops when settled.
+ useEffect(()=>{if(phase!=="gallery"||viewMode!=="stream")return;
+  const el=streamRef.current;if(!el)return;
+  el.style.scrollSnapType="none";
+  let target=el.scrollLeft,raf=0,mode:"idle"|"glide"|"drag"="idle";
+  let startX=0,startTarget=0,lastX=0,lastT=0,vel=0,moved=0,captured=false;
+  let snapTimer=0,wheelTimer=0;
+  const max=()=>Math.max(0,el.scrollWidth-el.clientWidth);
+  const clamp=(v:number)=>Math.max(0,Math.min(max(),v));
+  const nearestCenter=()=>{const mid=target+el.clientWidth/2;let best:number|null=null,bd=Infinity;
+    el.querySelectorAll<HTMLElement>("[data-gallery-idx]").forEach(node=>{
+      const c=node.offsetLeft+node.offsetWidth/2;const d=Math.abs(c-mid);
+      if(d<bd){bd=d;best=c-el.clientWidth/2}});
+    return{pos:best===null?target:clamp(best),dist:bd}};
+  const maybeSnap=()=>{if(reduced())return;const{pos,dist}=nearestCenter();
+    if(dist<el.clientWidth*STREAM.snapRange&&Math.abs(pos-target)>1){
+      target=pos;start()}};
+  const frame=()=>{raf=0;const k=mode==="drag"?STREAM.dragLerp:STREAM.lerp;
+    const d=target-el.scrollLeft;
+    if(Math.abs(d)<.35){el.scrollLeft=target;paintStreamFocus();
+      if(mode==="glide"){mode="idle";
+        clearTimeout(snapTimer);snapTimer=window.setTimeout(maybeSnap,90)}
+      return}
+    el.scrollLeft+=d*k;paintStreamFocus();
+    raf=requestAnimationFrame(frame)};
+  const start=()=>{if(!raf)raf=requestAnimationFrame(frame)};
+  const goTo=(x:number)=>{target=clamp(x);
+    if(reduced()){el.scrollLeft=target;paintStreamFocus();return}
+    mode="glide";start()};
+  const goBy=(d:number)=>goTo(target+d);
+  streamApiRef.current={goTo,goBy};
+  const wheel=(e:WheelEvent)=>{
+    const unit=e.deltaMode===1?16:e.deltaMode===2?el.clientWidth:1;
+    const raw=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY)*unit;
+    if(!raw)return;
+    if((target<=0&&raw<0)||(target>=max()-1&&raw>0))return;
+    e.preventDefault();clearTimeout(snapTimer);
+    goTo(target+raw*1.12);
+    clearTimeout(wheelTimer);wheelTimer=window.setTimeout(maybeSnap,180)};
+  // Mouse/pen drag only; touch scrolls natively. Never capture on
+  // pointerdown (retargets click, photo buttons would not fire).
+  const down=(e:PointerEvent)=>{if(e.pointerType==="touch")return;
+    mode="drag";captured=false;moved=0;vel=0;
+    startX=lastX=e.clientX;lastT=performance.now();startTarget=target;
+    clearTimeout(snapTimer)};
+  const move=(e:PointerEvent)=>{if(mode!=="drag"||e.pointerType==="touch")return;
+    const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
+    if(moved<=7)return;
+    if(!captured){captured=true;try{el.setPointerCapture(e.pointerId)}catch{}
+      el.classList.add("dragging")}
+    const now=performance.now(),dt=Math.max(1,now-lastT);
+    vel=vel*.65+((lastX-e.clientX)/dt*16)*.35;lastX=e.clientX;lastT=now;
+    target=clamp(startTarget-dx);start()};
+  const up=(e:PointerEvent)=>{if(e.pointerType==="touch"){
+      clearTimeout(snapTimer);
+      snapTimer=window.setTimeout(()=>{target=el.scrollLeft;maybeSnap()},160);
+      return}
+    if(mode!=="drag")return;el.classList.remove("dragging");
+    if(captured){mode="glide";target=clamp(target+vel*STREAM.momentum);start()}
+    else mode="idle";
+    captured=false};
+  const click=(e:MouseEvent)=>{if(moved>7){e.preventDefault();
+    e.stopPropagation();moved=0}};
+  const onScroll=()=>paintStreamFocus();
+  const onResize=()=>{target=clamp(el.scrollLeft);paintStreamFocus()};
   el.addEventListener("wheel",wheel,{passive:false});
   el.addEventListener("pointerdown",down);el.addEventListener("pointermove",move);
   el.addEventListener("pointerup",up);el.addEventListener("pointercancel",up);
   el.addEventListener("click",click,true);
-  return ()=>{cancelAnimationFrame(raf);el.removeEventListener("wheel",wheel);
-    el.removeEventListener("pointerdown",down);el.removeEventListener("pointermove",move);
-    el.removeEventListener("pointerup",up);el.removeEventListener("pointercancel",up);
-    el.removeEventListener("click",click,true)}},[phase,openId,viewMode]);
+  el.addEventListener("scroll",onScroll,{passive:true});
+  addEventListener("resize",onResize);
+  paintStreamFocus();
+  return ()=>{cancelAnimationFrame(raf);clearTimeout(snapTimer);
+    clearTimeout(wheelTimer);streamApiRef.current=null;
+    el.classList.remove("dragging");
+    el.removeEventListener("wheel",wheel);
+    el.removeEventListener("pointerdown",down);
+    el.removeEventListener("pointermove",move);
+    el.removeEventListener("pointerup",up);
+    el.removeEventListener("pointercancel",up);
+    el.removeEventListener("click",click,true);
+    el.removeEventListener("scroll",onScroll);
+    removeEventListener("resize",onResize)}},
+  [phase,openId,viewMode,paintStreamFocus]);
  const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(" · ");
  const activeSec=secs[active];
  // Morph title follows the hovered/previewed chapter; the stage
@@ -836,7 +930,10 @@ export default function Home(){
             onClick={()=>{setGalleryIdx(i);openLight(openPhotos,p)}}>
             <span className="mat"><BlurImg src={sized(p.url,600)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy" draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
-          </button>))}</div></div>}
+          </button>))}</div>
+        <div className="stream-progress" aria-hidden="true">
+          <div ref={streamProgressRef} className="stream-progress-fill"/></div>
+        </div>}
       {openPhotos.length>1&&<div className="gallery-filmbar">
         <p key={openPhotos[Math.min(galleryIdx,openPhotos.length-1)]?.id}
           className="gallery-film-caption" aria-live="polite">

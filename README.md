@@ -21,3 +21,19 @@ it between lists (drag within a list reorders, pool included); Copy +
 Paste (buttons or Ctrl/⌘+C / Ctrl/⌘+V) duplicates photos into a section or
 the pool; uploads while viewing the pool stay private; deleting a section
 moves its photos to the pool instead of deleting them.
+
+## Dec 26 improvements
+Home showcase settles one chapter at a time (proximity snap, never traps
+scrolling past either end) with a morphing serif chapter title and a
+progress hairline; hover cover, category click ring transition, and the
+Selected strip are unchanged. Chapter galleries have a bottom filmstrip
+(active thumbnail highlighted, click or arrow keys jump, caption fades on
+change). About gains a stylized SVG chapter map (dots from chapter
+locations, no external map service, no photo counts) and a chapter
+timeline. The lightbox shows caption plus small-caps chapter / location /
+date / camera when present in the data (missing fields are omitted, never
+invented), with swipe and pinch zoom. Images load blur-up from a tiny
+blurred copy of the same photo — no spinners. Admin gains a Cmd/Ctrl+K
+command palette, batch rename from a pattern ({n}, {n:02}, {chapter},
+{caption}, {location}) with preview, and a duplicate finder (same image
+file, then caption/location) that is review-only and never auto-deletes.

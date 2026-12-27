@@ -78,6 +78,15 @@ export default function Admin(){
  const cropDrag=useRef<{x:number;y:number;cx:number;cy:number;w:number;h:number}|null>(null);
  const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
  const [clip,setClip]=useState<string[]|null>(null);
+ const [paletteOpen,setPaletteOpen]=useState(false);
+ const [paletteQuery,setPaletteQuery]=useState("");
+ const [paletteIdx,setPaletteIdx]=useState(0);
+ const [renameBatchOpen,setRenameBatchOpen]=useState(false);
+ const [renamePattern,setRenamePattern]=useState("{chapter} {n:02}");
+ const [renameScope,setRenameScope]=useState<"selected"|"shown"|"section">("shown");
+ const [dupeOpen,setDupeOpen]=useState(false);
+ const [dupeSizes,setDupeSizes]=useState<Record<string,string>>({});
+ const [dupeChecking,setDupeChecking]=useState(false);
  const [dropTarget,setDropTarget]=useState<string|null>(null);
  const [focusId,setFocusId]=useState<string|null>(null);
  const selRef=useRef(sel); selRef.current=sel;
@@ -391,11 +400,136 @@ export default function Admin(){
      x:Math.max(8,Math.min(x,innerWidth-228)),
      y:Math.max(8,Math.min(y,innerHeight-92))})}
 
+ /* ---------- command palette / batch rename / duplicates ---------- */
+ const renameTargets:Photo[]=renameScope==="selected"&&selected.size
+   ?selPhotos:renameScope==="section"?secPhotos(sel):visible;
+ const renderPattern=(pattern:string,photo:Photo,i:number)=>{
+   const chapter=photo.sectionId?listTitle(photo.sectionId):POOL_TITLE;
+   return pattern
+     .replace(/\{n:(\d+)\}/g,(_m,w)=>String(i+1).padStart(Number(w),"0"))
+     .replace(/\{n\}/g,String(i+1))
+     .replace(/\{chapter\}/gi,chapter)
+     .replace(/\{caption\}/gi,photo.caption||"Untitled")
+     .replace(/\{location\}/gi,photo.location||"")
+     .replace(/\s+/g," ").trim()};
+ const renamePreview=renameTargets.map((photo,i)=>({photo,
+   next:renderPattern(renamePattern,photo,i)}));
+ async function applyBatchRename(){
+   const items=renamePreview.filter(x=>x.next&&x.next!==x.photo.caption)
+     .map(x=>({id:x.photo.id,caption:x.next}));
+   if(!items.length){say("Nothing would change with that pattern");return}
+   if(await act("bulkRename",{items},
+     `Renamed ${items.length} photo${items.length>1?"s":""}`))
+     setRenameBatchOpen(false)}
+ // Duplicate groups: same underlying image file (id embedded in the URL),
+ // else same caption + location, else same caption. Review only — this
+ // never deletes anything by itself.
+ const fileKey=(url:string)=>{
+   const m=url.match(/([0-9a-f]{6,}_[0-9a-f]{16,})/i)||url.match(/\/([^/?#]+\.(?:jpe?g|png|webp|avif))/i);
+   return m?m[1].toLowerCase():url.split("?")[0].toLowerCase()};
+ type DupeGroup={reason:string;photos:Photo[]};
+ const dupeGroups:DupeGroup[]=(()=>{
+   const groups:DupeGroup[]=[];const seen=new Set<string>();
+   const collect=(reason:string,keyOf:(x:Photo)=>string)=>{
+     const byKey=new Map<string,Photo[]>();
+     photos.forEach(x=>{const k=keyOf(x);if(!k)return;
+       byKey.set(k,[...(byKey.get(k)||[]),x])});
+     byKey.forEach(list=>{if(list.length<2)return;
+       const sig=list.map(x=>x.id).sort().join(",");
+       if(seen.has(sig))return;seen.add(sig);
+       groups.push({reason,photos:list})})};
+   collect("Same image file",x=>fileKey(x.url));
+   collect("Same caption and location",x=>{
+     const c=(x.caption||"").trim().toLowerCase();
+     return c?c+"|"+(x.location||"").trim().toLowerCase():""});
+   collect("Same caption",x=>(x.caption||"").trim().toLowerCase());
+   return groups})();
+ async function checkDupeSizes(){
+   const ids=[...new Set(dupeGroups.flatMap(g=>g.photos.map(x=>x.id)))];
+   if(!ids.length)return;setDupeChecking(true);
+   const out:Record<string,string>={};
+   await Promise.all(ids.map(async id=>{
+     const photo=photos.find(x=>x.id===id);if(!photo)return;
+     try{const r=await fetch(photo.url,{method:"HEAD"});
+       const len=r.headers.get("content-length");
+       out[id]=len?`${(Number(len)/1024).toFixed(0)} KB`:"size not reported"}
+     catch{out[id]="size unavailable"}}));
+   setDupeSizes(out);setDupeChecking(false)}
+ function selectForReview(list:Photo[]){
+   setSelected(new Set(list.map(x=>x.id)));setMode("select");
+   setDupeOpen(false);
+   say(`${list.length} photos selected for review — nothing deleted`)}
+ type PaletteAction={label:string;hint:string;run:()=>void};
+ const paletteActions:PaletteAction[]=(()=>{
+   const list:PaletteAction[]=[];
+   const go=(id:string,title:string)=>list.push({
+     label:`Go to ${title}`,hint:"Section",
+     run:()=>{if(mode==="edit")cancelEdit();setSel(id)}});
+   go(POOL_ID,POOL_TITLE+" (private)");
+   secs.forEach(sec=>go(sec.id,sec.title));
+   list.push({label:"Find duplicates",hint:"Review only",
+     run:()=>setDupeOpen(true)});
+   list.push({label:selected.size
+       ?`Batch rename ${selected.size} selected photos`:"Batch rename photos",
+     hint:"Pattern with numbering",
+     run:()=>{setRenameScope(selected.size?"selected":"shown");
+       setRenameBatchOpen(true)}});
+   if(mode!=="edit")list.push({label:"Rearrange photos and sections",
+     hint:"Drag to reorder",run:enterEdit});
+   if(mode!=="select")list.push({label:"Select photos",hint:"Bulk actions",
+     run:()=>setMode("select")});
+   if(mode!=="normal")list.push({label:"Done — back to normal view",
+     hint:"Mode",run:()=>{if(mode==="edit")cancelEdit();
+       setMode("normal");clearSel()}});
+   if(mode==="normal")list.push({
+     label:`Add photos to ${currentTitle}`,hint:"Upload",
+     run:()=>fileRef.current?.click()});
+   if(current&&mode!=="edit"){
+     list.push({label:`Rename section ${current.title}`,hint:"Section",
+       run:()=>{setRenameVal(current.title);setRenameOpen(true)}});
+     list.push({label:`Delete section ${current.title}`,
+       hint:"Photos move to private pool",
+       run:()=>confirmDeleteSection(current)})}
+   if(selected.size){
+     list.push({label:`Copy ${selected.size} selected photos`,hint:"Paste elsewhere",
+       run:()=>copyPhotos(selPhotos)});
+     list.push({label:`Favorite ${selected.size} selected photos`,hint:"Selected",
+       run:()=>{void act("bulkFavorite",{ids:[...selected],favorite:true},"Favorited")}});
+     list.push({label:`Hide ${selected.size} selected photos from site`,hint:"Selected",
+       run:()=>{void act("bulkHidden",{ids:[...selected],hidden:true},"Hidden from site")}});
+     list.push({label:`Download ${selected.size} selected photos`,hint:"Selected",
+       run:()=>download(selPhotos)});
+     list.push({label:`Delete ${selected.size} selected photos`,
+       hint:"Asks first, undo after",run:()=>deletePhotos(selPhotos)});
+     list.push({label:"Clear selection",hint:"Selected",run:clearSel})}
+   if(clip?.length&&mode!=="edit")list.push({
+     label:`Paste ${clip.length} copied photos into ${currentTitle}`,
+     hint:"Copy / paste",run:()=>{void pastePhotos()}});
+   if(query||filter!=="all")list.push({label:"Clear search and filter",
+     hint:"Photos",run:()=>{setQuery("");setFilter("all")}});
+   list.push({label:"Refresh messages",hint:"Inbox",
+     run:()=>{void loadInquiries();say("Messages refreshed")}});
+   list.push({label:"View public site",hint:"Opens home page",
+     run:()=>{window.location.href="/"}});
+   return list})();
+ const paletteFiltered=paletteActions.filter(a=>{
+   const q=paletteQuery.trim().toLowerCase();
+   return !q||(a.label+" "+a.hint).toLowerCase().includes(q)});
+ useEffect(()=>{setPaletteIdx(0)},[paletteQuery,paletteOpen]);
+ useEffect(()=>{
+   const h=(e:KeyboardEvent)=>{
+     if((e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==="k"){
+       e.preventDefault();
+       if(authed){setPaletteQuery("");setPaletteOpen(o=>!o)}}};
+   window.addEventListener("keydown",h);
+   return()=>window.removeEventListener("keydown",h)},[authed]);
+
  /* ---------- modal ---------- */
  function openModal(p:Photo){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
    setMSec(p.sectionId??POOL_ID);setMFav(!!p.favorite);setMHid(!!p.hidden)}
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
-   setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null)}};
+   setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null);
+   setPaletteOpen(false);setRenameBatchOpen(false);setDupeOpen(false)}};
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
@@ -434,6 +568,9 @@ export default function Admin(){
       {mode==="edit"&&<>
         <button className="btn-ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>
         <button className="btn-primary" onClick={doneEdit} disabled={busy}>{busy?"Saving…":"Done"}</button></>}
+      <button className="btn-ghost" onClick={()=>{setPaletteQuery("");setPaletteOpen(true)}}
+        aria-haspopup="dialog"><SearchIco/> Commands
+        <span className="palette-kbd">Ctrl/⌘ K</span></button>
       <a className="btn-ghost" href="/"><ExternalIco/> View site</a>
     </div>
   </header>
@@ -788,6 +925,9 @@ export default function Admin(){
         </span></>}
     </span>
     <button className="btn-ghost" disabled={!selected.size} onClick={()=>setBulkEdit(true)}><PencilIco/> Caption / location</button>
+    <button className="btn-ghost" disabled={!selected.size}
+      onClick={()=>{setRenameScope("selected");setRenameBatchOpen(true)}}>
+      <PencilIco/> Batch rename</button>
     <button className="btn-ghost" disabled={!selected.size||busy} onClick={async()=>{
       const fav=!selPhotos.every(p=>p.favorite);
       await act("bulkFavorite",{ids:[...selected],favorite:fav},fav?"Favorited":"Unfavorited")}}>
@@ -920,6 +1060,143 @@ export default function Admin(){
             act("renameSection",{id:current.id,title:renameVal.trim(),subtitle:current.subtitle},"Renamed");
             setRenameOpen(false)}}><CheckIco/> Save name</button>
           <button className="btn-ghost" onClick={()=>setRenameOpen(false)}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
+  {paletteOpen&&<div className="modal-overlay palette-overlay"
+    onClick={e=>{if(e.target===e.currentTarget)setPaletteOpen(false)}}>
+    <div className="palette" role="dialog" aria-modal="true" aria-label="Command palette">
+      <div className="palette-input"><SearchIco/>
+        <input autoFocus value={paletteQuery}
+          onChange={e=>setPaletteQuery(e.target.value)}
+          placeholder="Search actions — sections, rename, duplicates…"
+          aria-label="Search actions"
+          onKeyDown={e=>{
+            if(e.key==="ArrowDown"){e.preventDefault();
+              setPaletteIdx(i=>Math.min(paletteFiltered.length-1,i+1))}
+            if(e.key==="ArrowUp"){e.preventDefault();
+              setPaletteIdx(i=>Math.max(0,i-1))}
+            if(e.key==="Enter"){const a=paletteFiltered[paletteIdx];
+              if(a){setPaletteOpen(false);a.run()}}}}/>
+        <span className="palette-kbd">esc</span>
+      </div>
+      <div className="palette-list" role="listbox" aria-label="Actions">
+        {paletteFiltered.length===0&&
+          <p className="palette-empty">No actions match “{paletteQuery}”.</p>}
+        {paletteFiltered.map((a,i)=>(
+          <button key={a.label} role="option" aria-selected={i===paletteIdx}
+            className={"palette-item"+(i===paletteIdx?" on":"")}
+            onMouseEnter={()=>setPaletteIdx(i)}
+            onClick={()=>{setPaletteOpen(false);a.run()}}>
+            <span className="palette-label">{a.label}</span>
+            <span className="palette-hint">{a.hint}</span>
+          </button>))}
+      </div>
+    </div>
+  </div>}
+
+  {renameBatchOpen&&<div className="modal-overlay"
+    onClick={e=>{if(e.target===e.currentTarget)setRenameBatchOpen(false)}}>
+    <div className="photo-modal small" role="dialog" aria-modal="true"
+      aria-label="Batch rename photos">
+      <button className="modal-x" aria-label="Close"
+        onClick={()=>setRenameBatchOpen(false)}><CloseIco/></button>
+      <div className="modal-fields">
+        <h3>Batch rename</h3>
+        <p className="tool-note">Rename captions from a pattern. Numbering
+          follows the order shown below; nothing else about the photos
+          changes.</p>
+        <div className="segmented" role="radiogroup" aria-label="Rename scope">
+          {([["selected",`Selected (${selected.size})`],
+             ["shown",`Shown here (${visible.length})`],
+             ["section",`All in ${currentTitle} (${secPhotos(sel).length})`]] as const)
+            .map(([v,label])=>(
+            <button key={v} role="radio" aria-checked={renameScope===v}
+              disabled={v==="selected"&&!selected.size}
+              className={"seg-btn"+(renameScope===v?" on":"")}
+              onClick={()=>setRenameScope(v)}>{label}</button>))}
+        </div>
+        <label>Pattern
+          <input autoFocus value={renamePattern}
+            onChange={e=>setRenamePattern(e.target.value)}
+            placeholder="{chapter} {n:02}"/></label>
+        <div className="token-row" aria-label="Insert pattern token">
+          {["{n}","{n:02}","{n:03}","{chapter}","{caption}","{location}"].map(tok=>(
+            <button key={tok} className="token-chip"
+              onClick={()=>setRenamePattern(p=>(p+" "+tok).trim())}>{tok}</button>))}
+        </div>
+        <div className="rename-preview" aria-label="Rename preview">
+          {renamePreview.length===0&&
+            <p className="tool-note">No photos in this scope.</p>}
+          {renamePreview.map(({photo,next})=>(
+            <div className="rename-row" key={photo.id}>
+              <span className="old">{photo.caption||"Untitled"}</span>
+              <span aria-hidden="true">→</span>
+              <span className="new">{next||"(blank — skipped)"}</span>
+            </div>))}
+        </div>
+        <div className="modal-actions">
+          <button className="btn-primary" disabled={busy||!renamePreview.length}
+            onClick={applyBatchRename}>
+            {busy?"Renaming…":`Rename ${renamePreview.length} photos`}</button>
+          <button className="btn-ghost"
+            onClick={()=>setRenameBatchOpen(false)}>Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
+  {dupeOpen&&<div className="modal-overlay"
+    onClick={e=>{if(e.target===e.currentTarget)setDupeOpen(false)}}>
+    <div className="photo-modal small" role="dialog" aria-modal="true"
+      aria-label="Duplicate finder">
+      <button className="modal-x" aria-label="Close"
+        onClick={()=>setDupeOpen(false)}><CloseIco/></button>
+      <div className="modal-fields">
+        <h3>Possible duplicates</h3>
+        <p className="tool-note">Grouped by identical image file, then by
+          caption and location. This is a review list only — nothing is
+          deleted automatically. Select a group to act on it yourself
+          (delete still asks first, with undo).</p>
+        <div className="modal-actions">
+          <button className="btn-ghost" disabled={dupeChecking||!dupeGroups.length}
+            onClick={checkDupeSizes}>
+            {dupeChecking?"Checking file sizes…":"Check file sizes"}</button>
+        </div>
+        <div className="dupe-list">
+          {dupeGroups.length===0&&
+            <p className="tool-note">No duplicates found — every photo has a
+              distinct file and caption.</p>}
+          {dupeGroups.map((g,gi)=>(
+            <div className="dupe-group" key={gi}>
+              <p className="dupe-reason">{g.reason}</p>
+              {g.photos.map(photo=>(
+                <div className="dupe-row" key={photo.id}>
+                  <img src={photo.url} alt="" loading="lazy"/>
+                  <span className="dupe-meta">
+                    <b>{photo.caption||"Untitled"}</b>
+                    <small>{photo.sectionId?listTitle(photo.sectionId):POOL_TITLE}
+                      {photo.location?` · ${photo.location}`:""}
+                      {photo.hidden?" · hidden":""}
+                      {dupeSizes[photo.id]?` · ${dupeSizes[photo.id]}`:""}</small>
+                  </span>
+                  <button className="btn-ghost"
+                    onClick={()=>{setDupeOpen(false);
+                      if(photo.sectionId!==sel&&!(photo.sectionId===null&&isPool))
+                        setSel(photo.sectionId??POOL_ID);
+                      openModal(photo)}}>Open</button>
+                </div>))}
+              <div className="modal-actions">
+                <button className="btn-ghost"
+                  onClick={()=>selectForReview(g.photos)}>
+                  Select these for review</button>
+              </div>
+            </div>))}
+        </div>
+        <div className="modal-actions">
+          <button className="btn-primary" onClick={()=>setDupeOpen(false)}>Done</button>
         </div>
       </div>
     </div>

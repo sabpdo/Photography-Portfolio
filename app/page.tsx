@@ -4,7 +4,7 @@ import gsap from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./globals.css";
-type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean};
+type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string};
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`):u;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -41,6 +41,25 @@ const coverStyle=(sec?:S|null):React.CSSProperties=>{
    transformOrigin:`${x}% ${y}%`}};
 const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView(
  {behavior:reduced()?"auto":"smooth"});
+/* Blur-up loading: a tiny blurred copy of the same photograph sits behind
+   the full image and crossfades out as it loads. No spinner, ever. */
+function BlurImg({src,thumb,alt,className,style,loading,fetchPriority,draggable,imgRef}:
+ {src:string;thumb?:string;alt:string;className?:string;style?:React.CSSProperties;
+  loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";draggable?:boolean;
+  imgRef?:(el:HTMLImageElement|null)=>void}){
+ const [on,setOn]=useState(false);
+ const refCb=useCallback((el:HTMLImageElement|null)=>{imgRef?.(el);
+   if(el&&el.complete&&el.naturalWidth>0)setOn(true)},[imgRef]);
+ return <span className={`blur-wrap${on?" loaded":""}`}>
+   {thumb&&thumb!==src&&<img className="blur-thumb" src={thumb} alt=""
+     aria-hidden="true" decoding="async" draggable={false}/>}
+   <img ref={refCb} className={`blur-main${className?" "+className:""}`}
+     src={src} alt={alt} style={style} loading={loading}
+     fetchPriority={fetchPriority} draggable={draggable} decoding="async"
+     onLoad={()=>setOn(true)}/>
+ </span>;
+}
+const thumbOf=(u:string)=>sized(u,48);
 // Seed subtitles are boilerplate ("From the original Wix gallery — Japan");
 // only a subtitle Sabrina actually wrote is shown publicly.
 const meaningfulSubtitle=(sub?:string)=>{
@@ -61,13 +80,27 @@ const parseRoute=(hash:string):Route=>{
  m=hash.match(/^#\/selected\/photo\/([^/?]+)$/);
  if(m)return{kind:"selected",photoId:dec(m[1])};
  return{kind:"home"}};
+/* Approximate chapter coordinates for the About map, keyed by chapter
+   title or photo location. Unknown chapters simply get no dot — the
+   timeline still lists them. No counts, no invented dates. */
+const CHAPTER_COORDS:Record<string,[number,number]>={japan:[138.2,36.2],
+ belize:[-88.7,17.2],france:[2.5,46.6],peru:[-75.0,-9.2],italy:[12.5,42.8],
+ "machu picchu":[-72.5,-13.2],hawaii:[-157.0,20.3],jamaica:[-77.3,18.1],
+ florida:[-81.7,27.8],socal:[-117.8,33.7],"southern california":[-117.8,33.7],
+ california:[-119.4,37.2],"new york":[-74.0,40.7]};
+const chapterCoord=(title:string,location?:string)=>{
+ const norm=(v?:string)=>(v||"").trim().toLowerCase();
+ return CHAPTER_COORDS[norm(title)]||CHAPTER_COORDS[norm(location)]||null};
+const coordXY=([lon,lat]:[number,number])=>({
+ x:((lon+180)/360)*100,y:((75-lat)/135)*100});
 const chapterHash=(id:string,view?:"grid"|"stream")=>
  `#/chapter/${encodeURIComponent(id)}${view==="grid"?"?view=grid":""}`;
 
 /* Lightbox zoom stage: pinch, double-tap/click, wheel, drag-pan when
    zoomed, swipe to step when not. Remounted per photo (key) so zoom
    always resets on navigation. */
-function ZoomStage({src,alt,onSwipe}:{src:string;alt:string;onSwipe:(d:number)=>void}){
+function ZoomStage({src,thumb,alt,onSwipe}:{src:string;thumb?:string;alt:string;onSwipe:(d:number)=>void}){
+ const [imgOn,setImgOn]=useState(false);
  const [t,setT]=useState({s:1,x:0,y:0}); const [anim,setAnim]=useState(false);
  const stageRef=useRef<HTMLDivElement>(null); const imgRef=useRef<HTMLImageElement>(null);
  const tRef=useRef(t); tRef.current=t;
@@ -141,7 +174,9 @@ function ZoomStage({src,alt,onSwipe}:{src:string;alt:string;onSwipe:(d:number)=>
  return <div ref={stageRef} className={`lb-stage${t.s>1?" zoomed":""}`}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
+  {thumb&&!imgOn&&<img className="lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
   <img ref={imgRef} src={src} alt={alt} draggable={false}
+    className={imgOn?"lb-main on":"lb-main"} onLoad={()=>setImgOn(true)}
     style={{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
       transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}}/>
   <div className="lb-zoom" onPointerDown={e=>e.stopPropagation()}
@@ -163,6 +198,11 @@ export default function Home(){
  const [viewMode,setViewMode]=useState<"stream"|"grid">("stream");
  const [canPrev,setCanPrev]=useState(false); const [canNext,setCanNext]=useState(true);
  const stripRef=useRef<HTMLDivElement>(null); const filmRef=useRef<HTMLDivElement>(null);
+ const galleryFilmRef=useRef<HTMLDivElement>(null);
+ const progressRef=useRef<HTMLDivElement>(null);
+ const snapTimer=useRef(0); const snapping=useRef(false);
+ const [galleryIdx,setGalleryIdx]=useState(0);
+ const galleryIdxRef=useRef(0);
  const sdRef=useRef(0); const routeReady=useRef(false);
  const secsRef=useRef<S[]>([]); const photosRef=useRef<P[]>([]);
  const lightRef=useRef<typeof light>(null); const viewRef=useRef(viewMode);
@@ -170,6 +210,7 @@ export default function Home(){
  useEffect(()=>{photosRef.current=photos},[photos]);
  useEffect(()=>{lightRef.current=light},[light]);
  useEffect(()=>{viewRef.current=viewMode},[viewMode]);
+ useEffect(()=>{galleryIdxRef.current=galleryIdx},[galleryIdx]);
  const [loaded,setLoaded]=useState(false); const [loadError,setLoadError]=useState(false);
  const [previewId,setPreviewId]=useState<string|null>(null);
  const [hoverId,setHoverId]=useState<string|null>(null);
@@ -267,7 +308,7 @@ export default function Home(){
    setPhase(p=>p==="ring"?"zoom":p);timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},[]);
  const openCategory=useCallback((id:string)=>{clearTimers();clearTimeout(enterTimer.current);
    pushRoute(chapterHash(id,viewRef.current));
-   setOpenId(id);setPreviewId(null);setHoverId(null);
+   setOpenId(id);setGalleryIdx(0);setPreviewId(null);setHoverId(null);
    if(reduced()){setPhase("gallery");return} setPhase("ring");
    timers.current.push(window.setTimeout(()=>{setPhase("zoom");
      timers.current.push(window.setTimeout(()=>setPhase("gallery"),950))},2400))},[pushRoute]);
@@ -286,7 +327,7 @@ export default function Home(){
    requestAnimationFrame(()=>window.scrollTo({top:0,
      behavior:reduced()?"auto":"smooth"}))},[pushRoute]);
  const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setChapterPreviewId(null);setLight(null);
-   pushRoute(chapterHash(id,viewMode));setOpenId(id);setPhase("gallery")};
+   pushRoute(chapterHash(id,viewMode));setOpenId(id);setGalleryIdx(0);setPhase("gallery")};
  const setView=(v:"stream"|"grid")=>{setViewMode(v);
    if(openId)replaceRoute(chapterHash(openId,v))};
  useEffect(()=>()=>clearTimers(),[]);
@@ -363,7 +404,23 @@ export default function Home(){
    applyRoute(location.hash,true)},[loaded,applyRoute]);
  const syncStreamArrows=useCallback(()=>{const el=streamRef.current;if(!el)return;
    setCanPrev(el.scrollLeft>8);
-   setCanNext(el.scrollLeft<el.scrollWidth-el.clientWidth-8)},[]);
+   setCanNext(el.scrollLeft<el.scrollWidth-el.clientWidth-8);
+   // Filmstrip active thumb follows whichever print is nearest centre.
+   const prints=el.querySelectorAll<HTMLElement>("[data-gallery-idx]");
+   if(prints.length){const mid=el.scrollLeft+el.clientWidth/2;let best=0,bd=Infinity;
+     prints.forEach((node,i)=>{const c=node.offsetLeft+node.offsetWidth/2;
+       const d=Math.abs(c-mid);if(d<bd){bd=d;best=i}});
+     if(best!==galleryIdxRef.current)setGalleryIdx(best)}},[]);
+ const jumpGallery=useCallback((idx:number)=>{
+   const list=photosRef.current.filter(x=>x.sectionId===openRef.current);
+   if(!list.length)return;
+   const next=Math.min(list.length-1,Math.max(0,idx));
+   setGalleryIdx(next);
+   const node=document.querySelector<HTMLElement>(
+     `[data-gallery-idx="${next}"]`);
+   node?.scrollIntoView({behavior:reduced()?"auto":"smooth",
+     block:"nearest",inline:"center"});
+   setTimeout(syncStreamArrows,480)},[syncStreamArrows]);
  const scrollStream=useCallback((d:number)=>{const el=streamRef.current;if(!el)return;
    el.scrollBy({left:d*Math.max(280,el.clientWidth*.72),
      behavior:reduced()?"auto":"smooth"});
@@ -374,18 +431,24 @@ export default function Home(){
  useEffect(()=>{if(!light)return;
    filmRef.current?.querySelector(".film-thumb.on")?.scrollIntoView(
      {behavior:reduced()?"auto":"smooth",block:"nearest",inline:"center"})},[light]);
+ useEffect(()=>{
+   galleryFilmRef.current?.querySelector(".film-thumb.on")?.scrollIntoView(
+     {behavior:reduced()?"auto":"smooth",block:"nearest",inline:"center"})},
+  [galleryIdx,openId,phase]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
    if(e.key==="Escape"){if(light)closeLight();else if(chaptersOpen)setChaptersOpen(false);else if(openId)closeCategory()}
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
    if(light&&e.key==="Home")jumpLight(0);
    if(light&&e.key==="End")jumpLight(light.list.length-1);
-   if(!light&&!chaptersOpen&&openId&&phase==="gallery"&&viewMode==="stream"){
-     if(e.key==="ArrowLeft")scrollStream(-1);
-     if(e.key==="ArrowRight")scrollStream(1)}
+   if(!light&&!chaptersOpen&&openId&&phase==="gallery"){
+     if(e.key==="ArrowLeft"){e.preventDefault();jumpGallery(galleryIdxRef.current-1)}
+     if(e.key==="ArrowRight"){e.preventDefault();jumpGallery(galleryIdxRef.current+1)}
+     if(e.key==="Home")jumpGallery(0);
+     if(e.key==="End")jumpGallery(Number.MAX_SAFE_INTEGER)}
    if(openId&&phase==="ring"&&(e.key==="Enter"||e.key===" ")){e.preventDefault();zoomIn()}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
-  [light,openId,phase,closeCategory,closeLight,zoomIn,stepLight,jumpLight,chaptersOpen,viewMode]);
+  [light,openId,phase,closeCategory,closeLight,zoomIn,stepLight,jumpLight,jumpGallery,chaptersOpen,viewMode]);
  useEffect(()=>{if(reduced())return;gsap.registerPlugin(ScrollTrigger);
   const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});lenis.on("scroll",ScrollTrigger.update);
   const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
@@ -401,13 +464,35 @@ export default function Home(){
     const idx=Math.min(secs.length-1,Math.floor(exact));
     if(idx!==activeRef.current){activeRef.current=idx;setActive(idx)}
     applySeg(exact-idx);
+    if(progressRef.current)
+      progressRef.current.style.transform=`scaleX(${prog})`;
+    /* One chapter at a time: when scrolling settles inside the showcase,
+       ease to the nearest chapter's resting point. Proximity only — a
+       deliberate scroll past either end is never pulled back, and the
+       snap stands down while a chapter/lightbox is open or motion is
+       reduced. */
+    clearTimeout(snapTimer.current);
+    if(!reduced()&&!openRef.current&&!lightRef.current&&!snapping.current
+       &&r.top<=0&&r.bottom>=innerHeight){
+      snapTimer.current=window.setTimeout(()=>{
+        const el2=showcaseRef.current;if(!el2||openRef.current)return;
+        const total2=el2.offsetHeight-innerHeight;if(total2<=0)return;
+        const step=total2/secs.length;
+        const rel=scrollY-el2.offsetTop;
+        const near=Math.min(secs.length-1,Math.max(0,Math.round(rel/step-.5)));
+        const target=el2.offsetTop+(near+.5)*step;
+        if(Math.abs(scrollY-target)>6&&Math.abs(scrollY-target)<step*.42){
+          snapping.current=true;
+          window.scrollTo({top:target,behavior:"smooth"});
+          setTimeout(()=>{snapping.current=false},700)}
+      },160)}
     // A touch preview stays put until the visitor actually scrolls away.
     if(previewRef.current&&Math.abs(scrollY-previewScrollY.current)>90){
       const p=previewRef.current;previewRef.current=null;setPreviewId(null);
       setHoverId(h=>h===p?null:h)}})};
   onScroll();addEventListener("scroll",onScroll,{passive:true});
   addEventListener("resize",onScroll);
-  return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf)}},
+  return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf);clearTimeout(snapTimer.current)}},
   [secs.length]);
  // Three.js warm dust motes, lazy-loaded so three stays out of the
  // initial bundle; the motes are ambient and can arrive a beat late.
@@ -490,8 +575,9 @@ export default function Home(){
     <div className="stage">
       {secs.map((s,si)=>{if(Math.abs(si-active)>1)return null;const hero=bySec(s.id)[0];return (
         <div key={s.id} className={`stage-bg${si===active?" on":""}`} aria-hidden={si!==active}>
-          {hero&&<img ref={el=>{stageImgs.current[si]=el}} src={sized(hero.url,1600)} alt=""
-            decoding="async" fetchPriority={si===active?"high":"low"}/>}
+          {hero&&<BlurImg imgRef={el=>{stageImgs.current[si]=el}}
+            src={sized(hero.url,1600)} thumb={thumbOf(hero.url)} alt=""
+            fetchPriority={si===active?"high":"low"}/>}
           <div className="corso-veil"/></div>)})}
       {!loaded&&<div className="stage-skeleton" aria-hidden="true"/>}
       <div aria-hidden="true" className={`hover-cover${hoverId?" on":""}`}>
@@ -535,9 +621,17 @@ export default function Home(){
         Open {displaySec.title} <ArrowRight/></button>}
       {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="open-pill previewed" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
-      <div className="corso-count" role="status">{!loaded?(loadError?"Photos didn’t load":
+      {loaded&&displaySec&&<div className="morph-title" aria-hidden="true">
+        <span key={displaySec.id} className="morph-word">{displaySec.title}</span>
+        {meaningfulSubtitle(displaySec.subtitle)&&
+          <span key={displaySec.id+"-sub"} className="morph-sub">
+            {meaningfulSubtitle(displaySec.subtitle)}</span>}
+      </div>}
+      <div className={`corso-count${loaded?" sr-status":""}`} role="status">{!loaded?(loadError?"Photos didn’t load":
         "Loading photographs")
         :displaySec?displaySec.title:"No chapters yet"}</div>
+      <div className="chapter-progress" aria-hidden="true">
+        <div ref={progressRef} className="chapter-progress-fill"/></div>
     </div>
   </section>
 
@@ -565,7 +659,7 @@ export default function Home(){
         {scatter.map((p,i)=>(
           <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}
             aria-label={`Open ${secs.find(s=>s.id===p.sectionId)?.title||"chapter"} chapter`}>
-            <img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async"/>
+            <BlurImg src={sized(p.url,800)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy"/>
             <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
       </div>
     </div>
@@ -595,8 +689,8 @@ export default function Home(){
         <button key={ph.id} className="fav-card"
           onClick={()=>openLight(favoritesList,ph,"selected")}
           aria-label={`Enlarge ${ph.caption||"photograph"} from ${secTitle(ph.sectionId)}`}>
-          <span className="mat"><img src={sized(ph.url,700)} alt={ph.caption}
-            loading="lazy" decoding="async" draggable={false}/></span>
+          <span className="mat"><BlurImg src={sized(ph.url,700)} thumb={thumbOf(ph.url)}
+            alt={ph.caption} loading="lazy" draggable={false}/></span>
           <span className="cap"><span>{ph.caption}</span>
             <span className="where">{secTitle(ph.sectionId)}</span></span>
         </button>))}
@@ -617,7 +711,7 @@ export default function Home(){
         <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
-        <img key={activeSec.id} className="panel-img" style={coverStyle(activeSec)} src={sized(bySec(activeSec.id)[0].url,1000)} alt={bySec(activeSec.id)[0].caption} loading="lazy" decoding="async"/>}
+        <BlurImg key={activeSec.id} className="panel-img" style={coverStyle(activeSec)} src={sized(bySec(activeSec.id)[0].url,1000)} thumb={thumbOf(bySec(activeSec.id)[0].url)} alt={bySec(activeSec.id)[0].caption} loading="lazy"/>}
     </div>
     <h2 className="huge huge-2 reveal">ABOUT</h2>
     <div className="panel panel-b reveal">
@@ -632,13 +726,57 @@ export default function Home(){
         {aboutPhoto&&<figure className="about-portrait">
           <button onClick={()=>openCategory(aboutPhoto.sectionId)}
             aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
-            <span className="mat"><img src={sized(aboutPhoto.url,800)}
+            <span className="mat"><BlurImg src={sized(aboutPhoto.url,800)}
+              thumb={thumbOf(aboutPhoto.url)}
               alt={`${aboutPhoto.caption} — photograph by Sabrina Do`}
-              loading="lazy" decoding="async"/></span>
+              loading="lazy"/></span>
           </button>
           <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
         </figure>}
       </div>
+      {loaded&&secs.length>0&&<div className="about-journey">
+        <p className="eyebrow journey-eyebrow">Chapters, in order</p>
+        <div className="journey-map" role="group"
+          aria-label="Map of chapter locations">
+          <svg viewBox="0 0 1000 500" preserveAspectRatio="none"
+            aria-hidden="true" focusable="false">
+            <g className="journey-land">
+              <path d="M70 95 L205 55 L300 80 L315 140 L270 185 L235 240 L205 300 L175 285 L150 225 L105 190 L65 150 Z"/>
+              <path d="M215 300 L275 285 L315 340 L300 435 L265 475 L240 405 L215 350 Z"/>
+              <path d="M455 105 L545 80 L575 125 L540 165 L485 170 L450 140 Z"/>
+              <path d="M470 200 L560 190 L600 260 L565 375 L515 400 L480 300 L460 240 Z"/>
+              <path d="M575 85 L760 55 L880 95 L905 160 L830 215 L760 200 L720 260 L665 215 L600 180 L565 130 Z"/>
+              <path d="M790 320 L885 305 L920 360 L865 405 L800 385 Z"/>
+            </g>
+            {secs.map(sec=>{const c=chapterCoord(sec.title,bySec(sec.id)[0]?.location);
+              if(!c)return null;const{x,y}=coordXY(c);
+              return <circle key={sec.id} className="journey-dot-halo"
+                cx={x*10} cy={y*5} r="13"/>})}
+          </svg>
+          {secs.map(sec=>{const c=chapterCoord(sec.title,bySec(sec.id)[0]?.location);
+            if(!c)return null;const{x,y}=coordXY(c);
+            return <button key={sec.id} className="journey-dot"
+              style={{left:`${x}%`,top:`${y}%`}}
+              onClick={()=>openCategory(sec.id)}
+              aria-label={`Open ${sec.title} chapter`}>
+              <span className="journey-dot-label">{sec.title}</span>
+            </button>})}
+        </div>
+        <ol className="journey-timeline">
+          {secs.map(sec=>{const loc=bySec(sec.id)[0]?.location;
+            return <li key={sec.id}>
+              <button onClick={()=>openCategory(sec.id)}
+                aria-label={`Open ${sec.title} chapter`}>
+                <span className="journey-node" aria-hidden="true"/>
+                <span className="journey-name">{sec.title}</span>
+                {loc&&loc!==sec.title&&
+                  <span className="journey-loc">{loc}</span>}
+                {meaningfulSubtitle(sec.subtitle)&&
+                  <span className="journey-sub">
+                    {meaningfulSubtitle(sec.subtitle)}</span>}
+              </button></li>})}
+        </ol>
+      </div>}
       <ul className="good-list">{!loaded?EXPECTED.map(([title])=>(
         <li key={title} className="good-skel" aria-hidden="true">
           <span className="skel-bar dark"/><span>{title}</span></li>))
@@ -646,7 +784,7 @@ export default function Home(){
         <li key={s.id}><button onClick={()=>openCategory(s.id)}
           aria-label={`Open ${s.title}`}>
           {bySec(s.id)[0]
-            ?<img className="good-thumb" style={coverStyle(s)} src={sized(bySec(s.id)[0].url,200)} alt="" loading="lazy" decoding="async"/>
+            ?<BlurImg className="good-thumb" style={coverStyle(s)} src={sized(bySec(s.id)[0].url,200)} thumb={thumbOf(bySec(s.id)[0].url)} alt="" loading="lazy"/>
             :<span className="good-thumb good-thumb-empty" aria-hidden="true"/>}
           <span className="good-name">{s.title}</span>
           <span className="good-count"><ArrowRight/></span></button></li>))}</ul>
@@ -727,21 +865,44 @@ export default function Home(){
       ?<div className="stream-wrap">
         <div className="stream" ref={streamRef} onScroll={syncStreamArrows}>
           {openPhotos.map((p,i)=>(
-          <button key={p.id} className="print pop-in" style={{animationDelay:`${Math.min(i,10)*.07}s`}}
+          <button key={p.id} data-gallery-idx={i}
+            className={`print pop-in${i===galleryIdx?" gallery-on":""}`}
+            style={{animationDelay:`${Math.min(i,10)*.07}s`}}
             aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
-            onClick={()=>openLight(openPhotos,p)}>
-            <span className="mat"><img src={sized(p.url,800)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
+            onClick={()=>{setGalleryIdx(i);openLight(openPhotos,p)}}>
+            <span className="mat"><BlurImg src={sized(p.url,800)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy" draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
           </button>))}</div></div>
       :<div className="cat-grid-scroll" data-lenis-prevent><div className="cat-grid">
           {openPhotos.map((p,i)=>(
-          <button key={p.id} className="print grid-print pop-in"
+          <button key={p.id} data-gallery-idx={i}
+            className={`print grid-print pop-in${i===galleryIdx?" gallery-on":""}`}
             style={{animationDelay:`${Math.min(i,10)*.05}s`}}
             aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
-            onClick={()=>openLight(openPhotos,p)}>
-            <span className="mat"><img src={sized(p.url,600)} alt={p.caption} loading="lazy" decoding="async" draggable={false}/></span>
+            onClick={()=>{setGalleryIdx(i);openLight(openPhotos,p)}}>
+            <span className="mat"><BlurImg src={sized(p.url,600)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy" draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
           </button>))}</div></div>}
+      {openPhotos.length>1&&<div className="gallery-filmbar">
+        <p key={openPhotos[Math.min(galleryIdx,openPhotos.length-1)]?.id}
+          className="gallery-film-caption" aria-live="polite">
+          <span className="film-cap-title">
+            {openPhotos[Math.min(galleryIdx,openPhotos.length-1)]?.caption}</span>
+          {meta(openPhotos[Math.min(galleryIdx,openPhotos.length-1)])&&
+            <span className="film-cap-meta">
+              {meta(openPhotos[Math.min(galleryIdx,openPhotos.length-1)])}</span>}
+        </p>
+        <div className="filmstrip gallery-filmstrip" ref={galleryFilmRef}
+          data-lenis-prevent role="listbox" aria-label="Chapter photographs">
+          {openPhotos.map((ph,i)=>(
+            <button key={ph.id} role="option" aria-selected={i===galleryIdx}
+              className={`film-thumb${i===galleryIdx?" on":""}`}
+              aria-label={`Go to ${ph.caption||"untitled photograph"}`}
+              onClick={()=>jumpGallery(i)}>
+              <img src={sized(ph.url,200)} alt="" loading="lazy" decoding="async" draggable={false}/>
+            </button>))}
+        </div>
+      </div>}
     </div>}
   </div>}
 
@@ -791,11 +952,20 @@ export default function Home(){
       <button className="lb-nav lb-next" aria-label="Next photo"
         onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
     <ZoomStage key={lightPhoto.id} src={sized(lightPhoto.url,1800)}
+      thumb={sized(lightPhoto.url,200)}
       alt={lightPhoto.caption} onSwipe={stepLight}/>
-    <div className="lb-meta" onClick={e=>e.stopPropagation()}>
-      <p className="lb-caption">{lightPhoto.caption}
-        {meta(lightPhoto)?` — ${meta(lightPhoto)}`:""}
-        <span className="lb-hint">Pinch, scroll, or double-tap to zoom</span></p>
+    <div className="lb-meta" key={lightPhoto.id} onClick={e=>e.stopPropagation()}>
+      <div className="lb-caption-wrap">
+        {lightPhoto.caption&&<p className="lb-caption">{lightPhoto.caption}</p>}
+        {(()=>{const bits=[secTitle(lightPhoto.sectionId),
+            lightPhoto.location&&lightPhoto.location!==secTitle(lightPhoto.sectionId)
+              ?lightPhoto.location:"",
+            lightPhoto.date,lightPhoto.camera,lightPhoto.exif]
+            .filter(Boolean);
+          return bits.length
+            ?<p className="lb-exif">{bits.join("  ·  ")}</p>:null})()}
+        <span className="lb-hint">Swipe or use arrow keys · pinch, scroll, or double-tap to zoom</span>
+      </div>
     </div>
     {light.list.length>1&&<div className="filmstrip" ref={filmRef} data-lenis-prevent
       onClick={e=>e.stopPropagation()} role="listbox" aria-label="Photographs">

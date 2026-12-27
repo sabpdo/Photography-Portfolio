@@ -105,6 +105,11 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
    const sid=await validSectionId(s,p.sectionId);
    let sort=await nextSort(s,sid);
    for(const id of ids) await s`UPDATE sabrina_photo_photos SET section_id=${sid},sort=${sort++} WHERE id=${id}`; }
+ if(action==="bulkRename"){
+   // Batch rename: explicit id -> caption pairs computed client-side from
+   // a pattern; captions only, nothing else about the photos changes.
+   for(const item of p.items||[])
+     await s`UPDATE sabrina_photo_photos SET caption=${String(item.caption||"").slice(0,240)} WHERE id=${item.id}`; }
  if(action==="bulkCaption") for(const id of ids) await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""} WHERE id=${id}`;
  if(action==="bulkLocation") for(const id of ids) await s`UPDATE sabrina_photo_photos SET location=${p.location||""} WHERE id=${id}`;
  if(action==="bulkFavorite") for(const id of ids) await s`UPDATE sabrina_photo_photos SET favorite=${!!p.favorite} WHERE id=${id}`;

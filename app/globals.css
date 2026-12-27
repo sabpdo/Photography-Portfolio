@@ -2043,3 +2043,35 @@ html,body{overflow-x:clip}
  .cat-gallery .stream{padding-top:20px;padding-bottom:14px}
  .gallery-filmbar{padding-top:8px;padding-bottom:10px}
 }
+
+/* ===== Dec 27, 2026: lightbox stacking bug fix =====
+   Root cause was duplicate React sibling keys (stage + meta both keyed
+   by photo id), so old stages accumulated. CSS hardening on top:
+   exactly one stage fills the room, chrome is opaque (no
+   backdrop-filter repaint ghosts on iOS Safari), no entrance
+   animation/will-change on lightbox images, blur placeholder is
+   centered and inert, zoom pill is compact and quiet until used. */
+.lightbox{overflow:hidden;overscroll-behavior:contain}
+.lb-stage{flex:1 1 auto;min-height:0;width:100%;overflow:hidden}
+.lb-stage img{display:block;width:auto;height:auto;max-width:100%;
+ max-height:100%;object-fit:contain;animation:none;will-change:auto}
+.lb-blur{position:absolute;left:50%;top:50%;
+ transform:translate(-50%,-50%) scale(1.04);pointer-events:none}
+.lb-close,.lb-nav,.lb-zoom{background:rgba(255,253,248,.94);
+ backdrop-filter:none;-webkit-backdrop-filter:none}
+.lb-zoom{bottom:10px;opacity:.55}
+.lb-stage:hover .lb-zoom,.lb-stage:focus-within .lb-zoom,
+.lb-stage.zoomed .lb-zoom{opacity:1}
+.lb-zoom button{width:34px;height:34px}
+.lb-zoom .lb-zoom-pct{min-width:52px;font-size:12.5px}
+@media (hover:none),(pointer:coarse){.lb-zoom{opacity:.8}}
+/* Stage hugs the photo so caption/filmstrip sit right under it and the
+   whole group centers, instead of a tall stage stranding landscape
+   photos far from their caption. */
+.lightbox{justify-content:center}
+.lb-stage{flex:0 1 auto;max-height:calc(100dvh - 205px)}
+.lb-stage img{max-height:calc(100dvh - 205px)}
+@media (max-width:760px){
+ .lb-stage{max-height:calc(100dvh - 215px)}
+ .lb-stage img{max-height:calc(100dvh - 215px)}
+}

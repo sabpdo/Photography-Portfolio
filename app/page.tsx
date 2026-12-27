@@ -1002,10 +1002,13 @@ export default function Home(){
         onClick={e=>{e.stopPropagation();stepLight(-1)}}><ChevLeft/></button>
       <button className="lb-nav lb-next" aria-label="Next photo"
         onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
-    <ZoomStage key={lightPhoto.id} src={sized(lightPhoto.url,1800)}
+    {/* Keys must differ between siblings: sharing lightPhoto.id here made
+        React keep every previous photo's stage in the DOM, stacking
+        photos + zoom pills on each swipe (Dec 27, 2026 bug). */}
+    <ZoomStage key={`stage-${lightPhoto.id}`} src={sized(lightPhoto.url,1800)}
       thumb={sized(lightPhoto.url,200)}
       alt={lightPhoto.caption} onSwipe={stepLight}/>
-    <div className="lb-meta" key={lightPhoto.id} onClick={e=>e.stopPropagation()}>
+    <div className="lb-meta" key={`meta-${lightPhoto.id}`} onClick={e=>e.stopPropagation()}>
       <div className="lb-caption-wrap">
         {lightPhoto.caption&&<p className="lb-caption">{lightPhoto.caption}</p>}
         {(()=>{const bits=[secTitle(lightPhoto.sectionId),

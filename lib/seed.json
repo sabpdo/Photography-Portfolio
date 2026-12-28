@@ -3,37 +3,37 @@
   {
    "id": "coastlines",
    "title": "Coastlines",
-   "subtitle": "Where the land gives up and the water takes over.",
+   "subtitle": "",
    "sort": 0
   },
   {
    "id": "mountains-altitude",
    "title": "Mountains & Altitude",
-   "subtitle": "Thin air, old stone, long views.",
+   "subtitle": "",
    "sort": 1
   },
   {
    "id": "cities",
    "title": "Cities",
-   "subtitle": "Streets, stone, and other people's architecture.",
+   "subtitle": "",
    "sort": 2
   },
   {
    "id": "golden-hour",
    "title": "Golden Hour",
-   "subtitle": "The last good light, wherever I found it.",
+   "subtitle": "",
    "sort": 3
   },
   {
    "id": "people-moments",
    "title": "People & Moments",
-   "subtitle": "Faces I was lucky to be near.",
+   "subtitle": "",
    "sort": 4
   },
   {
    "id": "details",
    "title": "Details",
-   "subtitle": "Small things, looked at closely.",
+   "subtitle": "",
    "sort": 5
   }
  ],

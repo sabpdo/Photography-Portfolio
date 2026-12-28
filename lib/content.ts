@@ -77,12 +77,13 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
  if(!secs.length){
    for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
    for(const p of seed.photos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
-   const sections=seed.sections.map(x=>({...x}));
+   const sections=seed.sections.map(x=>({...x,
+     subtitle:includePrivate?x.subtitle:""}));
    const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
    return {configured:true,sections,
      photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
  }
- const sections=secs.map(mapSection);
+ const sections=secs.map(mapSection).map(x=>includePrivate?x:{...x,subtitle:""});
  const photos=ph.map(mapPhoto);
  return {configured:true,sections,
    photos:includePrivate?photos:filterPublicPhotos(photos,sections)};

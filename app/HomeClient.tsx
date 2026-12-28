@@ -429,12 +429,11 @@ function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
 /* Caption row under a single photo: title/location on the shared left
    edge, counter and zoom controls beside the caption. Missing or
    generic titles/locations render nothing. */
-function CaptionBar({photo,idx,total,zoomPct,controlsRef,extra}:
+function CaptionBar({photo,idx,total,zoomPct,controlsRef}:
  {photo:P;idx:number;total:number;zoomPct:number;
-  controlsRef:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>;
-  extra?:string}){
+  controlsRef:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
  const title=displayTitle(photo),loc=displayLocation(photo);
- const bits=[loc,extra].filter(Boolean).join(", ");
+ const bits=loc;
  return <div className="bk-caption-bar">
   <div className="bk-caption-text">
    {title&&<p className="bk-lb-caption">{title}</p>}
@@ -629,8 +628,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    ||bySec("people-moments")[0]||photos[0]||null;
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
  const nextSec=openSec?secs[(secs.indexOf(openSec)+1)%secs.length]:null;
- const subtitle=openSec&&!/^from the original wix gallery/i.test(openSec.subtitle||"")
-   ?openSec.subtitle:"";
 
  return <main className="bk" aria-busy={!loaded}>
   <h1 className="bk-sr">Sabrina Do Photography</h1>
@@ -713,7 +710,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
               {v==="single"?"Single":"Grid"}</button>)}
         </span>
       </div>
-      {subtitle&&<p>{subtitle}</p>}
     </div>
     {chapterView==="single"
     ?(previewPhoto
@@ -735,7 +731,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         </div>
         <CaptionBar photo={previewPhoto} idx={previewIdx}
           total={openPhotos.length} zoomPct={zoomPct}
-          controlsRef={zoomControls} extra={previewPhoto.date}/>
+          controlsRef={zoomControls}/>
       </div>
       :<p className="bk-empty">No photos in this chapter yet.</p>)
     :<>
@@ -785,9 +781,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     </div>
     <div onClick={e=>e.stopPropagation()}>
       <CaptionBar photo={lightPhoto} idx={light.idx} total={light.list.length}
-        zoomPct={zoomPct} controlsRef={zoomControls}
-        extra={[lightPhoto.date,lightPhoto.camera,lightPhoto.exif]
-          .filter(Boolean).join(", ")}/>
+        zoomPct={zoomPct} controlsRef={zoomControls}/>
     </div>
   </div>}
  </main>;

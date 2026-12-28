@@ -3,12 +3,12 @@
 // photograph; order within a chapter is curated, first photo is cover.
 // Backup / revert map: recategorize-backup-2026-12-27.json
 export const THEME_SECTIONS=[
- {id:"coastlines",title:"Coastlines",subtitle:"Where the land gives up and the water takes over.",sort:0},
- {id:"mountains-altitude",title:"Mountains & Altitude",subtitle:"Thin air, old stone, long views.",sort:1},
- {id:"cities",title:"Cities",subtitle:"Streets, stone, and other people's architecture.",sort:2},
- {id:"golden-hour",title:"Golden Hour",subtitle:"The last good light, wherever I found it.",sort:3},
- {id:"people-moments",title:"People & Moments",subtitle:"Faces I was lucky to be near.",sort:4},
- {id:"details",title:"Details",subtitle:"Small things, looked at closely.",sort:5},
+ {id:"coastlines",title:"Coastlines",subtitle:"",sort:0},
+ {id:"mountains-altitude",title:"Mountains & Altitude",subtitle:"",sort:1},
+ {id:"cities",title:"Cities",subtitle:"",sort:2},
+ {id:"golden-hour",title:"Golden Hour",subtitle:"",sort:3},
+ {id:"people-moments",title:"People & Moments",subtitle:"",sort:4},
+ {id:"details",title:"Details",subtitle:"",sort:5},
 ];
 export const THEME_ASSIGN:Record<string,string[]>={
  "coastlines":["wix-hawaii-1","wix-socal-1","wix-italy-22","wix-socal-3","wix-hawaii-2","wix-miscellaneous-2","wix-italy-20","wix-socal-7","wix-hawaii-3","wix-italy-21","wix-japan-1","wix-socal-14","wix-hawaii-7","wix-florida-7","wix-socal-22","wix-hawaii-5","wix-socal-16","wix-socal-17","wix-socal-18","wix-socal-19","wix-socal-20"],

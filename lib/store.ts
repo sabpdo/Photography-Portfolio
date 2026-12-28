@@ -21,7 +21,8 @@ function sql():Promise<Sql|null>{ if(!dbUrl()) return Promise.resolve(null);
 export async function getContent(includePrivate=false){
  const s=await sql();
  if(!s){
-   const sections=seed.sections.map(x=>({...x}));
+   const sections=seed.sections.map(x=>({...x,
+     subtitle:includePrivate?x.subtitle:""}));
    const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
    return {configured:false,sections,
      photos:includePrivate?photos:filterPublicPhotos(photos,sections)};

@@ -114,8 +114,6 @@ button{font:inherit;color:inherit}
 .bk-chapter-head{padding:14vh 4vw 10vh;max-width:1240px;margin:0 auto}
 .bk-chapter-head h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;
  font-size:clamp(38px,6vw,68px);line-height:1.05;margin:0}
-.bk-chapter-head p{font-size:15px;line-height:1.6;color:rgba(255,255,255,.72);
- margin:20px 0 0;max-width:480px}
 .bk-spreads{display:grid;grid-template-columns:repeat(12,1fr);
  column-gap:3vw;row-gap:15vh;padding:0 4vw 6vh;max-width:1500px;margin:0 auto;
  align-items:start}
@@ -517,7 +515,6 @@ body:has(.talk-page){background:#fff}
 .bk-chapter-head{padding:2.5vh var(--edge) 2vh;max-width:none;margin:0;width:100%}
 .bk-chapter-title-row{display:flex;align-items:baseline;gap:28px;flex-wrap:wrap}
 .bk-chapter-head h2{font-size:clamp(32px,4.6vw,54px)}
-.bk-chapter-head p{margin-top:10px}
 .bk-view-switch{display:inline-flex;gap:20px}
 .bk-view-switch button{background:none;border:0;color:#fff;cursor:pointer;
  font-size:13px;padding:10px 0;opacity:.72}
@@ -659,7 +656,6 @@ body:has(.talk-page){background:#fff}
  .bk-chapter-single .bk-caption-bar{bottom:46px}}
 .bk-chapter-grid{overflow-anchor:none}
 .bk-chapter-single .lb-shimmer{inset:0}
-.bk-chapter-single .bk-chapter-head p{color:rgba(255,255,255,.94)}
 .bk-chapter-single .bk-lb-exif{color:rgba(255,255,255,.9)}
 .bk-showcase-top a,.bk-showcase-top button{
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),

@@ -1,8 +1,15 @@
-import {getContent} from '@/lib/store';
-export const dynamic='force-dynamic';
-// Public content changes only when Sabrina edits in admin. A short
-// shared cache keeps repeat visits off Neon (0.4-2s cold, Dec 27 2026
-// audit) while admin edits still show publicly within ~30s.
+import {unstable_cache} from "next/cache";
+import {getContent} from "@/lib/store";
+// Public content changes only on admin edits, which revalidate the
+// "photo-content" tag. Previously this route was force-dynamic and
+// Vercel served Cache-Control: public with no s-maxage, so every
+// request hit Neon (0.5-0.7s measured Dec 28, 2026).
+export const revalidate=60;
+const cachedContent=unstable_cache(
+ async()=>getContent(false),
+ ["photo-content"],
+ {revalidate:60,tags:["photo-content"]});
 export async function GET(){
- return Response.json(await getContent(),{headers:{
-  'Cache-Control':'public, s-maxage=30, stale-while-revalidate=300'}})}
+ return Response.json(await cachedContent(),{headers:{
+  "Cache-Control":"public, max-age=0, s-maxage=60, stale-while-revalidate=600",
+  "Vercel-CDN-Cache-Control":"public, s-maxage=60, stale-while-revalidate=600"}})}

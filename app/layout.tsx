@@ -13,4 +13,8 @@ export const metadata:Metadata={
   images:[OG]}};
 export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#FAF6EF"};
 export default function L({children}:{children:React.ReactNode}){
- return <html lang="en"><body>{children}</body></html>}
+ return <html lang="en"><head>
+   {/* Photos live on Wix's CDN; warm the connection before first paint. */}
+   <link rel="preconnect" href="https://static.wixstatic.com"/>
+   <link rel="dns-prefetch" href="https://static.wixstatic.com"/>
+  </head><body>{children}</body></html>}

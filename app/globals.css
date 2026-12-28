@@ -346,6 +346,18 @@ display:flex;align-items:center;justify-content:center;font-size:26px}
 padding:10px 0;border-top:1px solid #EFE0C4}
 .pending-row img{width:84px;height:84px;object-fit:cover;border-radius:8px}
 .pending-actions{display:flex;gap:12px;margin-top:16px;flex-wrap:wrap}
+.pending-overall{color:#8A7D6B;font-size:13.5px;margin:-6px 0 8px}
+.pending-row.failed{border-top-color:#E5B8AC}
+.pending-side{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:150px}
+.pending-status{font-size:13px;font-weight:600;color:#5C5348}
+.pending-status.done{color:#3E6B3A}
+.pending-status.error{color:#A63A2A}
+.pending-bar{display:block;width:150px;max-width:100%;height:6px;border-radius:999px;
+background:#EFE0C4;overflow:hidden}
+.pending-bar span{display:block;height:100%;background:#C9A86A;border-radius:999px;
+transition:width .2s ease}
+.pending-note{font-size:12.5px;color:#8A7D6B}
+.pending-error{font-size:13px;color:#A63A2A;max-width:260px}
 .photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:20px}
 .photo-grid figure{margin:0;cursor:grab}
 .photo-grid figure img{width:100%;height:180px;object-fit:cover;display:block;border-radius:8px}

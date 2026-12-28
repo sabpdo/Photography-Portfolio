@@ -124,7 +124,9 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
  if(action==="addPhoto"){
    const sid=await validSectionId(s,p.sectionId);
    const sort=p.sort??await nextSort(s,sid);
-   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${sid},${p.url},${p.caption||""},${p.location||""},${p.date||""},${sort},${!!p.favorite},${!!p.hidden})`; }
+   // ON CONFLICT DO NOTHING: the admin upload flow retries with the same
+   // photo id, so a retry after a lost response can't duplicate or crash.
+   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${sid},${p.url},${p.caption||""},${p.location||""},${p.date||""},${sort},${!!p.favorite},${!!p.hidden}) ON CONFLICT DO NOTHING`; }
  if(action==="deletePhoto") await s`DELETE FROM sabrina_photo_photos WHERE id=${p.id}`;
  if(action==="updatePhoto"){
    const sid=await validSectionId(s,p.sectionId);

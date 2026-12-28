@@ -4,7 +4,11 @@ import "../globals.css";
 import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
 import type {Photo,Section as Sec} from "../../lib/pool";
 import {metadataIssues} from "../../lib/metadata";
-type Pending={file:File;url:string;caption:string;location:string};
+import {prepareImageForUpload,uploadPhotoFile,readJsonSafe,friendlyHttpError}
+ from "../../lib/upload-client";
+type PendingStatus="waiting"|"shrinking"|"uploading"|"adding"|"done"|"error";
+type Pending={id:string;file:File;url:string;caption:string;location:string;
+ status:PendingStatus;progress:number;error:string;uploadedUrl:string;note:string};
 type Mode="normal"|"select"|"edit";
 type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
  photoId:string;photoCaption:string;printSize:string;createdAt:string};
@@ -127,11 +131,15 @@ export default function Admin(){
    if(r.ok){setAuthed(true);await loadAdmin();say("Welcome back, Sabrina")}else say(d.error||"Wrong password — try again")}
  async function act(action:string,payload:any,ok="Saved"){
    setBusy(true);
-   const r=await fetch("/api/admin/content",{method:"POST",headers:{"content-type":"application/json"},
-     body:JSON.stringify({action,payload})});const d=await r.json();setBusy(false);
-   if(r.ok){setData(d);say(ok);return d}
-   if(r.status===401){setAuthed(false);say("Session expired — log in again")}
-   else say(d.error||"Something went wrong");return null}
+   try{
+     const r=await fetch("/api/admin/content",{method:"POST",headers:{"content-type":"application/json"},
+       body:JSON.stringify({action,payload})});
+     // Never assume JSON: platform errors (e.g. 413) come back as plain text.
+     const d=await readJsonSafe(r);setBusy(false);
+     if(r.ok&&d){setData(d);say(ok);return d}
+     if(r.status===401){setAuthed(false);say("Session expired — log in again")}
+     else say(friendlyHttpError(r.status,d?.error));return null}
+   catch{setBusy(false);say("No connection — check your internet, then retry.");return null}}
 
  const secs=data?.sections||[]; const photos=data?.photos||[];
  const poolPhotos=photos.filter(p=>!p.sectionId);
@@ -457,25 +465,75 @@ export default function Admin(){
    say(ok?`Downloading ${ok} photo${ok>1?"s":""}`:"Opened originals in new tabs")}
 
  /* ---------- upload / sections ---------- */
+ const [uploading,setUploading]=useState(false);
+ const patchPending=(id:string,patch:Partial<Pending>)=>
+   setPending(q=>q.map(x=>x.id===id?{...x,...patch}:x));
  function pickFiles(files:FileList|File[]){
    const imgs=Array.from(files).filter(f=>f.type.startsWith("image/"));
    if(!imgs.length){say("Those weren't image files");return}
-   setPending(p=>[...p,...imgs.map(f=>({file:f,url:URL.createObjectURL(f),
+   setPending(p=>[...p,...imgs.map(f=>({id:crypto.randomUUID(),file:f,
+     url:URL.createObjectURL(f),
      caption:f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "),
-     location:isPool?"":(current?.title||"")}))]);
+     location:isPool?"":(current?.title||""),
+     status:"waiting" as PendingStatus,progress:0,error:"",uploadedUrl:"",note:""}))]);
    say(imgs.length+" photo"+(imgs.length>1?"s":"")+" ready — check captions, then Save")}
- async function savePending(){
-   if(!sel){say("Pick a section first");return} setBusy(true);let n=0;
-   for(const p of pending){
-     const fd=new FormData();fd.append("file",p.file);
-     const r=await fetch("/api/admin/upload",{method:"POST",body:fd});const d=await r.json();
-     if(!r.ok){say(d.error||"Upload failed");setBusy(false);return}
-     const ok=await act("addPhoto",{id:crypto.randomUUID(),sectionId:toSectionId(sel),url:d.url,
-       caption:p.caption,location:p.location,date:"",sort:Date.now()%1000000+n},"");
-     if(!ok){setBusy(false);return} n++}
-   setPending([]);setBusy(false);await loadAdmin();
-   say(n+" photo"+(n>1?"s":"")+" added to "+currentTitle+
-     (isPool?" — not shown on the site":""))}
+ // Uploads run one photo at a time: each is shrunk in the browser to
+ // under the server body limit, sent straight to Blob storage, then
+ // recorded. A failure marks that one photo and the rest keep going —
+ // failed photos stay in the list with a Retry button. Retrying reuses
+ // the same photo id (and the already-uploaded file, if it got that far),
+ // so it can't create duplicates.
+ async function runUploads(items:Pending[]){
+   if(!sel){say("Pick a section first");return}
+   if(uploading||!items.length)return;
+   setUploading(true);setBusy(true);
+   const sectionId=toSectionId(sel);const title=currentTitle;const pool=isPool;
+   let done=0;let failed=0;
+   for(const item of items){
+     try{
+       let url=item.uploadedUrl;
+       if(!url){
+         patchPending(item.id,{status:"shrinking",progress:0,error:""});
+         const prepared=await prepareImageForUpload(item.file);
+         patchPending(item.id,{status:"uploading",
+           note:prepared.resized
+             ?`Shrunk from ${(prepared.originalBytes/1e6).toFixed(1)} MB to ${(prepared.file.size/1e6).toFixed(1)} MB for upload`
+             :""});
+         url=await uploadPhotoFile(prepared.file,
+           percent=>patchPending(item.id,{progress:percent}));
+         patchPending(item.id,{uploadedUrl:url,progress:100});
+       }
+       patchPending(item.id,{status:"adding"});
+       const r=await fetch("/api/admin/content",{method:"POST",
+         headers:{"content-type":"application/json"},
+         body:JSON.stringify({action:"addPhoto",payload:{id:item.id,
+           sectionId,url,caption:item.caption,location:item.location,
+           date:"",sort:Date.now()%1000000+done}})});
+       const d=await readJsonSafe(r);
+       if(!r.ok||!d)throw new Error(friendlyHttpError(r.status,d?.error));
+       setData(d);
+       patchPending(item.id,{status:"done",error:""});
+       done++;
+     }catch(e){
+       failed++;
+       patchPending(item.id,{status:"error",
+         error:e instanceof Error?e.message:"Upload failed. Please retry."});
+     }
+   }
+   setUploading(false);setBusy(false);
+   await loadAdmin();
+   // Clear the ones that made it; failures stay for retry.
+   setPending(q=>q.filter(x=>x.status!=="done"));
+   if(done&&!failed)
+     say(done+" photo"+(done>1?"s":"")+" added to "+title+
+       (pool?" — not shown on the site":""));
+   else if(done&&failed)
+     say(done+" added, "+failed+" failed — retry the failed one"+(failed>1?"s":"")+" below");
+   else if(failed)
+     say("Upload failed — see the note under the photo, then retry");
+ }
+ const savePending=()=>runUploads(pending.filter(p=>p.status!=="done"));
+ const retryPending=(item:Pending)=>runUploads([item]);
  async function createSection(){
    const t=newTitle.trim();if(!t){say("Type a section name first");return}
    const id=t.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+"-"+(Date.now()%10000);
@@ -870,19 +928,47 @@ export default function Admin(){
 
     {mode==="normal"&&pending.length>0&&<div className="pending">
       <h3>Ready to save ({pending.length})</h3>
-      {pending.map((p,i)=>(
-        <div className="pending-row" key={p.url}>
+      {uploading&&<p className="pending-overall" role="status">
+        Saving {pending.filter(p=>p.status==="done").length+
+          (pending.some(p=>["shrinking","uploading","adding"].includes(p.status))?1:0)}
+        {" "}of {pending.length} — large photos are shrunk automatically before upload</p>}
+      {pending.map(p=>{
+        const active=["shrinking","uploading","adding"].includes(p.status);
+        const statusText=p.status==="shrinking"?"Shrinking for upload…"
+          :p.status==="uploading"?`Uploading… ${p.progress}%`
+          :p.status==="adding"?"Adding to "+currentTitle+"…"
+          :p.status==="done"?"Saved"
+          :p.status==="error"?"Failed":"";
+        return (
+        <div className={"pending-row"+(p.status==="error"?" failed":"")} key={p.id}>
           <img src={p.url} alt=""/>
-          <label>Caption<input value={p.caption} onChange={e=>
-            setPending(q=>q.map((x,j)=>j===i?{...x,caption:e.target.value}:x))}/></label>
-          <label>Location<input value={p.location} onChange={e=>
-            setPending(q=>q.map((x,j)=>j===i?{...x,location:e.target.value}:x))}/></label>
-          <button className="btn-ghost" onClick={()=>setPending(q=>q.filter((_,j)=>j!==i))}>Remove</button>
-        </div>))}
+          <label>Caption<input value={p.caption} disabled={active||p.status==="done"}
+            onChange={e=>patchPending(p.id,{caption:e.target.value})}/></label>
+          <label>Location<input value={p.location} disabled={active||p.status==="done"}
+            onChange={e=>patchPending(p.id,{location:e.target.value})}/></label>
+          <span className="pending-side">
+            {statusText&&<span className={"pending-status "+p.status} role="status">{statusText}</span>}
+            {p.status==="uploading"&&<span className="pending-bar" aria-hidden="true">
+              <span style={{width:p.progress+"%"}}/></span>}
+            {p.note&&p.status!=="error"&&<span className="pending-note">{p.note}</span>}
+            {p.status==="error"&&<>
+              <span className="pending-error">{p.error}</span>
+              <button className="btn-ghost" disabled={uploading}
+                onClick={()=>retryPending(p)}>Retry</button></>}
+            {!active&&p.status!=="done"&&
+              <button className="btn-ghost" disabled={uploading}
+                onClick={()=>setPending(q=>q.filter(x=>x.id!==p.id))}>Remove</button>}
+          </span>
+        </div>)})}
       <div className="pending-actions">
-        <button className="btn-primary" onClick={savePending} disabled={busy}>
-          {busy?"Saving…":"Save "+pending.length+" photo"+(pending.length>1?"s":"")+" to "+currentTitle}</button>
-        <button className="btn-ghost" onClick={()=>setPending([])}>Cancel</button>
+        <button className="btn-primary" onClick={savePending} disabled={uploading}>
+          {uploading?"Saving…":
+            pending.some(p=>p.status==="error")&&!pending.some(p=>p.status==="waiting")
+            ?"Retry failed photo"+(pending.filter(p=>p.status==="error").length>1?"s":"")
+            :"Save "+pending.filter(p=>p.status!=="done").length+" photo"+
+              (pending.filter(p=>p.status!=="done").length>1?"s":"")+" to "+currentTitle}</button>
+        <button className="btn-ghost" disabled={uploading}
+          onClick={()=>setPending([])}>Cancel</button>
       </div>
     </div>}
 

@@ -217,6 +217,110 @@ function ZoomStage({src,thumb,alt,onSwipe}:{src:string;thumb?:string;alt:string;
  </div>;
 }
 
+
+/* Spinning chapter ring (Dec 28, 2026): replaces the Work grid.
+   Chapter covers ride a circle — drag to spin with inertia, it
+   settles snapped with one chapter at top, slow auto-rotate when
+   idle, center preview opens the chapter at top. Transform-only
+   rAF; reduced motion = no auto-spin, instant snap. */
+function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
+ onOpen:(id:string)=>void}){
+ const n=items.length,step=n?360/n:360;
+ const wrapRef=useRef<HTMLDivElement>(null);
+ const angle=useRef(0),vel=useRef(0),target=useRef<number|null>(null);
+ const drag=useRef<{a0:number;ang0:number;last:number;t:number;moved:number}|null>(null);
+ const hover=useRef(false);
+ const [active,setActive]=useState(0);
+ const activeRef=useRef(0);
+ const norm=(a:number)=>((a%360)+360)%360;
+ const idxOf=(a:number)=>n?((Math.round(-a/step)%n)+n)%n:0;
+ useEffect(()=>{if(!n)return;let raf=0,last=performance.now();
+  const frame=(now:number)=>{raf=requestAnimationFrame(frame);
+   const dt=Math.min(50,now-last)/1000;last=now;
+   if(drag.current){/* angle set by pointer */}
+   else if(target.current!==null){
+     const d=target.current-angle.current;
+     if(Math.abs(d)<.08){angle.current=target.current;target.current=null}
+     else angle.current+=d*(reduced()?1:Math.min(1,dt*7))}
+   else if(Math.abs(vel.current)>2){
+     angle.current+=vel.current*dt;vel.current*=Math.pow(.12,dt);
+     if(Math.abs(vel.current)<=14){vel.current=0;
+       target.current=Math.round(angle.current/step)*step}}
+   else if(!reduced()&&!hover.current)angle.current+=4.5*dt;
+   const el=wrapRef.current;
+   if(el)el.style.setProperty("--ring-angle",`${angle.current}deg`);
+   const i=idxOf(angle.current);
+   if(i!==activeRef.current){activeRef.current=i;setActive(i)}};
+  raf=requestAnimationFrame(frame);
+  return ()=>cancelAnimationFrame(raf)},[n,step]);
+ if(!n)return null;
+ const centerAngle=(e:React.PointerEvent)=>{const r=wrapRef.current!
+   .getBoundingClientRect();
+   return Math.atan2(e.clientY-(r.top+r.height/2),
+     e.clientX-(r.left+r.width/2))*180/Math.PI};
+ const spinTo=(i:number)=>{vel.current=0;
+   let t=-i*step;const cur=angle.current;
+   t=cur+(((t-cur)%360)+540)%360-180;target.current=t};
+ const onDown=(e:React.PointerEvent)=>{
+   if((e.target as HTMLElement).closest(".ring-center"))return;
+   drag.current={a0:centerAngle(e),ang0:angle.current,
+     last:centerAngle(e),t:performance.now(),moved:0};
+   vel.current=0;target.current=null;
+   (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)};
+ const onMove=(e:React.PointerEvent)=>{const d=drag.current;if(!d)return;
+   const a=centerAngle(e);let da=a-d.a0;
+   if(da>180)da-=360;if(da<-180)da+=360;
+   d.moved=Math.max(d.moved,Math.abs(da));
+   let stepDa=a-d.last;if(stepDa>180)stepDa-=360;if(stepDa<-180)stepDa+=360;
+   const now=performance.now(),dt=Math.max(1,now-d.t);
+   vel.current=vel.current*.6+(stepDa/dt*1000)*.4;d.last=a;d.t=now;
+   angle.current=d.ang0+da};
+ const onUp=()=>{const d=drag.current;drag.current=null;if(!d)return;
+   if(d.moved<3){vel.current=0;return}
+   if(Math.abs(vel.current)<=14){vel.current=0;
+     target.current=Math.round(angle.current/step)*step}};
+ const cur=items[active];
+ return <div ref={wrapRef} className="chapter-ring" role="group"
+   aria-label="Chapters — drag to spin, tap to open" tabIndex={0}
+   onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
+   onPointerCancel={onUp}
+   onPointerEnter={e=>{if(e.pointerType==="mouse")hover.current=true}}
+   onPointerLeave={()=>{hover.current=false}}
+   onFocus={()=>{hover.current=true}} onBlur={()=>{hover.current=false}}
+   onKeyDown={e=>{
+     if(e.key==="ArrowRight"||e.key==="ArrowDown"){e.preventDefault();
+       spinTo((activeRef.current+1)%n)}
+     if(e.key==="ArrowLeft"||e.key==="ArrowUp"){e.preventDefault();
+       spinTo((activeRef.current-1+n)%n)}
+     if(e.key==="Enter"){e.preventDefault();onOpen(items[activeRef.current].sec.id)}}}>
+  <div className="chapter-ring-guide" aria-hidden="true"/>
+  <div className="chapter-ring-rotor">
+   {items.map(({sec,photo},i)=>(
+    <button key={sec.id} type="button"
+      className={`ring-item${i===active?" on":""}`}
+      style={{"--a":`${i*step}deg`} as React.CSSProperties}
+      aria-label={i===active?`Open ${sec.title}`:`Spin to ${sec.title}`}
+      onClick={e=>{if(drag.current)return;
+        if(i===activeRef.current)onOpen(sec.id);else spinTo(i)}}>
+      <span className="ring-item-inner">
+        <img src={sized(photo.url,500)} alt="" draggable={false}
+          loading={i===0?"eager":"lazy"} decoding="async"/>
+        <span className="ring-item-label">{sec.title}</span>
+      </span>
+    </button>))}
+  </div>
+  <button type="button" className="ring-center"
+    aria-label={`Open ${cur.sec.title} chapter`}
+    onClick={()=>onOpen(cur.sec.id)}>
+    <img key={cur.photo.id} src={sized(cur.photo.url,700)} alt=""
+      draggable={false} decoding="async"/>
+    <span className="ring-center-veil" aria-hidden="true"/>
+    <span className="ring-center-title">{cur.sec.title}</span>
+    <span className="ring-center-meta">{cur.count} photos · tap to open</span>
+  </button>
+ </div>;
+}
+
 export default function Home(){
  const [secs,setSecs]=useState<S[]>([]); const [photos,setPhotos]=useState<P[]>([]);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
@@ -787,15 +891,12 @@ export default function Home(){
       <p className="theo-intro reveal">Most of these were taken while
         traveling: Belize, Peru, Japan, France, Italy. The rest are from
         home, Southern California and New York.</p>
-      <div className="theo-scatter">
-        {!loaded&&[0,1,2,3,4,5].map(i=>(
-          <div key={i} className={`scatter-img sc${i} skel-block`} aria-hidden="true"/>))}
-        {scatter.map((p,i)=>(
-          <button key={p.id} className={`scatter-img sc${i} reveal`} onClick={()=>openCategory(p.sectionId)}
-            aria-label={`Open ${secs.find(s=>s.id===p.sectionId)?.title||"chapter"} chapter`}>
-            <BlurImg src={sized(p.url,800)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy"/>
-            <span>{secs.find(s=>s.id===p.sectionId)?.title} — {p.caption}</span></button>))}
-      </div>
+      {loaded&&secs.length>0
+        ?<><ChapterRing items={secs.map(sec=>({sec,
+            photo:bySec(sec.id)[0],count:bySec(sec.id).length}))
+            .filter(x=>x.photo)} onOpen={openCategory}/>
+          <p className="ring-hint">drag to spin · tap a chapter to open</p></>
+        :<div className="chapter-ring ring-loading" aria-hidden="true"/>}
     </div>
   </section>
 

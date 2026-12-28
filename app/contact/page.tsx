@@ -1,8 +1,9 @@
 "use client";
-import {useState} from "react";
+import {useRef,useState} from "react";
 import "../globals.css";
 import "../book.css";
-const TOPICS=["Collaboration","Other"];
+import {SiteHeader,SiteFooter} from "../SiteChrome";
+
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -17,39 +18,57 @@ const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="cu
  <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/>
  <circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/></svg>);
 
+type Field="name"|"email"|"message";
+type Errors=Partial<Record<Field,string>>;
+
 export default function Contact(){
- const [shot,setShot]=useState(false);
  const [name,setName]=useState(""); const [email,setEmail]=useState("");
- const [topic,setTopic]=useState(TOPICS[0]); const [message,setMessage]=useState("");
+ const [message,setMessage]=useState("");
  const [busy,setBusy]=useState(false); const [sent,setSent]=useState(false);
- const [error,setError]=useState(""); const [website,setWebsite]=useState("");
- const mailto=()=>`mailto:sabpdo@gmail.com?subject=${encodeURIComponent(`${topic} — from ${name||"your website"}`)}&body=${encodeURIComponent([message,"",name,email].filter(Boolean).join("\n"))}`;
+ const [errors,setErrors]=useState<Errors>({});
+ const [formError,setFormError]=useState("");
+ const [website,setWebsite]=useState("");
+ const nameRef=useRef<HTMLInputElement>(null);
+ const emailRef=useRef<HTMLInputElement>(null);
+ const messageRef=useRef<HTMLTextAreaElement>(null);
+ const mailto=()=>`mailto:sabpdo@gmail.com?subject=${encodeURIComponent(`Message from ${name||"your website"}`)}&body=${encodeURIComponent([message,"",name,email].filter(Boolean).join("\n"))}`;
+ const clearField=(field:Field)=>{
+   setFormError("");
+   setErrors(current=>{
+     if(!current[field])return current;
+     const next={...current};delete next[field];return next})};
  async function submit(e:React.FormEvent){
-   e.preventDefault();setError("");
-   if(!name.trim()){setError("Add your name.");return}
-   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){
-     setError("Add a valid email so I can reply.");return}
-   if(message.trim().length<3){setError("Write a short message.");return}
+   e.preventDefault();setFormError("");
+   const next:Errors={};
+   if(!name.trim())next.name="Add your name.";
+   if(!email.trim())next.email="Add your email.";
+   else if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()))
+     next.email="Enter a valid email, like you@example.com.";
+   if(message.trim().length<3)next.message="Write a short message.";
+   setErrors(next);
+   const first=(["name","email","message"] as Field[]).find(f=>next[f]);
+   if(first){
+     ({name:nameRef,email:emailRef,message:messageRef}[first].current)?.focus();
+     return}
    setBusy(true);
    try{
      const r=await fetch("/api/inquiry",{method:"POST",
        headers:{"content-type":"application/json"},
        body:JSON.stringify({kind:"contact",name:name.trim(),
-         email:email.trim(),topic,message:message.trim(),website})});
+         email:email.trim(),message:message.trim(),website})});
      const d=await r.json().catch(()=>({}));
-     if(!r.ok)throw new Error(d.error||"Something went wrong. Please try again.");
+     if(!r.ok)throw new Error(d.error||"Your message could not be sent. Please try again.");
      setSent(true);
-   }catch(err:any){setError(err?.message||"Something went wrong. Please try again.")}
+   }catch(err:any){
+     // Keep every typed value in place so a failed send loses nothing.
+     setFormError(err?.message||"Your message could not be sent. Please try again.")}
    setBusy(false)}
- return <main>
-  <section className="talk talk-page">
-    <div className="bk-top">
-      <a className="bk-name" href="/" aria-label="Sabrina Do — home">Sabrina Do</a>
-      <nav aria-label="Primary">
-        <a href="/#work">Chapters</a>
-        <a href="/#about">About</a>
-        <span className="on" aria-current="page">Contact</span>
-      </nav>
+ const fieldError=(field:Field)=>errors[field]
+   ?<span className="contact-field-error" id={`contact-${field}-error`}>{errors[field]}</span>
+   :null;
+ return <main className="talk talk-page">
+    <div className="bk-showcase-top contact-top">
+      <SiteHeader dark current="contact"/>
     </div>
     <div className="talk-body contact-body">
       <div className="contact-intro">
@@ -58,17 +77,10 @@ export default function Contact(){
         <p className="talk-meta">
           <a href="mailto:sabpdo@gmail.com"><MailIco/> sabpdo@gmail.com</a><br/>
           <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> @sabrinaa.do</a></p>
-        <div className={`camera-wrap contact-camera${shot?" shot":""}`}
-          onMouseMove={e=>{const r=e.currentTarget.getBoundingClientRect();
-            e.currentTarget.style.setProperty("--rx",`${((e.clientY-r.top)/r.height-.5)*-9}deg`);
-            e.currentTarget.style.setProperty("--ry",`${((e.clientX-r.left)/r.width-.5)*13}deg`)}}
-          onMouseLeave={e=>{e.currentTarget.style.setProperty("--rx","0deg");e.currentTarget.style.setProperty("--ry","0deg")}}>
-          <button type="button" className="camera-btn" aria-label="Take a photo"
-            onClick={()=>{setShot(true);setTimeout(()=>setShot(false),1400)}}>
-
-          </button>
-        </div>
       </div>
+      <figure className="contact-photo">
+        <img src="/headshot.svg" alt="Sabrina Do"/>
+      </figure>
       <div className="contact-card">
       {sent
       ?<div className="contact-sent" role="status">
@@ -81,29 +93,35 @@ export default function Contact(){
              Send another message</button>
          </div>
        </div>
-      :<form className="contact-form" onSubmit={submit} noValidate>
-        <div className="field-label" id="topic-label">Topic</div>
-        <div className="segmented topic-toggle" role="radiogroup" aria-labelledby="topic-label">
-          {TOPICS.map(t=>(
-            <button key={t} type="button" role="radio" aria-checked={topic===t}
-              className={`seg-btn${topic===t?" on":""}`}
-              onClick={()=>setTopic(t)}>{t}</button>))}
-        </div>
+      :<form className="contact-form" onSubmit={submit} noValidate aria-busy={busy}>
         <div className="contact-row">
           <label>Your name
-            <input value={name} onChange={e=>setName(e.target.value)}
-              autoComplete="name" placeholder="Your name"/></label>
+            <input ref={nameRef} value={name} disabled={busy}
+              onChange={e=>{setName(e.target.value);clearField("name")}}
+              autoComplete="name" placeholder="Your name"
+              aria-invalid={!!errors.name}
+              aria-describedby={errors.name?"contact-name-error":undefined}/>
+            {fieldError("name")}</label>
           <label>Email
-            <input type="email" value={email} onChange={e=>setEmail(e.target.value)}
-              autoComplete="email" placeholder="you@example.com"/></label>
+            <input ref={emailRef} type="email" value={email} disabled={busy}
+              onChange={e=>{setEmail(e.target.value);clearField("email")}}
+              autoComplete="email" placeholder="you@example.com"
+              aria-invalid={!!errors.email}
+              aria-describedby={errors.email?"contact-email-error":undefined}/>
+            {fieldError("email")}</label>
         </div>
         <label>Message
-          <textarea value={message} onChange={e=>setMessage(e.target.value)} rows={5}
-            placeholder="What do you have in mind?"/></label>
+          <textarea ref={messageRef} value={message} disabled={busy}
+            onChange={e=>{setMessage(e.target.value);clearField("message")}}
+            rows={5} placeholder="What do you have in mind?"
+            aria-invalid={!!errors.message}
+            aria-describedby={errors.message?"contact-message-error":undefined}/>
+          {fieldError("message")}</label>
         <input className="hp-field" tabIndex={-1} autoComplete="off" aria-hidden="true"
           value={website} onChange={e=>setWebsite(e.target.value)} name="website"/>
-        {error&&<div className="contact-error" role="alert">
-          <p>{error}</p>
+        {busy&&<p className="contact-status" role="status">Sending your message…</p>}
+        {formError&&<div className="contact-error" role="alert">
+          <p>{formError} Your message is still here.</p>
           <a href={mailto()}>Email me instead <ArrowUpRight/></a>
         </div>}
         <button className="btn-primary contact-submit" disabled={busy}>
@@ -111,10 +129,6 @@ export default function Contact(){
       </form>}
       </div>
     </div>
-    <footer className="bk-bottom-bar">
-      <span>© Sabrina Do Photography</span>
-      <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
-    </footer>
-  </section>
+    <SiteFooter/>
  </main>;
 }

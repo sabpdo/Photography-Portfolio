@@ -774,3 +774,86 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-chapter{padding-bottom:0}
 .talk{padding:0 var(--edge)}
 .talk-body{padding-top:26px}
+
+/* Dec 28, 2026 contact/design polish: shared full-width chrome,
+   headshot placement, clear form states, larger readable chapter
+   wheel, centered About, and grid frames at each photo's real ratio. */
+.talk.talk-page{padding:0;background:#fff;color:#111;min-height:100svh;
+ display:flex;flex-direction:column}
+.contact-top{position:static;flex:0 0 auto;width:100%;margin:0}
+.talk-page .bk-top{background:transparent;min-height:0;padding:0;margin:0}
+.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,
+.talk-page .bk-top nav .on{color:#fff}
+.talk-page .bk-top nav .on{font-weight:600;display:inline-flex;
+ align-items:center;min-height:40px}
+.talk-page .contact-body{flex:1;width:100%;box-sizing:border-box;
+ display:grid;grid-template-columns:minmax(280px,.9fr) minmax(360px,1.1fr);
+ grid-template-areas:"intro card" "photo card";
+ align-items:start;column-gap:52px;row-gap:34px;
+ padding:7vh var(--edge) 9vh}
+.contact-intro{grid-area:intro;min-width:0}
+.contact-photo{grid-area:photo;margin:0;width:min(100%,430px)}
+.contact-photo img{display:block;width:100%;height:auto;aspect-ratio:1;
+ object-fit:cover;background:#eee}
+.talk-page .contact-card{grid-area:card;min-width:0}
+.talk-page .talk-title{font-family:var(--font-serif),Georgia,"Times New Roman",serif;
+ font-weight:400;font-size:clamp(36px,5.4vw,60px);line-height:1.05;
+ letter-spacing:-.01em;margin:0 0 22px}
+.talk-page .contact-form input::placeholder,
+.talk-page .contact-form textarea::placeholder{color:#595959;opacity:1}
+.talk-page .contact-form input[aria-invalid="true"],
+.talk-page .contact-form textarea[aria-invalid="true"]{border-color:#b3261e}
+.contact-field-error{display:block;color:#9f1d14;font-size:13px;
+ line-height:1.45;letter-spacing:0;text-transform:none}
+.contact-status{margin:0;color:#333;font-size:14px;line-height:1.5}
+.talk-page .btn-primary,.talk-page .btn-ghost{box-shadow:none}
+.talk-page .btn-primary:hover:not(:disabled),
+.talk-page .btn-ghost:hover:not(:disabled){box-shadow:none;transform:none}
+.talk-page .bk-bottom-bar{width:100%;margin:auto 0 0;box-sizing:border-box}
+@media (max-width:900px){
+ .talk-page .contact-body{grid-template-columns:1fr;
+  grid-template-areas:"intro" "card" "photo";row-gap:38px;
+  padding:6vh var(--edge) 8vh}
+ .contact-photo{width:min(100%,430px)}}
+@media (max-width:640px){
+ .talk-page .contact-body{padding-top:42px;padding-bottom:56px}
+ .contact-photo{width:min(100%,380px)}}
+
+/* Chapter wheel: substantially larger, full-strength labels, and
+   enough clearance that the center circle never covers them. */
+.bk-contents{padding-bottom:7vh}
+.bk-ring{--ring-size:min(94vw,720px);width:var(--ring-size);
+ aspect-ratio:.92;margin-top:5vh}
+.bk-ring-item{width:21%;aspect-ratio:.82;
+ transform:translate(-50%,-50%) rotate(var(--a))
+  translateY(calc(var(--ring-size)*-.385)) rotate(calc(var(--a)*-1))}
+.bk-ring-item-label{margin-top:9px;font-size:12px;color:#222;
+ line-height:1.3}
+.bk-ring-item:not(.on) .bk-ring-item-inner{opacity:1}
+.bk-ring-item.on .bk-ring-item-label{color:#111;font-weight:600}
+.bk-ring-center{width:40%}
+@media (max-width:640px){
+ .bk-ring{--ring-size:min(94vw,430px);margin-top:4vh}
+ .bk-ring-item-label{font-size:11px;margin-top:7px}}
+
+/* About: text centered beside the headshot, no caption, no long
+   empty black tail. */
+.bk-about{padding-top:8vh;padding-bottom:8vh}
+.bk-about-grid{align-items:center;max-width:1080px;margin:0 auto}
+.bk-about figure{max-width:420px}
+@media (max-width:760px){
+ .bk-about{padding-top:56px;padding-bottom:56px}
+ .bk-about-grid{align-items:start}}
+
+/* Grid: the frame takes the loaded photo's natural width/height
+   ratio (set in Img), so no grey strip can sit under it. */
+.bk-grid-item .blur-wrap{min-height:0;background:rgba(255,255,255,.07)}
+.bk-grid-item .blur-main{width:100%;height:100%;object-fit:contain}
+.bk-grid-item .blur-thumb{object-fit:contain}
+@media (max-width:640px){.bk-grid-item .blur-wrap{min-height:0}}
+/* Contact imports legacy globals for the form; keep its generic
+   nav/footer rules from changing the shared homepage chrome. */
+.talk-page .bk-top nav{margin:0;flex-wrap:nowrap}
+.talk-page .bk-bottom-bar{max-width:none;border-top:0;
+ letter-spacing:0;text-transform:none;font-size:12px;color:#fff}
+.talk-page .bk-bottom-bar a{border-bottom:0}

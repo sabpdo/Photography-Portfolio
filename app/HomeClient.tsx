@@ -5,6 +5,8 @@ import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./book.css";
 import {displayTitle,displayLocation} from "../lib/metadata";
+import {SiteHeader,SiteFooter} from "./SiteChrome";
+import photoRatios from "../lib/photo-dimensions.json";
 /* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
    Cover plate full-screen with no headline, spinning ring as contents,
    chapter spreads at varied sizes on a ground tinted by the current
@@ -33,40 +35,26 @@ const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="cu
 const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
-/* One header everywhere (home, chapter, contact): name left, nav
-   grouped right, same type and spacing. Chapter adds its actions to
-   the same nav group. */
-function SiteHeader({dark,onHome,onAbout,onChapters,onClose}:
- {dark?:boolean;onHome:()=>void;onAbout?:()=>void;
-  onChapters?:()=>void;onClose?:()=>void}){
- return <div className={`bk-top${dark?" bk-top-dark":""}`}>
-  <a className="bk-name" href="/" aria-label="Sabrina Do — home"
-    onClick={e=>{e.preventDefault();onHome()}}>Sabrina Do</a>
-  <nav aria-label="Primary">
-   {onChapters&&<button onClick={onChapters}>Chapters</button>}
-   {onAbout&&<button onClick={onAbout}>About</button>}
-   <a href="/contact">Contact</a>
-   {onClose&&<button className="bk-close-x" aria-label="Close chapter"
-     onClick={onClose}><Ico d="M6 6l12 12M18 6L6 18"/></button>}
-  </nav>
- </div>;
-}
 const scrollToId=(id:string)=>document.getElementById(id)?.scrollIntoView(
  {behavior:reduced()?"auto":"smooth"});
 
 /* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
    fills the frame, tiny blurred copy over it, sharp image crossfades
    in after decode. Shimmer only near viewport. One retry on Wix 400s. */
-function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority}:
+function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio}:
  {src:string;srcSet?:string;sizes?:string;alt:string;className?:string;
-  loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto"}){
+  loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";
+  naturalAspect?:boolean;aspectRatio?:number}){
  const [retry,setRetry]=useState(0);
+ const [ratio,setRatio]=useState<number|null>(null);
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
  const wrapRef=useRef<HTMLSpanElement>(null);
  const thumb=src.includes("static.wixstatic.com")?sized(src,48):undefined;
  const reveal=useCallback((el:HTMLImageElement)=>{
+   if(naturalAspect&&el.naturalWidth>0&&el.naturalHeight>0)
+     setRatio(el.naturalWidth/el.naturalHeight);
    if(el.decode)el.decode().then(()=>setOn(true)).catch(()=>setOn(true));
-   else setOn(true)},[]);
+   else setOn(true)},[naturalAspect]);
  const refCb=useCallback((el:HTMLImageElement|null)=>{
    if(el&&el.complete&&el.naturalWidth>0)reveal(el)},[reveal]);
  useEffect(()=>{if(on)return;const el=wrapRef.current;if(!el)return;
@@ -75,6 +63,7 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority}:
      {rootMargin:"240px"});
    io.observe(el);return ()=>io.disconnect()},[on]);
  return <span ref={wrapRef}
+   style={naturalAspect?{aspectRatio:String(ratio||aspectRatio||1.5)}:undefined}
    className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
    {!on&&<span className="blur-shimmer" aria-hidden="true"/>}
    {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
@@ -412,13 +401,14 @@ function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
  if(!ps.length)return <p className="bk-empty">No photos in this chapter yet.</p>;
  return <div className="bk-grid">
   {ps.map((ph,i)=>{const title=displayTitle(ph),loc=displayLocation(ph);
-   return <button key={ph.id} className="bk-grid-item"
+   return <button key={ph.id} data-photo-id={ph.id} className="bk-grid-item"
      aria-label={title?`View ${title}`:"View photograph"}
      onClick={()=>onPick(i)}>
      <Img src={sized(ph.url,640)}
        srcSet={srcSet(ph.url,[400,640,960,1280])}
        sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw"
-       alt={title} loading={i<6?"eager":"lazy"}
+       alt={title} loading={i<6?"eager":"lazy"} naturalAspect
+       aspectRatio={(photoRatios as Record<string,number>)[ph.id]}
        fetchPriority={i===0?"high":"low"}/>
      {(title||loc)&&<span className="bk-grid-cap">{title}
        {loc&&<span className="bk-where">{title?" — ":""}{loc}</span>}</span>}
@@ -684,15 +674,11 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       <figure>
         <img className="bk-headshot" src="/headshot.svg" alt="Sabrina Do"
           loading="lazy"/>
-        <figcaption>Sabrina Do</figcaption>
       </figure>
     </div>
   </section>
 
-  <footer className="bk-bottom-bar">
-    <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
-    <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
-  </footer>
+  <SiteFooter/>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
     <Img src={sized(expand.photo.url,1200)}

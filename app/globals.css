@@ -2075,3 +2075,45 @@ html,body{overflow-x:clip}
  .lb-stage{max-height:calc(100dvh - 215px)}
  .lb-stage img{max-height:calc(100dvh - 215px)}
 }
+
+/* ===== Dec 27, 2026: shimmer loading stage =====
+   Warm cream skeleton fills the exact photo frame while loading;
+   sweep animates only near the viewport (.shimmering, set by an
+   IntersectionObserver), blur thumb sits over it, sharp image
+   crossfades in after decode. Frames reserve their size up front
+   (fixed img dimensions), so nothing shifts as photos arrive. */
+.blur-shimmer{position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(105deg,#E9DFCC 32%,#F8F2E4 46%,#EFE4D0 58%,#E9DFCC 72%);
+ background-size:240% 100%;background-position:120% 0}
+.blur-wrap.shimmering .blur-shimmer{animation:shimmerSweep 1.9s ease-in-out infinite}
+@keyframes shimmerSweep{0%{background-position:120% 0}100%{background-position:-120% 0}}
+/* A quiet drawn horizon line in the frame while it loads */
+.blur-shimmer::after{content:"";position:absolute;left:12%;right:12%;top:50%;
+ height:1px;background:rgba(122,101,72,.28)}
+.blur-wrap .blur-thumb{opacity:0;transition:opacity .8s cubic-bezier(.22,1,.36,1)}
+.blur-wrap:not(.loaded) .blur-thumb{opacity:.92}
+.blur-wrap.loaded .blur-thumb{opacity:0}
+/* Stream/grid frames reserve exact space before the image arrives */
+.cat-gallery .mat .blur-wrap{width:min(68vw,640px);height:min(42vh,400px)}
+.cat-gallery .mat .blur-wrap .blur-main{width:100%;height:100%}
+.cat-gallery .grid-print .mat .blur-wrap{width:100%;height:230px}
+@media (max-width:760px){
+ .cat-gallery .mat .blur-wrap{width:82vw;height:min(48vh,420px)}
+ .cat-gallery .grid-print .mat .blur-wrap{height:150px}
+}
+/* Lightbox: shimmer stage reserves the room, caption/filmstrip stay put */
+.lb-stage.lb-loading{min-height:min(56dvh,620px);width:100%}
+.lb-shimmer{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+ width:min(92vw,980px);height:min(54dvh,600px);pointer-events:none;
+ background:linear-gradient(105deg,#E9DFCC 32%,#F8F2E4 46%,#EFE4D0 58%,#E9DFCC 72%);
+ background-size:240% 100%;animation:shimmerSweep 1.9s ease-in-out infinite;
+ box-shadow:0 40px 90px -45px rgba(60,48,32,.35)}
+.lb-shimmer::after{content:"";position:absolute;left:12%;right:12%;top:50%;
+ height:1px;background:rgba(122,101,72,.28)}
+@media (prefers-reduced-motion:reduce){
+ .blur-wrap.shimmering .blur-shimmer,.lb-shimmer{animation:none;
+  background-position:50% 0}
+ .blur-wrap .blur-thumb,.blur-wrap .blur-main{transition:none}
+}
+.film-thumb{background:#EFE6D6}
+.film-thumb img{background:#EFE6D6;color:transparent}

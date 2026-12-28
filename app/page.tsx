@@ -42,24 +42,47 @@ const coverStyle=(sec?:S|null):React.CSSProperties=>{
    transformOrigin:`${x}% ${y}%`}};
 const scrollTo=(id:string)=>document.getElementById(id)?.scrollIntoView(
  {behavior:reduced()?"auto":"smooth"});
-/* Blur-up loading: a tiny blurred copy of the same photograph sits behind
-   the full image and crossfades out as it loads. No spinner, ever. */
+/* Shimmer + blur-up loading (Dec 27, 2026): a warm cream shimmer fills
+   the exact frame while the photo loads, a tiny blurred copy sits over
+   it, and the sharp image crossfades in only after it has decoded —
+   no pop, no white flash, no layout shift. The shimmer sweep animates
+   only near the viewport (IntersectionObserver) so a long stream of
+   placeholders never repaints offscreen. No spinner, ever. */
 function BlurImg({src,thumb,alt,className,style,loading,fetchPriority,draggable,imgRef}:
  {src:string;thumb?:string;alt:string;className?:string;style?:React.CSSProperties;
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";draggable?:boolean;
   imgRef?:(el:HTMLImageElement|null)=>void}){
- const [on,setOn]=useState(false);
+ const [on,setOn]=useState(false); const [near,setNear]=useState(false);
+ const wrapRef=useRef<HTMLSpanElement>(null);
+ const reveal=useCallback((el:HTMLImageElement)=>{
+   if(el.decode)el.decode().then(()=>setOn(true)).catch(()=>setOn(true));
+   else setOn(true)},[]);
  const refCb=useCallback((el:HTMLImageElement|null)=>{imgRef?.(el);
-   if(el&&el.complete&&el.naturalWidth>0)setOn(true)},[imgRef]);
- return <span className={`blur-wrap${on?" loaded":""}`}>
+   if(el&&el.complete&&el.naturalWidth>0)reveal(el)},[imgRef,reveal]);
+ useEffect(()=>{if(on)return;const el=wrapRef.current;if(!el)return;
+   if(typeof IntersectionObserver==="undefined"){setNear(true);return}
+   const io=new IntersectionObserver(es=>setNear(es.some(e=>e.isIntersecting)),
+     {rootMargin:"240px"});
+   io.observe(el);return ()=>io.disconnect()},[on]);
+ return <span ref={wrapRef}
+   className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
+   {!on&&<span className="blur-shimmer" aria-hidden="true"/>}
    {thumb&&thumb!==src&&<img className="blur-thumb" src={thumb} alt=""
      aria-hidden="true" decoding="async" draggable={false}/>}
    <img ref={refCb} className={`blur-main${className?" "+className:""}`}
      src={src} alt={alt} style={style} loading={loading}
      fetchPriority={fetchPriority} draggable={draggable} decoding="async"
-     onLoad={()=>setOn(true)}/>
+     onLoad={e=>reveal(e.currentTarget)}/>
  </span>;
 }
+/* Warm the browser cache + decoder ahead of the scroll direction so
+   the shimmer is rarely seen. Low priority: never competes with the
+   photo on screen. */
+const warmed=new Set<string>();
+const warmImage=(url:string)=>{
+ if(!url||warmed.has(url))return;warmed.add(url);
+ const im=new Image();(im as any).fetchPriority="low";im.decoding="async";
+ im.src=url;if(im.decode)im.decode().catch(()=>{})};
 const thumbOf=(u:string)=>sized(u,48);
 /* Gallery stream feel — tweak these to change intensity.
    lerp: lower = floatier glide. focusScale: how much the centered
@@ -166,12 +189,17 @@ function ZoomStage({src,thumb,alt,onSwipe}:{src:string;thumb?:string;alt:string;
        if(tRef.current.s>1){setAnim(!reduced());setT({s:1,x:0,y:0})}
        else zoomAt(e.clientX,e.clientY,2.5)}
      else lastTap.current={t:now,x:e.clientX,y:e.clientY}}};
- return <div ref={stageRef} className={`lb-stage${t.s>1?" zoomed":""}`}
+ return <div ref={stageRef}
+   className={`lb-stage${t.s>1?" zoomed":""}${imgOn?"":" lb-loading"}`}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
+  {!imgOn&&<span className="lb-shimmer" aria-hidden="true"/>}
   {thumb&&!imgOn&&<img className="lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
   <img ref={imgRef} src={src} alt={alt} draggable={false}
-    className={imgOn?"lb-main on":"lb-main"} onLoad={()=>setImgOn(true)}
+    className={imgOn?"lb-main on":"lb-main"}
+    onLoad={e=>{const el=e.currentTarget;
+      if(el.decode)el.decode().then(()=>setImgOn(true)).catch(()=>setImgOn(true));
+      else setImgOn(true)}}
     style={{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
       transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}}/>
   <div className="lb-zoom" onPointerDown={e=>e.stopPropagation()}
@@ -352,9 +380,23 @@ export default function Home(){
      ?chapterHash(l.chapterId,viewRef.current):location.pathname);
    setLight(null)},[replaceRoute]);
  const lightPhoto=light?light.list[light.idx]:null;
+ // Lightbox neighbours at the exact size the stage requests (1800),
+ // two each way, decoded ahead so swiping lands on a ready photo.
  useEffect(()=>{if(!light||light.list.length<2)return;
-   [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
-     if(n){const im=new Image();im.src=sized(n.url,1600)}})},[light]);
+   [-2,-1,1,2].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
+     if(n)warmImage(sized(n.url,1800))})},[light]);
+ // Gallery stream/grid: warm prints ahead of the scroll direction
+ // (next 5, previous 2) at stream size, plus their blur thumbs, so
+ // side-to-side scrolling rarely waits on the network.
+ useEffect(()=>{if(phase!=="gallery"||!openId)return;
+   const list=photosRef.current.filter(x=>x.sectionId===openId);
+   const size=viewMode==="grid"?600:800;
+   for(let d=-2;d<=5;d++){const p=list[galleryIdx+d];if(!p)continue;
+     warmImage(sized(p.url,size));warmImage(thumbOf(p.url))}
+   // Chapter covers for the chapters modal / home, low priority.
+   secsRef.current.forEach(sec=>{const c=photosRef.current
+     .find(x=>x.sectionId===sec.id);if(c)warmImage(sized(c.url,200))});
+ },[phase,openId,galleryIdx,viewMode]);
  // Touch: tapping the active (on-screen) title opens it straight away;
  // tapping another title previews it first, second tap opens. Scrolling
  // never triggers a click, so no accidental opens mid-scroll.
@@ -918,7 +960,7 @@ export default function Home(){
             style={{animationDelay:`${Math.min(i,10)*.07}s`}}
             aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
             onClick={()=>{setGalleryIdx(i);openLight(openPhotos,p)}}>
-            <span className="mat"><BlurImg src={sized(p.url,800)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy" draggable={false}/></span>
+            <span className="mat"><BlurImg src={sized(p.url,800)} thumb={thumbOf(p.url)} alt={p.caption} loading={i<4?"eager":"lazy"} fetchPriority={i===0?"high":i<4?"auto":"low"} draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
           </button>))}</div></div>
       :<div className="cat-grid-scroll" data-lenis-prevent><div className="cat-grid">
@@ -928,7 +970,7 @@ export default function Home(){
             style={{animationDelay:`${Math.min(i,10)*.05}s`}}
             aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
             onClick={()=>{setGalleryIdx(i);openLight(openPhotos,p)}}>
-            <span className="mat"><BlurImg src={sized(p.url,600)} thumb={thumbOf(p.url)} alt={p.caption} loading="lazy" draggable={false}/></span>
+            <span className="mat"><BlurImg src={sized(p.url,600)} thumb={thumbOf(p.url)} alt={p.caption} loading={i<6?"eager":"lazy"} fetchPriority={i===0?"high":i<6?"auto":"low"} draggable={false}/></span>
             <span className="cap"><span>{p.caption}</span>{meta(p)&&<span className="where">{meta(p)}</span>}</span>
           </button>))}</div>
         <div className="stream-progress" aria-hidden="true">

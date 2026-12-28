@@ -1,5 +1,8 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
+import gsap from "gsap";
+import {ScrollTrigger} from "gsap/ScrollTrigger";
+import Lenis from "lenis";
 import "./book.css";
 /* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
    Cover plate full-screen with no headline, spinning ring as contents,
@@ -51,17 +54,38 @@ function SiteHeader({dark,onHome,onAbout,actions}:
 const scrollToId=(id:string)=>document.getElementById(id)?.scrollIntoView(
  {behavior:reduced()?"auto":"smooth"});
 
-/* One retry on transient Wix 400s (seen Dec 27, 2026 audit; the same
-   URL returns 200 on retry) instead of a permanently broken plate. */
+/* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
+   fills the frame, tiny blurred copy over it, sharp image crossfades
+   in after decode. Shimmer only near viewport. One retry on Wix 400s. */
 function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority}:
  {src:string;srcSet?:string;sizes?:string;alt:string;className?:string;
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto"}){
  const [retry,setRetry]=useState(0);
- return <img className={className}
-   src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
-   srcSet={retry?undefined:ss} sizes={sizes} alt={alt} loading={loading}
-   fetchPriority={fetchPriority} draggable={false} decoding="async"
-   onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}/>;
+ const [on,setOn]=useState(false); const [near,setNear]=useState(false);
+ const wrapRef=useRef<HTMLSpanElement>(null);
+ const thumb=src.includes("static.wixstatic.com")?sized(src,48):undefined;
+ const reveal=useCallback((el:HTMLImageElement)=>{
+   if(el.decode)el.decode().then(()=>setOn(true)).catch(()=>setOn(true));
+   else setOn(true)},[]);
+ const refCb=useCallback((el:HTMLImageElement|null)=>{
+   if(el&&el.complete&&el.naturalWidth>0)reveal(el)},[reveal]);
+ useEffect(()=>{if(on)return;const el=wrapRef.current;if(!el)return;
+   if(typeof IntersectionObserver==="undefined"){setNear(true);return}
+   const io=new IntersectionObserver(es=>setNear(es.some(e=>e.isIntersecting)),
+     {rootMargin:"240px"});
+   io.observe(el);return ()=>io.disconnect()},[on]);
+ return <span ref={wrapRef}
+   className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
+   {!on&&<span className="blur-shimmer" aria-hidden="true"/>}
+   {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
+     decoding="async" draggable={false} loading={loading}/>}
+   <img ref={refCb} className={`blur-main${className?" "+className:""}`}
+     src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
+     srcSet={retry?undefined:ss} sizes={sizes} alt={alt} loading={loading}
+     fetchPriority={fetchPriority} draggable={false} decoding="async"
+     onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
+     onLoad={e=>reveal(e.currentTarget)}/>
+ </span>;
 }
 const warmed=new Set<string>();
 const warmImage=(url:string,ss?:string,sizes?:string)=>{
@@ -194,15 +218,16 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe}:{src:string;sr
        else zoomAt(e.clientX,e.clientY,2.5)}
      else lastTap.current={t:now,x:e.clientX,y:e.clientY}}};
  return <div ref={stageRef}
-   className={`bk-lb-stage${t.s>1?" zoomed":""}`}
+   className={`bk-lb-stage${t.s>1?" zoomed":""}${imgOn?"":" lb-loading"}`}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
+  {!imgOn&&<span className="lb-shimmer" aria-hidden="true"/>}
   {thumb&&!imgOn&&<img className="bk-lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
   <img ref={imgRef} alt={alt} draggable={false}
     src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
     srcSet={retry?undefined:imgSrcSet} sizes={sizes}
     onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
-    className="bk-lb-main"
+    className={imgOn?"bk-lb-main on":"bk-lb-main"}
     onLoad={e=>{const el=e.currentTarget;
       if(el.decode)el.decode().then(()=>setImgOn(true)).catch(()=>setImgOn(true));
       else setImgOn(true)}}
@@ -502,6 +527,44 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    const on=bar?.querySelector<HTMLElement>(".bk-film-thumb.on");
    if(bar&&on)bar.scrollTo({left:on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2,
      behavior:reduced()?"auto":"smooth"})},[previewIdx,openId,chapterView]);
+ /* OG motion (restored): Lenis smooth scroll + GSAP reveals and
+    cover parallax on home; spreads rise/parallax inside chapter.
+    Stands down for reduced motion; Lenis stops while overlays open. */
+ const lenisRef=useRef<Lenis|null>(null);
+ useEffect(()=>{if(reduced()||!loaded)return;gsap.registerPlugin(ScrollTrigger);
+  const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});
+  lenisRef.current=lenis;lenis.on("scroll",ScrollTrigger.update);
+  const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
+  const ctx=gsap.context(()=>{
+   gsap.utils.toArray<HTMLElement>(".reveal").forEach(el=>{
+     gsap.from(el,{y:60,opacity:0,duration:1.1,ease:"power3.out",
+       scrollTrigger:{trigger:el,start:"top 88%",once:true}})});
+   gsap.fromTo(".bk-cover-img",{yPercent:-6,scale:1.12},{yPercent:6,scale:1.12,
+     ease:"none",scrollTrigger:{trigger:".bk-cover",start:"top top",
+       end:"bottom top",scrub:true}});
+   gsap.from(".bk-ring",{scale:.92,opacity:0,duration:1.2,ease:"power3.out",
+     scrollTrigger:{trigger:".bk-contents",start:"top 75%",once:true}});
+  });
+  return ()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy();lenisRef.current=null}},
+  [loaded]);
+ useEffect(()=>{const l=lenisRef.current;if(!l)return;
+   if(openId||light||chaptersOpen)l.stop();else l.start()},
+  [openId,light,chaptersOpen]);
+ useEffect(()=>{if(reduced()||!openId||chapterView!=="all")return;
+   const scroller=chapterRef.current;if(!scroller)return;
+   gsap.registerPlugin(ScrollTrigger);
+   const ctx=gsap.context(()=>{
+     gsap.utils.toArray<HTMLElement>(".bk-plate").forEach(el=>{
+       gsap.from(el,{y:56,opacity:0,duration:1,ease:"power3.out",
+         scrollTrigger:{trigger:el,scroller,start:"top 92%",once:true}});
+       const img=el.querySelector(".blur-main");
+       if(img)gsap.fromTo(img,{yPercent:-3.5,scale:1.09},{yPercent:3.5,scale:1.09,
+         ease:"none",scrollTrigger:{trigger:el,scroller,
+           start:"top bottom",end:"bottom top",scrub:true}});
+     });
+     gsap.from(".bk-chapter-head h2",{y:44,opacity:0,duration:1,ease:"power3.out"});
+   },scroller);
+   return ()=>ctx.revert()},[openId,chapterView,openPhotos.length]);
  const chapterRgb=useDominant(previewPhoto);
  const lightRgb=useDominant(lightPhoto);
  const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(", ");
@@ -520,7 +583,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    ?<button type="button" className="bk-cover" onClick={()=>scrollToId("work")}
       aria-label="Sabrina Do Photography — scroll to chapters">
       <Img src={sized(cover.url,1200)} srcSet={srcSet(cover.url,[640,960,1280,1600])}
-        sizes="100vw" alt={`${cover.caption} — photograph by Sabrina Do`}
+        className="bk-cover-img" sizes="100vw" alt={`${cover.caption} — photograph by Sabrina Do`}
         loading="eager" fetchPriority="high"/>
       {cover.caption&&<figcaption>{cover.caption}
         {cover.location?`, ${cover.location}`:""}</figcaption>}
@@ -531,7 +594,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       Couldn’t load photos — tap to retry</button>}
 
   {/* Contents: the spinning ring */}
-  <section className="bk-contents" id="work" aria-label="Chapters">
+  <section className="bk-contents reveal" id="work" aria-label="Chapters">
     <SiteHeader onHome={goHome} onAbout={()=>scrollToId("about")}/>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0],
@@ -540,7 +603,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       :<div className="bk-ring bk-ring-loading" aria-hidden="true"/>}
   </section>
 
-  <section className="bk-about" id="about">
+  <section className="bk-about reveal" id="about">
     <div className="bk-about-grid">
       <div>
         <h2>About</h2>
@@ -561,7 +624,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     </div>
   </section>
 
-  <footer className="bk-foot">
+  <footer className="bk-foot reveal">
     <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
     <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
     <a href="mailto:sabpdo@gmail.com">Email</a>
@@ -648,7 +711,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <button className="bk-chapters-close" autoFocus
       onClick={()=>setChaptersOpen(false)}>Close</button>
     <ul>{secs.map(sec=>(
-      <li key={sec.id}><button className={sec.id===openId?"on":""}
+      <li key={sec.id} style={{animationDelay:`${secs.indexOf(sec)*60}ms`}}><button className={sec.id===openId?"on":""}
         aria-current={sec.id===openId?"true":undefined}
         onClick={()=>switchChapter(sec.id)}>{sec.title}</button></li>))}
     </ul>

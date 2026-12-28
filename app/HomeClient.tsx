@@ -4,6 +4,7 @@ import gsap from "gsap";
 import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./book.css";
+import {displayTitle,displayLocation} from "../lib/metadata";
 /* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
    Cover plate full-screen with no headline, spinning ring as contents,
    chapter spreads at varied sizes on a ground tinted by the current
@@ -35,19 +36,18 @@ const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="
 /* One header everywhere (home, chapter, contact): name left, nav
    grouped right, same type and spacing. Chapter adds its actions to
    the same nav group. */
-function SiteHeader({dark,onHome,onAbout,actions}:
- {dark?:boolean;onHome:()=>void;onAbout?:()=>void;actions?:React.ReactNode}){
+function SiteHeader({dark,onHome,onAbout,onChapters,onClose}:
+ {dark?:boolean;onHome:()=>void;onAbout?:()=>void;
+  onChapters?:()=>void;onClose?:()=>void}){
  return <div className={`bk-top${dark?" bk-top-dark":""}`}>
   <a className="bk-name" href="/" aria-label="Sabrina Do — home"
     onClick={e=>{e.preventDefault();onHome()}}>Sabrina Do</a>
   <nav aria-label="Primary">
-   {actions}
-   {onAbout&&<button className="bk-nav-extra" onClick={onAbout}>About</button>}
-   <a className="bk-nav-extra" href="/contact">Contact</a>
-   <a className="bk-nav-ico" href="https://www.instagram.com/sabrinaa.do"
-     aria-label="Sabrina Do on Instagram"><IgIco/></a>
-   <a className="bk-nav-ico" href="mailto:sabpdo@gmail.com"
-     aria-label="Email Sabrina Do"><MailIco/></a>
+   {onChapters&&<button onClick={onChapters}>Chapters</button>}
+   {onAbout&&<button onClick={onAbout}>About</button>}
+   <a href="/contact">Contact</a>
+   {onClose&&<button className="bk-close-x" aria-label="Close chapter"
+     onClick={onClose}><Ico d="M6 6l12 12M18 6L6 18"/></button>}
   </nav>
  </div>;
 }
@@ -144,7 +144,7 @@ const chapterHash=(id:string)=>`#/chapter/${encodeURIComponent(id)}`;
 /* Lightbox zoom stage: pinch, double-tap/click, wheel, drag-pan when
    zoomed, swipe to step when not. Remounted per photo (key) so zoom
    always resets on navigation. */
-function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;onSwipe:(d:number)=>void}){
+function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controlsRef}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;onSwipe:(d:number)=>void;onZoom?:(s:number)=>void;controlsRef?:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
  const [imgOn,setImgOn]=useState(false);
  const [retry,setRetry]=useState(0);
  const [t,setT]=useState({s:1,x:0,y:0}); const [anim,setAnim]=useState(false);
@@ -167,9 +167,12 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe}:{src:string;sr
    const cur=tRef.current;const ns=Math.min(4,Math.max(1,target));
    setAnim(animate&&!reduced());
    setT(clampT({s:ns,x:mx-(mx-cur.x)*(ns/cur.s),y:my-(my-cur.y)*(ns/cur.s)}))},[clampT]);
+ useEffect(()=>{onZoom?.(t.s)},[t.s,onZoom]);
  const zoomStep=useCallback((f:number)=>{
    const st=stageRef.current;if(!st)return;const r=st.getBoundingClientRect();
    zoomAt(r.left+r.width/2,r.top+r.height/2,tRef.current.s*f)},[zoomAt]);
+ useEffect(()=>{if(controlsRef)controlsRef.current={step:zoomStep,
+   reset:()=>{setAnim(!reduced());setT({s:1,x:0,y:0})}}},[controlsRef,zoomStep]);
  useEffect(()=>{const el=stageRef.current;if(!el)return;
    const wheel=(e:WheelEvent)=>{e.preventDefault();
      zoomAt(e.clientX,e.clientY,tRef.current.s*Math.exp(-e.deltaY*.0016),false)};
@@ -233,16 +236,6 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe}:{src:string;sr
       else setImgOn(true)}}
     style={{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
       transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}}/>
-  <div className="bk-lb-zoom" onPointerDown={e=>e.stopPropagation()}
-    onClick={e=>e.stopPropagation()} role="group" aria-label="Zoom controls">
-    <button aria-label="Zoom out" disabled={t.s<=1} onClick={()=>zoomStep(1/1.5)}>
-      <Ico d="M5 12h14"/></button>
-    <button aria-label="Reset zoom"
-      onClick={()=>{setAnim(!reduced());setT({s:1,x:0,y:0})}}>
-      {Math.round(t.s*100)}%</button>
-    <button aria-label="Zoom in" disabled={t.s>=4} onClick={()=>zoomStep(1.5)}>
-      <Ico d="M12 5v14M5 12h14"/></button>
-  </div>
  </div>;
 }
 
@@ -354,9 +347,9 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
    and the panel crossfades to that chapter's cover;
    hovering a title previews it, clicking opens the chapter. The
    spinning ring stays below as contents. */
-function Showcase({items,onOpen,onAbout,onHome}:
+function Showcase({items,onOpen,onAbout,onHome,onChapters}:
  {items:{sec:S;photo:P}[];onOpen:(id:string)=>void;
-  onAbout:()=>void;onHome:()=>void}){
+  onAbout:()=>void;onHome:()=>void;onChapters:()=>void}){
  const n=items.length;
  const outerRef=useRef<HTMLElement>(null);
  const [active,setActive]=useState(0);
@@ -382,14 +375,14 @@ function Showcase({items,onOpen,onAbout,onHome}:
     <div key={sec.id} aria-hidden={i!==shown}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
       <Img src={sized(photo.url,1000)}
-        srcSet={srcSet(photo.url,[560,800,1100,1400])}
+        srcSet={srcSet(photo.url,[560,800,1100,1400,1800])}
         sizes="(max-width:640px) calc(100vw - 32px), 55vw"
         alt="" loading={i===0?"eager":"lazy"}
         fetchPriority={i===0?"high":"low"}/>
     </div>))}
    <div className="bk-showcase-veil" aria-hidden="true"/>
    <div className="bk-showcase-top">
-     <SiteHeader dark onHome={onHome} onAbout={onAbout}/>
+     <SiteHeader dark onHome={onHome} onAbout={onAbout} onChapters={onChapters}/>
    </div>
    <ul className="bk-showcase-titles">
     {items.map(({sec},i)=>(
@@ -405,7 +398,7 @@ function Showcase({items,onOpen,onAbout,onHome}:
    </ul>
    <div className="bk-showcase-foot">
      <span key={cur.sec.id} className="bk-showcase-caption">
-       {cur.photo.caption}{cur.photo.location?`, ${cur.photo.location}`:""}</span>
+       {[displayTitle(cur.photo),displayLocation(cur.photo)].filter(Boolean).join(", ")}</span>
      <span className="bk-showcase-progress" aria-hidden="true">
        <span style={{transform:`scaleX(${(shown+1)/n})`}}/></span>
    </div>
@@ -413,97 +406,52 @@ function Showcase({items,onOpen,onAbout,onHome}:
  </section>;
 }
 
-/* OG scrolling stream (restored Dec 28, 2026): horizontal prints with
-   center-focus scale/opacity, drag or wheel to scroll, progress line,
-   click a print for the full preview. Section header on top. */
-function StreamView({sec,photos:ps,subtitle,meta,onPick}:
- {sec:S;photos:P[];subtitle:string;meta:(p:P)=>string;onPick:(i:number)=>void}){
- const ref=useRef<HTMLDivElement>(null);
- const progRef=useRef<HTMLDivElement>(null);
- const drag=useRef<{x:number;left:number;moved:number}|null>(null);
- const paint=useCallback(()=>{const el=ref.current;if(!el)return;
-   const mid=el.scrollLeft+el.clientWidth/2;
-   el.querySelectorAll<HTMLElement>(".bk-stream-item").forEach(node=>{
-     const c=node.offsetLeft+node.offsetWidth/2;
-     const d=Math.min(1,Math.abs(c-mid)/(el.clientWidth*.62));
-     const inner=node.firstElementChild as HTMLElement|null;
-     if(inner){inner.style.transform=
-       `scale(${reduced()?1:1.04-d*.13}) translateY(${d*14}px)`;
-       inner.style.opacity=String(1-d*.55)}});
-   const max=el.scrollWidth-el.clientWidth;
-   if(progRef.current)progRef.current.style.transform=
-     `scaleX(${max>0?el.scrollLeft/max:0})`},[]);
- useEffect(()=>{paint();const el=ref.current;if(!el)return;
-   let raf=0;const on=()=>{cancelAnimationFrame(raf);
-     raf=requestAnimationFrame(paint)};
-   el.addEventListener("scroll",on,{passive:true});
-   const wheel=(e:WheelEvent)=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
-     e.preventDefault();el.scrollLeft+=e.deltaY}};
-   el.addEventListener("wheel",wheel,{passive:false});
-   addEventListener("resize",on);
-   return ()=>{el.removeEventListener("scroll",on);
-     el.removeEventListener("wheel",wheel);
-     removeEventListener("resize",on);cancelAnimationFrame(raf)}},[paint,ps.length]);
- const by=(d:number)=>ref.current?.scrollBy(
-   {left:d*ref.current.clientWidth*.72,behavior:reduced()?"auto":"smooth"});
- return <div className="bk-stream-view">
-  <div className="bk-chapter-head bk-stream-head">
-    <h2>{sec.title}</h2>
-    {subtitle&&<p>{subtitle}</p>}
-  </div>
-  {ps.length===0?<p className="bk-empty">No photos in this chapter yet.</p>
-  :<>
-  <div className="bk-stream" ref={ref} data-lenis-prevent
-    aria-label={`${sec.title} photographs, scroll sideways`}
-    onPointerDown={e=>{drag.current={x:e.clientX,
-      left:ref.current?.scrollLeft||0,moved:0}}}
-    onPointerMove={e=>{const d=drag.current,el=ref.current;if(!d||!el)return;
-      const dx=e.clientX-d.x;d.moved=Math.max(d.moved,Math.abs(dx));
-      if(d.moved>4)el.scrollLeft=d.left-dx}}
-    onPointerUp={()=>setTimeout(()=>{drag.current=null},0)}
-    onPointerCancel={()=>{drag.current=null}}>
-    {ps.map((p,i)=>(
-     <button key={p.id} className="bk-stream-item"
-       aria-label={`Enlarge photo: ${p.caption||sec.title}`}
-       onClick={()=>{if((drag.current?.moved||0)>6)return;onPick(i)}}>
-       <span className="bk-stream-inner">
-         <Img src={sized(p.url,900)} srcSet={srcSet(p.url,[560,900,1280])}
-           sizes="(max-width:640px) 78vw, 720px" alt={p.caption}
-           loading={i<3?"eager":"lazy"} fetchPriority={i===0?"high":"low"}/>
-         <figcaption>{p.caption}
-           {meta(p)&&<span className="bk-where"> — {meta(p)}</span>}</figcaption>
-       </span>
-     </button>))}
-  </div>
-  <div className="bk-stream-foot">
-    <div className="bk-stream-progress" aria-hidden="true">
-      <div ref={progRef} className="bk-stream-progress-fill"/></div>
-    {ps.length>1&&<span className="bk-stream-arrows">
-      <button aria-label="Scroll stream back" onClick={()=>by(-1)}><ChevLeft/></button>
-      <button aria-label="Scroll stream forward" onClick={()=>by(1)}><ChevRight/></button>
-    </span>}
-  </div>
-  </>}
+/* Grid view: many uncropped photos at once, natural shapes in
+   columns. Click one to see it single. */
+function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
+ if(!ps.length)return <p className="bk-empty">No photos in this chapter yet.</p>;
+ return <div className="bk-grid">
+  {ps.map((ph,i)=>{const title=displayTitle(ph),loc=displayLocation(ph);
+   return <button key={ph.id} className="bk-grid-item"
+     aria-label={title?`View ${title}`:"View photograph"}
+     onClick={()=>onPick(i)}>
+     <Img src={sized(ph.url,640)}
+       srcSet={srcSet(ph.url,[400,640,960,1280])}
+       sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw"
+       alt={title} loading={i<6?"eager":"lazy"}
+       fetchPriority={i===0?"high":"low"}/>
+     {(title||loc)&&<span className="bk-grid-cap">{title}
+       {loc&&<span className="bk-where">{title?" — ":""}{loc}</span>}</span>}
+   </button>})}
  </div>;
 }
 
-/* Spread rhythm: seven plates, then mirrored. One large, two small,
-   one wide, one offset single, two small staggered. */
-const slotFor=(i:number)=>{
- const mirror=Math.floor(i/7)%2===1,r=i%7;
- if(r===0)return"bk-slot-large";
- if(r===1)return mirror?"bk-slot-pair-a-m":"bk-slot-pair-a";
- if(r===2)return mirror?"bk-slot-pair-b-m":"bk-slot-pair-b";
- if(r===3)return"bk-slot-wide";
- if(r===4)return mirror?"bk-slot-single-l":"bk-slot-single-r";
- if(r===5)return (mirror?"bk-slot-pair-a-m":"bk-slot-pair-a");
- return (mirror?"bk-slot-pair-b-m":"bk-slot-pair-b")+" bk-stagger";
-};
-const slotSizes=(i:number)=>{const r=i%7;
- return r===3?"100vw":r===0?"(max-width:640px) 100vw, 1100px"
-  :r===4?"(max-width:640px) 76vw, 640px":"(max-width:640px) 48vw, 560px"};
-const slotWidths=(i:number)=>{const r=i%7;
- return r===0||r===3?[640,960,1280,1600]:[400,640,960]};
+/* Caption row under a single photo: title/location on the shared left
+   edge, counter and zoom controls beside the caption. Missing or
+   generic titles/locations render nothing. */
+function CaptionBar({photo,idx,total,zoomPct,controlsRef,extra}:
+ {photo:P;idx:number;total:number;zoomPct:number;
+  controlsRef:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>;
+  extra?:string}){
+ const title=displayTitle(photo),loc=displayLocation(photo);
+ const bits=[loc,extra].filter(Boolean).join(", ");
+ return <div className="bk-caption-bar">
+  <div className="bk-caption-text">
+   {title&&<p className="bk-lb-caption">{title}</p>}
+   {bits&&<p className="bk-lb-exif">{bits}</p>}
+  </div>
+  <span className="bk-counter" aria-label={`Photo ${idx+1} of ${total}`}>
+    {idx+1} / {total}</span>
+  <span className="bk-zoom" role="group" aria-label="Zoom controls">
+   <button aria-label="Zoom out" disabled={zoomPct<=100}
+     onClick={()=>controlsRef.current?.step(1/1.5)}><Ico d="M5 12h14"/></button>
+   <button aria-label="Reset zoom"
+     onClick={()=>controlsRef.current?.reset()}>{zoomPct}%</button>
+   <button aria-label="Zoom in" disabled={zoomPct>=400}
+     onClick={()=>controlsRef.current?.step(1.5)}><Ico d="M12 5v14M5 12h14"/></button>
+  </span>
+ </div>;
+}
 
 export type InitialContent={sections:S[];photos:P[]}|null;
 const publicOnly=(d:InitialContent)=>{
@@ -521,9 +469,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const [chaptersOpen,setChaptersOpen]=useState(false);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [currentIdx,setCurrentIdx]=useState(0);
- const [chapterView,setChapterView]=useState<"preview"|"stream"|"all">("preview");
+ const [chapterView,setChapterView]=useState<"single"|"grid">("single");
+ const [zoomPct,setZoomPct]=useState(100);
+ const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
  const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
- const filmRef=useRef<HTMLDivElement>(null);
  const chapterRef=useRef<HTMLDivElement>(null);
  const sdRef=useRef(0); const routeReady=useRef(false);
  const secsRef=useRef<S[]>([]); const photosRef=useRef<P[]>([]);
@@ -555,7 +504,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const openCategory=useCallback((id:string)=>{
    pushRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);
-   setChapterView("preview");
+   setChapterView("single");
    setChaptersOpen(false);setLight(null)},[pushRoute]);
  const closeCategory=useCallback(()=>{
    if(sdRef.current>0){history.back();return}
@@ -569,7 +518,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    // Replace, not push: switching chapters is one visit, so Close
    // exits to home in one click.
    replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);
-   setChapterView("preview")};
+   setChapterView("single")};
  const lightHash=useCallback((l:{origin:"chapter"|"selected";chapterId?:string},pid:string)=>
    l.origin==="selected"?`#/selected/photo/${encodeURIComponent(pid)}`
    :`#/chapter/${encodeURIComponent(l.chapterId||"")}/photo/${encodeURIComponent(pid)}`,[]);
@@ -594,13 +543,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  // Neighbours at stage size, decoded ahead so swiping lands ready.
  useEffect(()=>{if(!light||light.list.length<2)return;
    [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
-     if(n)warmImage(sized(n.url,1200),srcSet(n.url,[800,1200,1800]),"100vw")})},[light]);
+     if(n)warmImage(sized(n.url,1400),srcSet(n.url,[640,960,1280,1800,2400]),"100vw")})},[light]);
  const applyRoute=useCallback((hash:string,initial=false)=>{
    const route=parseRoute(hash);setChaptersOpen(false);
    const allSecs=secsRef.current,allPhotos=photosRef.current;
    if(route.kind==="chapter"&&route.chapterId&&allSecs.some(x=>x.id===route.chapterId)){
      const list=allPhotos.filter(x=>x.sectionId===route.chapterId);
-     setOpenId(route.chapterId);setChapterView("preview");
+     setOpenId(route.chapterId);setChapterView("single");
      const idx=route.photoId?list.findIndex(x=>x.id===route.photoId):-1;
      setCurrentIdx(idx>=0?idx:0);setLight(null);
      return}
@@ -638,35 +587,18 @@ export default function Home({initial=null}:{initial?:InitialContent}){
      else if(openId)closeCategory()}
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
-   if(!light&&!chaptersOpen&&openId&&chapterView==="preview"){
+   if(!light&&!chaptersOpen&&openId&&chapterView==="single"){
      if(e.key==="ArrowLeft")setCurrentIdx(i=>i-1);
      if(e.key==="ArrowRight")setCurrentIdx(i=>i+1)}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
   [light,openId,chaptersOpen,chapterView,closeCategory,closeLight,stepLight]);
- // Chapter ground follows the plate nearest the middle of the screen.
- useEffect(()=>{if(!openId||chapterView!=="all")return;
-   const el=chapterRef.current;if(!el)return;
-   el.scrollTop=0;let raf=0;
-   const onScroll=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
-     const mid=el.scrollTop+el.clientHeight/2;let best=0,bd=Infinity;
-     el.querySelectorAll<HTMLElement>("[data-plate]").forEach(node=>{
-       const c=node.offsetTop+node.offsetHeight/2;
-       const d=Math.abs(c-mid);if(d<bd){bd=d;best=Number(node.dataset.plate)}});
-     setCurrentIdx(prev=>prev===best?prev:best)})};
-   el.addEventListener("scroll",onScroll,{passive:true});
-   return ()=>{el.removeEventListener("scroll",onScroll);cancelAnimationFrame(raf)}},
-  [openId,chapterView]);
  const previewIdx=openPhotos.length
    ?((currentIdx%openPhotos.length)+openPhotos.length)%openPhotos.length:0;
  const previewPhoto=openPhotos[previewIdx]||null;
- useEffect(()=>{if(!openId||chapterView!=="preview"||openPhotos.length<2)return;
+ useEffect(()=>{if(!openId||chapterView!=="single"||openPhotos.length<2)return;
    [-1,1].forEach(d=>{const n=openPhotos[(previewIdx+d+openPhotos.length)%openPhotos.length];
-     if(n)warmImage(sized(n.url,1200),srcSet(n.url,[800,1200,1800]),"100vw")})},
+     if(n)warmImage(sized(n.url,1400),srcSet(n.url,[640,960,1280,1800,2400]),"100vw")})},
   [openId,chapterView,previewIdx,openPhotos]);
- useEffect(()=>{const bar=filmRef.current;
-   const on=bar?.querySelector<HTMLElement>(".bk-film-thumb.on");
-   if(bar&&on)bar.scrollTo({left:on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2,
-     behavior:reduced()?"auto":"smooth"})},[previewIdx,openId,chapterView]);
  /* OG motion (restored): Lenis smooth scroll + GSAP reveals and
     cover parallax on home; spreads rise/parallax inside chapter.
     Stands down for reduced motion; Lenis stops while overlays open. */
@@ -690,24 +622,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  useEffect(()=>{const l=lenisRef.current;if(!l)return;
    if(openId||light||chaptersOpen)l.stop();else l.start()},
   [openId,light,chaptersOpen]);
- useEffect(()=>{if(reduced()||!openId||chapterView!=="all")return;
-   const scroller=chapterRef.current;if(!scroller)return;
-   gsap.registerPlugin(ScrollTrigger);
-   const ctx=gsap.context(()=>{
-     gsap.utils.toArray<HTMLElement>(".bk-plate").forEach(el=>{
-       gsap.from(el,{y:56,opacity:0,duration:1,ease:"power3.out",
-         scrollTrigger:{trigger:el,scroller,start:"top 92%",once:true}});
-       const img=el.querySelector(".blur-main");
-       if(img)gsap.fromTo(img,{yPercent:-3.5,scale:1.09},{yPercent:3.5,scale:1.09,
-         ease:"none",scrollTrigger:{trigger:el,scroller,
-           start:"top bottom",end:"bottom top",scrub:true}});
-     });
-     gsap.from(".bk-chapter-head h2",{y:44,opacity:0,duration:1,ease:"power3.out"});
-   },scroller);
-   return ()=>ctx.revert()},[openId,chapterView,openPhotos.length]);
  const chapterRgb=useDominant(previewPhoto);
  const lightRgb=useDominant(lightPhoto);
- const meta=(p:P)=>[p.location,p.date].filter(Boolean).join(", ");
  const cover=secs.length?bySec(secs[0].id)[0]:null;
  const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love")
    ||bySec("people-moments")[0]||photos[0]||null;
@@ -722,6 +638,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   {loaded&&secs.length>0
    ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
       onOpen={openCategory} onHome={goHome}
+      onChapters={()=>setChaptersOpen(true)}
       onAbout={()=>scrollToId("about")}/>
    :<div className="bk-cover-empty" aria-hidden="true"/>}
   {(!loaded&&loadError||loaded&&secs.length===0)&&
@@ -730,7 +647,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
 
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
-    <SiteHeader onHome={goHome} onAbout={()=>scrollToId("about")}/>
+    <SiteHeader onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollToId("about")}/>
     <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
@@ -754,20 +671,19 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       {aboutPhoto&&<figure>
         <button onClick={()=>openCategory(aboutPhoto.sectionId)}
           aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
-          <Img src={sized(aboutPhoto.url,900)} srcSet={srcSet(aboutPhoto.url,[480,720,960,1200])}
+          <Img src={sized(aboutPhoto.url,900)} srcSet={srcSet(aboutPhoto.url,[480,720,960,1200,1600])}
             sizes="(max-width:760px) 78vw, 460px"
-            alt={`${aboutPhoto.caption} — photograph by Sabrina Do`} loading="lazy"/>
+            alt={displayTitle(aboutPhoto)?`${displayTitle(aboutPhoto)} — photograph by Sabrina Do`:"Photograph by Sabrina Do"} loading="lazy"/>
         </button>
-        <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
+        {displayTitle(aboutPhoto)&&<figcaption>{displayTitle(aboutPhoto)}</figcaption>}
       </figure>}
     </div>
   </section>
 
-  <footer className="bk-foot reveal">
+  <footer className="bk-bottom-bar">
     <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
     <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
-    <a href="mailto:sabpdo@gmail.com">Email</a>
-    <a href="/contact">Contact</a>
+    <a href="/admin" className="bk-admin-link">Admin</a>
   </footer>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
@@ -777,122 +693,101 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <span className="bk-expand-title">{expand.title}</span>
   </div>}
 
-  {/* Chapter: full-screen preview first, filmstrip below; the
-      varied-size spreads are one tap away under All photos. */}
+  {/* Chapter: two views only — Single and Grid. */}
   {openSec&&<div ref={chapterRef}
     className={`bk-chapter bk-chapter-${chapterView}`} role="dialog"
     aria-modal="true" aria-label={openSec.title}
     style={{backgroundColor:tinted(chapterRgb,.30)}}>
     <SiteHeader dark onHome={goHome}
+      onChapters={()=>setChaptersOpen(true)}
       onAbout={()=>{closeCategory();setTimeout(()=>scrollToId("about"),80)}}
-      actions={<>
-        <span className="bk-bar-title">{openSec.title}</span>
-        <button onClick={()=>setChaptersOpen(true)}>Chapters</button>
-        <span className="bk-view-seg" role="group" aria-label="Chapter view">
-          {(["preview","stream","all"] as const).map(v=>
+      onClose={closeCategory}/>
+    <div className="bk-chapter-head">
+      <div className="bk-chapter-title-row">
+        <h2>{openSec.title}</h2>
+        <span className="bk-view-switch" role="group" aria-label="Chapter view">
+          {(["single","grid"] as const).map(v=>
             <button key={v} className={chapterView===v?"on":""}
               aria-pressed={chapterView===v}
               onClick={()=>setChapterView(v)}>
-              {v==="all"?"All photos":v[0].toUpperCase()+v.slice(1)}</button>)}
+              {v==="single"?"Single":"Grid"}</button>)}
         </span>
-        <button onClick={closeCategory}>Close</button>
-      </>}/>
-    {chapterView==="preview"
-    ?(previewPhoto
-      ?<div className="bk-preview">
-        {openPhotos.length>1&&<>
-          <button className="bk-lb-nav bk-lb-prev" aria-label="Previous photo"
-            onClick={()=>setCurrentIdx(previewIdx-1)}><ChevLeft/></button>
-          <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
-            onClick={()=>setCurrentIdx(previewIdx+1)}><ChevRight/></button></>}
-        <ZoomStage key={`preview-${previewPhoto.id}`}
-          src={sized(previewPhoto.url,1200)}
-          srcSet={srcSet(previewPhoto.url,[800,1200,1800])} sizes="100vw"
-          thumb={sized(previewPhoto.url,200)} alt={previewPhoto.caption}
-          onSwipe={d=>setCurrentIdx(previewIdx+d)}/>
-        <div className="bk-lb-meta">
-          {previewPhoto.caption&&<p className="bk-lb-caption">{previewPhoto.caption}</p>}
-          {meta(previewPhoto)&&<p className="bk-lb-exif">{meta(previewPhoto)}</p>}
-        </div>
-        {openPhotos.length>1&&<div className="bk-filmstrip" ref={filmRef}
-          role="listbox" aria-label="Chapter photographs">
-          {openPhotos.map((ph,i)=>(
-            <button key={ph.id} role="option" aria-selected={i===previewIdx}
-              className={`bk-film-thumb${i===previewIdx?" on":""}`}
-              aria-label={ph.caption||"Untitled photograph"}
-              onClick={()=>setCurrentIdx(i)}>
-              <img src={sized(ph.url,160)} alt="" loading="lazy"
-                decoding="async" draggable={false}/>
-            </button>))}
-        </div>}
       </div>
-      :<p className="bk-empty">No photos in this chapter yet.</p>)
-    :chapterView==="stream"
-    ?<StreamView sec={openSec} photos={openPhotos} subtitle={subtitle}
-        meta={meta} onPick={i=>{setCurrentIdx(i);setChapterView("preview")}}/>
-    :<>
-    <div className="bk-chapter-head">
-      <h2>{openSec.title}</h2>
       {subtitle&&<p>{subtitle}</p>}
     </div>
-    {openPhotos.length===0
-      ?<p className="bk-empty">No photos in this chapter yet.</p>
-      :<div className="bk-spreads">
-        {openPhotos.map((p,i)=>(
-        <button key={p.id} data-plate={i} className={`bk-plate ${slotFor(i)}`}
-          aria-label={`Enlarge photo: ${p.caption||openSec.title}`}
-          onClick={()=>{setCurrentIdx(i);setChapterView("preview")}}>
-          <Img src={sized(p.url,i%7===0||i%7===3?1200:640)}
-            srcSet={srcSet(p.url,slotWidths(i))} sizes={slotSizes(i)}
-            alt={p.caption} loading={i<2?"eager":"lazy"}
-            fetchPriority={i===0?"high":i<2?"auto":"low"}/>
-          <figcaption>{p.caption}
-            {meta(p)&&<span className="bk-where"> — {meta(p)}</span>}</figcaption>
-        </button>))}
+    {chapterView==="single"
+    ?(previewPhoto
+      ?<div className="bk-single">
+        <div className="bk-single-stage">
+          {openPhotos.length>1&&<>
+            <button className="bk-lb-nav bk-lb-prev" aria-label="Previous photo"
+              onClick={()=>setCurrentIdx(previewIdx-1)}><ChevLeft/></button>
+            <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
+              onClick={()=>setCurrentIdx(previewIdx+1)}><ChevRight/></button></>}
+          <ZoomStage key={`single-${previewPhoto.id}`}
+            src={sized(previewPhoto.url,1400)}
+            srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
+            sizes="100vw" thumb={sized(previewPhoto.url,200)}
+            alt={displayTitle(previewPhoto)}
+            onSwipe={d=>setCurrentIdx(previewIdx+d)}
+            onZoom={z=>setZoomPct(Math.round(z*100))}
+            controlsRef={zoomControls}/>
+        </div>
+        <CaptionBar photo={previewPhoto} idx={previewIdx}
+          total={openPhotos.length} zoomPct={zoomPct}
+          controlsRef={zoomControls} extra={previewPhoto.date}/>
+      </div>
+      :<p className="bk-empty">No photos in this chapter yet.</p>)
+    :<>
+      <GridView photos={openPhotos}
+        onPick={i=>{setCurrentIdx(i);setChapterView("single")}}/>
+      {nextSec&&nextSec.id!==openSec.id&&<div className="bk-chapter-end">
+        <button onClick={()=>switchChapter(nextSec.id)}>
+          <span className="bk-next-label">Next chapter</span>
+          <span className="bk-next-title">{nextSec.title}</span>
+        </button>
       </div>}
-    {nextSec&&nextSec.id!==openSec.id&&<div className="bk-chapter-end">
-      <button onClick={()=>switchChapter(nextSec.id)}>
-        <span className="bk-next-label">Next chapter</span>
-        <span className="bk-next-title">{nextSec.title}</span>
-      </button>
-    </div>}
     </>}
   </div>}
 
   {chaptersOpen&&<div className="bk-chapters" role="dialog" aria-modal="true"
     aria-label="Chapters">
-    <button className="bk-chapters-close" autoFocus
-      onClick={()=>setChaptersOpen(false)}>Close</button>
+    <button className="bk-close-x bk-chapters-close" autoFocus
+      aria-label="Close chapters"
+      onClick={()=>setChaptersOpen(false)}><Ico d="M6 6l12 12M18 6L6 18"/></button>
     <ul>{secs.map(sec=>(
-      <li key={sec.id} style={{animationDelay:`${secs.indexOf(sec)*60}ms`}}><button className={sec.id===openId?"on":""}
-        aria-current={sec.id===openId?"true":undefined}
-        onClick={()=>switchChapter(sec.id)}>{sec.title}</button></li>))}
+      <li key={sec.id} style={{animationDelay:`${secs.indexOf(sec)*60}ms`}}>
+        <button className={sec.id===openId?"on":""}
+          aria-current={sec.id===openId?"true":undefined}
+          onClick={()=>{if(openId)switchChapter(sec.id);
+            else{setChaptersOpen(false);openCategory(sec.id)}}}>
+          {sec.title}</button></li>))}
     </ul>
   </div>}
 
   {light&&lightPhoto&&<div className="bk-lightbox" role="dialog" aria-modal="true"
-    aria-label={lightPhoto.caption||"Photograph"}
+    aria-label={displayTitle(lightPhoto)||"Photograph"}
     style={{backgroundColor:tinted(lightRgb,.22)}} onClick={closeLight}>
-    <button className="bk-lb-close" autoFocus
-      onClick={e=>{e.stopPropagation();closeLight()}}>Close</button>
-    {light.list.length>1&&<>
-      <button className="bk-lb-nav bk-lb-prev" aria-label="Previous photo"
-        onClick={e=>{e.stopPropagation();stepLight(-1)}}><ChevLeft/></button>
-      <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
-        onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
-    {/* Keys must differ between siblings or React stacks stages. */}
-    <ZoomStage key={`stage-${lightPhoto.id}`} src={sized(lightPhoto.url,1200)}
-      srcSet={srcSet(lightPhoto.url,[800,1200,1800])} sizes="100vw"
-      thumb={sized(lightPhoto.url,200)}
-      alt={lightPhoto.caption} onSwipe={stepLight}/>
-    <div className="bk-lb-meta" key={`meta-${lightPhoto.id}`}
-      onClick={e=>e.stopPropagation()}>
-      {lightPhoto.caption&&<p className="bk-lb-caption">{lightPhoto.caption}</p>}
-      {(()=>{const bits=[secTitle(lightPhoto.sectionId),
-          lightPhoto.location&&lightPhoto.location!==secTitle(lightPhoto.sectionId)
-            ?lightPhoto.location:"",
-          lightPhoto.date,lightPhoto.camera,lightPhoto.exif].filter(Boolean);
-        return bits.length?<p className="bk-lb-exif">{bits.join(", ")}</p>:null})()}
+    <button className="bk-close-x bk-lb-close" autoFocus aria-label="Close photo"
+      onClick={e=>{e.stopPropagation();closeLight()}}>
+      <Ico d="M6 6l12 12M18 6L6 18"/></button>
+    <div className="bk-single-stage">
+      {light.list.length>1&&<>
+        <button className="bk-lb-nav bk-lb-prev" aria-label="Previous photo"
+          onClick={e=>{e.stopPropagation();stepLight(-1)}}><ChevLeft/></button>
+        <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
+          onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
+      <ZoomStage key={`stage-${lightPhoto.id}`} src={sized(lightPhoto.url,1400)}
+        srcSet={srcSet(lightPhoto.url,[640,960,1280,1800,2400])} sizes="100vw"
+        thumb={sized(lightPhoto.url,200)} alt={displayTitle(lightPhoto)}
+        onSwipe={stepLight} onZoom={z=>setZoomPct(Math.round(z*100))}
+        controlsRef={zoomControls}/>
+    </div>
+    <div onClick={e=>e.stopPropagation()}>
+      <CaptionBar photo={lightPhoto} idx={light.idx} total={light.list.length}
+        zoomPct={zoomPct} controlsRef={zoomControls}
+        extra={[lightPhoto.date,lightPhoto.camera,lightPhoto.exif]
+          .filter(Boolean).join(", ")}/>
     </div>
   </div>}
  </main>;

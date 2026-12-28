@@ -46,12 +46,9 @@ export default function Contact(){
     <div className="bk-top">
       <a className="bk-name" href="/" aria-label="Sabrina Do — home">Sabrina Do</a>
       <nav aria-label="Primary">
+        <a href="/#work">Chapters</a>
         <a href="/#about">About</a>
         <span className="on" aria-current="page">Contact</span>
-        <a className="bk-nav-ico" href="https://www.instagram.com/sabrinaa.do"
-          aria-label="Sabrina Do on Instagram"><IgIco/></a>
-        <a className="bk-nav-ico" href="mailto:sabpdo@gmail.com"
-          aria-label="Email Sabrina Do"><MailIco/></a>
       </nav>
     </div>
     <div className="talk-body contact-body">
@@ -114,8 +111,11 @@ export default function Contact(){
       </form>}
       </div>
     </div>
-    <footer className="talk-foot"><span>© Sabrina Do Photography</span>
-      <span>New York, NY</span></footer>
+    <footer className="bk-bottom-bar">
+      <span>© Sabrina Do Photography</span>
+      <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
+      <a href="/admin" className="bk-admin-link">Admin</a>
+    </footer>
   </section>
  </main>;
 }

@@ -2226,3 +2226,23 @@ html,body{overflow-x:clip}
  .about-editorial .about-links{margin-top:28px}
  .about-editorial .about-portrait img{height:min(58vh,480px)}
 }
+
+/* Metadata flags: missing/generic/duplicate titles, missing locations */
+.meta-flags{margin:18px 0 4px;padding:16px;border:1px solid #d8c9a8;
+ border-radius:12px;background:#fdf8ec}
+.meta-flags h3{margin:0 0 6px;font-size:15px}
+.meta-flags p{margin:0 0 12px;font-size:13px;color:#6b5f45}
+.meta-flags ul{list-style:none;margin:0;padding:0;display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
+.meta-flags li button{display:flex;gap:10px;align-items:center;width:100%;
+ text-align:left;background:#fff;border:1px solid #e5dcc4;border-radius:10px;
+ padding:8px;cursor:pointer}
+.meta-flags li img{width:52px;height:40px;object-fit:cover;border-radius:6px}
+.meta-flags li span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.meta-flags li b{font-size:13px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.meta-flags li small{font-size:11px;color:#8a6d1f}
+.meta-badge{position:absolute;left:8px;bottom:8px;z-index:2;
+ background:#8a6d1f;color:#fff;font-size:10px;font-weight:600;
+ padding:3px 8px;border-radius:999px;max-width:calc(100% - 16px)}
+.cap-flag{color:#8a6d1f;font-size:11px;font-weight:600}

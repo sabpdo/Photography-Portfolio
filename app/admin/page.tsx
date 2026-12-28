@@ -3,6 +3,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from "react";
 import "../globals.css";
 import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
 import type {Photo,Section as Sec} from "../../lib/pool";
+import {metadataIssues} from "../../lib/metadata";
 type Pending={file:File;url:string;caption:string;location:string};
 type Mode="normal"|"select"|"edit";
 type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
@@ -148,11 +149,16 @@ export default function Admin(){
    if(filter==="favorites"&&!p.favorite)return false;
    if(filter==="hidden"&&!p.hidden)return false;
    if(filter==="visible"&&p.hidden)return false;
+   if(filter==="flagged"&&!metaIssues.has(p.id))return false;
    const q=query.trim().toLowerCase();
    return !q||(p.caption+" "+p.location).toLowerCase().includes(q)});
  if(sortBy==="name")visible=[...visible].sort((a,b)=>(a.caption||"").localeCompare(b.caption||""));
  if(sortBy==="date")visible=[...visible].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
  const selPhotos=photos.filter(p=>selected.has(p.id));
+ // Missing/generic/duplicate titles + missing locations, flagged for
+ // Sabrina to fill in. Public site hides missing/generic titles.
+ const metaIssues=metadataIssues(photos);
+ const flagged=photos.filter(p=>metaIssues.has(p.id));
 
  /* ---------- edit (rearrange) mode ---------- */
  function draftSnapshot(){
@@ -804,12 +810,26 @@ export default function Admin(){
         </div>
       </div>})()}
 
+    {mode!=="edit"&&flagged.length>0&&<section className="meta-flags"
+      aria-label="Photos needing a title or location">
+      <h3>Needs title or location ({flagged.length})</h3>
+      <p>Missing and generic titles are hidden on the public site.
+        Click a photo to fill it in.</p>
+      <ul>{flagged.map(ph=>(
+        <li key={ph.id}><button type="button" onClick={()=>openModal(ph)}>
+          <img src={ph.url} alt="" loading="lazy"/>
+          <span><b>{ph.caption||"No title"}</b>
+            <small>{listTitle(ph.sectionId||POOL_ID)} · {(metaIssues.get(ph.id)||[]).join(", ")}</small>
+          </span></button></li>))}
+      </ul>
+    </section>}
+
     {mode!=="edit"&&<div className="admin-toolbar">
       <span className="search-wrap"><SearchIco/>
         <input className="search" type="search" placeholder="Search caption or location" value={query}
           onChange={e=>setQuery(e.target.value)} aria-label="Search photos"/></span>
       <span className="segmented" role="radiogroup" aria-label="Filter photos">
-        {[["all","All"],["favorites","Favorites"],["visible","Visible"],["hidden","Hidden"]].map(([v,label])=>(
+        {[["all","All"],["favorites","Favorites"],["visible","Visible"],["hidden","Hidden"],["flagged","Needs title/location"]].map(([v,label])=>(
           <button key={v} role="radio" aria-checked={filter===v}
             className={"seg-btn"+(filter===v?" on":"")} onClick={()=>setFilter(v)}>{label}</button>))}
       </span>
@@ -910,6 +930,8 @@ export default function Admin(){
               ?<span className="hidden-badge pool-badge"><LockIco/> Private</span>
               :p.hidden&&<span className="hidden-badge">Hidden</span>}
             {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
+            {metaIssues.has(p.id)&&<span className="meta-badge">
+              {(metaIssues.get(p.id)||[]).join(" · ")}</span>}
             {mode==="normal"&&<button type="button" className="tile-copy"
               aria-label={`Copy photo ${p.caption||"Untitled"}`}
               title="Copy photo (paste into a section or the pool)"
@@ -937,8 +959,12 @@ export default function Admin(){
               onClick={e=>{e.stopPropagation();deletePhotos([p])}}><TrashIco/></button>}
           </span>
           <figcaption>
-            <span className="cap-text">{p.caption||"Untitled"}</span>
-            {p.location&&<small className="cap-loc">{p.location}</small>}
+            <span className="cap-text">{p.caption||"No title"}</span>
+            {p.location
+              ?<small className="cap-loc">{p.location}</small>
+              :<small className="cap-flag">Missing location</small>}
+            {metaIssues.has(p.id)&&<small className="cap-flag">
+              {(metaIssues.get(p.id)||[]).join(", ")}</small>}
           </figcaption>
         </figure>)})}
     </div>

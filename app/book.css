@@ -481,3 +481,102 @@ body:has(.talk-page){background:#fff}
 @keyframes bk-expand-out{to{opacity:0}}
 
 .bk{overflow-x:clip}
+
+/* Polish Dec 28, 2026: Single/Grid only, one left edge, bottom bar
+   with Admin, caption counter+zoom, AA chapter names, no phone crop. */
+:root{--edge:4vw}
+@media (max-width:640px){:root{--edge:16px}}
+.bk-contents{padding-left:var(--edge);padding-right:var(--edge)}
+.bk-sec-head{max-width:none;margin-left:0;margin-right:0}
+.bk-about{padding-left:var(--edge);padding-right:var(--edge)}
+.bk-about-grid{max-width:none;margin:0}
+.bk-showcase-top{padding-left:var(--edge);padding-right:var(--edge)}
+.bk-showcase-titles{left:var(--edge)}
+.bk-showcase-foot{left:var(--edge);right:var(--edge)}
+.bk-showcase-titles button{opacity:.78}
+.bk-showcase-titles button.on{opacity:1}
+.bk-chapters li button{color:#fff}
+.bk-chapters li button.on{color:#fff;text-decoration:underline;text-underline-offset:6px}
+.bk-close-x{display:inline-flex;align-items:center;justify-content:center;
+ width:44px;height:44px;background:none;border:0;color:inherit;cursor:pointer;
+ padding:0}
+.bk-close-x .ico{width:20px;height:20px}
+.bk-bottom-bar{position:fixed;left:0;right:0;bottom:0;z-index:7;
+ display:flex;align-items:center;gap:26px;padding:0 var(--edge);
+ min-height:46px;background:rgba(10,10,10,.92);color:#fff;font-size:12px;
+ backdrop-filter:blur(8px)}
+.bk-bottom-bar span{margin-right:auto}
+.bk-bottom-bar a{color:#fff;text-decoration:none;padding:12px 0}
+.bk-bottom-bar a:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-admin-link{font-weight:600}
+.bk-about{padding-bottom:calc(14vh + 46px)}
+.bk-chapter{display:flex;flex-direction:column;padding-bottom:46px}
+.bk-chapter-single{overflow:hidden}
+.bk-chapter-grid{overflow-y:auto}
+.bk-chapter .bk-top{padding:14px var(--edge) 6px}
+.bk-chapter-head{padding:2.5vh var(--edge) 2vh;max-width:none;margin:0;width:100%}
+.bk-chapter-title-row{display:flex;align-items:baseline;gap:28px;flex-wrap:wrap}
+.bk-chapter-head h2{font-size:clamp(32px,4.6vw,54px)}
+.bk-chapter-head p{margin-top:10px}
+.bk-view-switch{display:inline-flex;gap:20px}
+.bk-view-switch button{background:none;border:0;color:#fff;cursor:pointer;
+ font-size:13px;padding:10px 0;opacity:.72}
+.bk-view-switch button.on{opacity:1;text-decoration:underline;
+ text-underline-offset:5px}
+.bk-single{flex:1;min-height:0;display:flex;flex-direction:column}
+.bk-single-stage{flex:1;min-height:0;position:relative;display:flex}
+.bk-single-stage .bk-lb-stage{flex:1;padding:4px var(--edge)}
+.bk-single-stage .bk-lb-nav{top:50%;transform:translateY(-50%)}
+.bk-lb-prev{left:2px}.bk-lb-next{right:2px}
+.bk-caption-bar{display:flex;align-items:center;gap:22px;
+ padding:10px var(--edge) 16px;font-size:12px;color:#fff}
+.bk-caption-text{margin-right:auto;display:flex;gap:18px;align-items:baseline;
+ flex-wrap:wrap;min-width:0}
+.bk-counter{font-variant-numeric:tabular-nums;white-space:nowrap;
+ color:rgba(255,255,255,.85)}
+.bk-zoom{display:inline-flex;align-items:center;gap:2px}
+.bk-zoom button{background:none;border:0;color:#fff;cursor:pointer;
+ min-width:40px;height:40px;display:inline-flex;align-items:center;
+ justify-content:center;font-size:12px;font-variant-numeric:tabular-nums}
+.bk-zoom button:disabled{opacity:.35;cursor:default}
+.bk-grid{columns:4;column-gap:18px;padding:1vh var(--edge) 4vh}
+.bk-grid-item{display:block;width:100%;margin:0 0 26px;padding:0;border:0;
+ background:none;cursor:pointer;text-align:left;color:#fff;
+ break-inside:avoid}
+.bk-grid-item .blur-wrap{background:rgba(255,255,255,.07)}
+.bk-grid-item .blur-main{height:auto;object-fit:contain}
+.bk-grid-item .blur-thumb{object-fit:contain}
+.bk-grid-cap{display:block;margin-top:8px;font-size:11px;line-height:1.5;
+ color:rgba(255,255,255,.88)}
+.bk-grid-cap .bk-where{color:rgba(255,255,255,.62)}
+.bk-chapter-end{padding:8vh var(--edge) 10vh;max-width:none;margin:0}
+.bk-empty{padding-left:var(--edge);padding-right:var(--edge)}
+.bk-lightbox{padding-bottom:46px}
+.bk-lb-close{top:10px;right:calc(var(--edge) - 10px)}
+.bk-chapters{padding-left:var(--edge);padding-right:var(--edge)}
+.bk-chapters-close{margin-left:-10px;color:#fff}
+.bk-about figure .blur-main{object-fit:contain}
+@media (max-width:1024px){.bk-grid{columns:3}}
+@media (max-width:640px){
+ .bk-grid{columns:2;column-gap:12px}
+ .bk-grid-item{margin-bottom:18px}
+ .bk-chapter .bk-top{padding:10px var(--edge) 4px}
+ .bk-chapter-head{padding-top:1.5vh}
+ .bk-caption-bar{gap:12px;padding-bottom:12px}
+ .bk-caption-text{gap:10px}
+ /* Never crop a photo on a phone: showcase panel shows whole frame. */
+ .bk-showcase-bg .blur-main{object-fit:contain}
+ .bk-showcase-bg .blur-thumb{object-fit:contain}
+ .bk-single-stage .bk-lb-stage{padding:2px 8px}
+ .bk-bottom-bar{gap:18px}}
+.bk-grid-item .blur-wrap{min-height:170px}
+.bk-showcase-foot{bottom:calc(46px + 16px)}
+.bk-showcase-titles{bottom:calc(46px + 52px)}
+.bk-showcase-titles button.on{transform:none}
+.bk-single-stage .bk-lb-prev{left:calc(var(--edge) + 2px)}
+.bk-single-stage .bk-lb-next{right:calc(var(--edge) + 2px)}
+@media (max-width:640px){
+ .bk-grid-item .blur-wrap{min-height:120px}
+ .bk-showcase-titles{bottom:calc(46px + 48px)}
+ .bk-single-stage .bk-lb-prev{left:6px}
+ .bk-single-stage .bk-lb-next{right:6px}}

@@ -2212,3 +2212,34 @@ html,body{overflow-x:clip}
 @media (prefers-reduced-motion:reduce){
  .ring-center img{animation:none}
 }
+
+/* About editorial (Dec 28, 2026) — no card, left-aligned */
+.about-editorial{background:#F4F1EA;padding:12vh 6vw 13vh}
+.about-editorial .about-grid{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;
+ gap:6vw;align-items:center;max-width:1280px;margin:0 auto}
+.about-label{font-size:11px;font-weight:600;letter-spacing:.28em;
+ text-transform:uppercase;color:#8A7D6B;margin:0 0 28px}
+.about-intro{font-family:Georgia,"Times New Roman",serif;
+ font-size:clamp(26px,2.6vw,38px);line-height:1.32;font-weight:400;
+ margin:0;text-align:left;max-width:560px}
+.about-editorial .about-links{display:flex;gap:32px;margin:36px 0 0;
+ font-size:13px;letter-spacing:.08em;text-transform:uppercase}
+.about-editorial .about-links a{color:#555;text-decoration:none;
+ border-bottom:1px solid #c9c0ae;padding-bottom:3px}
+.about-editorial .about-links a:hover{color:#111;border-color:#111}
+.about-editorial .about-portrait{margin:0;max-width:none}
+.about-editorial .about-portrait button{display:block;width:100%;padding:0;
+ border:0;background:none;cursor:pointer}
+.about-editorial .about-portrait .blur-wrap{width:100%}
+.about-editorial .about-portrait img{display:block;width:100%;
+ height:min(68vh,640px);object-fit:cover}
+.about-editorial .about-portrait figcaption{margin-top:12px;font-size:11px;
+ letter-spacing:.1em;text-transform:uppercase;color:#999;text-align:left}
+@media (max-width:760px){
+ .about-editorial{padding:64px 20px 72px}
+ .about-editorial .about-grid{grid-template-columns:1fr;gap:40px}
+ .about-label{margin-bottom:20px}
+ .about-intro{font-size:25px;line-height:1.4}
+ .about-editorial .about-links{margin-top:28px}
+ .about-editorial .about-portrait img{height:min(58vh,480px)}
+}

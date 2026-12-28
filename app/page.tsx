@@ -888,9 +888,6 @@ export default function Home(){
         <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
     </div>
     <div className="theo-body">
-      <p className="theo-intro reveal">Most of these were taken while
-        traveling: Belize, Peru, Japan, France, Italy. The rest are from
-        home, Southern California and New York.</p>
       {loaded&&secs.length>0
         ?<><ChapterRing items={secs.map(sec=>({sec,
             photo:bySec(sec.id)[0],count:bySec(sec.id).length}))
@@ -900,30 +897,27 @@ export default function Home(){
     </div>
   </section>
 
-  {/* 3 — Theo collage: huge bold type, overlapping panels, ring of tilted photos */}
-  <section className="collage" id="about">
-    <h2 className="huge huge-2 reveal">ABOUT</h2>
-    <div className="panel panel-b reveal">
-      <div className="about-grid">
-        <div>
-          <p className="theo-intro">I&rsquo;m Sabrina, a photographer based in
-            New York. I grew up in Southern California and went to MIT. By
-            day I&rsquo;m a software engineer; the rest of the time
-            I&rsquo;m chasing good light.</p>
-          <p className="about-links"><a href="/contact">Contact</a> ·{" "}
-            <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
-        </div>
-        {aboutPhoto&&<figure className="about-portrait">
-          <button onClick={()=>openCategory(aboutPhoto.sectionId)}
-            aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
-            <span className="mat"><BlurImg src={sized(aboutPhoto.url,800)}
-              thumb={thumbOf(aboutPhoto.url)}
-              alt={`${aboutPhoto.caption} — photograph by Sabrina Do`}
-              loading="lazy"/></span>
-          </button>
-          <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
-        </figure>}
+  <section className="about-editorial" id="about">
+    <div className="about-grid reveal">
+      <div className="about-copy">
+        <h2 className="about-label">About</h2>
+        <p className="about-intro">I&rsquo;m Sabrina, a photographer based in
+          New York. I grew up in Southern California and went to MIT. By
+          day I&rsquo;m a software engineer; the rest of the time
+          I&rsquo;m chasing good light.</p>
+        <p className="about-links"><a href="/contact">Contact</a>
+          <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       </div>
+      {aboutPhoto&&<figure className="about-portrait">
+        <button onClick={()=>openCategory(aboutPhoto.sectionId)}
+          aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
+          <BlurImg src={sized(aboutPhoto.url,1200)}
+            thumb={thumbOf(aboutPhoto.url)}
+            alt={`${aboutPhoto.caption} — photograph by Sabrina Do`}
+            loading="lazy"/>
+        </button>
+        <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
+      </figure>}
     </div>
   </section>
 

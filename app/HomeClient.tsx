@@ -155,8 +155,8 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controls
  const drag=useRef<{x:number;y:number;tx:number;ty:number;t0:number;moved:number}|null>(null);
  const lastTap=useRef<{t:number;x:number;y:number}|null>(null);
  const clampT=useCallback((n:{s:number;x:number;y:number})=>{
-   const s2=Math.min(4,Math.max(1,n.s));
-   if(s2<=1.01)return{s:1,x:0,y:0};
+   const s2=Math.min(4,Math.max(.5,n.s));
+   if(s2<=1.01)return{s:s2,x:0,y:0};
    const st=stageRef.current,im=imgRef.current;
    const maxX=st&&im?Math.max(0,(im.offsetWidth*s2-st.clientWidth)/2)+48:400;
    const maxY=st&&im?Math.max(0,(im.offsetHeight*s2-st.clientHeight)/2)+48:400;
@@ -164,7 +164,7 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controls
  const zoomAt=useCallback((clientX:number,clientY:number,target:number,animate=true)=>{
    const st=stageRef.current;if(!st)return;const r=st.getBoundingClientRect();
    const mx=clientX-(r.left+r.width/2),my=clientY-(r.top+r.height/2);
-   const cur=tRef.current;const ns=Math.min(4,Math.max(1,target));
+   const cur=tRef.current;const ns=Math.min(4,Math.max(.5,target));
    setAnim(animate&&!reduced());
    setT(clampT({s:ns,x:mx-(mx-cur.x)*(ns/cur.s),y:my-(my-cur.y)*(ns/cur.s)}))},[clampT]);
  useEffect(()=>{onZoom?.(t.s)},[t.s,onZoom]);
@@ -225,7 +225,7 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controls
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
   {!imgOn&&<span className="lb-shimmer" aria-hidden="true"/>}
-  {thumb&&!imgOn&&<img className="bk-lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
+  {thumb&&<img className="bk-lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
   <img ref={imgRef} alt={alt} draggable={false}
     src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
     srcSet={retry?undefined:imgSrcSet} sizes={sizes}
@@ -442,7 +442,7 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef}:
   <span className="bk-counter" aria-label={`Photo ${idx+1} of ${total}`}>
     {idx+1} / {total}</span>
   <span className="bk-zoom" role="group" aria-label="Zoom controls">
-   <button aria-label="Zoom out" disabled={zoomPct<=100}
+   <button aria-label="Zoom out" disabled={zoomPct<=50}
      onClick={()=>controlsRef.current?.step(1/1.5)}><Ico d="M5 12h14"/></button>
    <button aria-label="Reset zoom"
      onClick={()=>controlsRef.current?.reset()}>{zoomPct}%</button>
@@ -587,8 +587,15 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
    if(!light&&!chaptersOpen&&openId&&chapterView==="single"){
-     if(e.key==="ArrowLeft")setCurrentIdx(i=>i-1);
-     if(e.key==="ArrowRight")setCurrentIdx(i=>i+1)}};
+     if(e.key==="ArrowLeft")setCurrentIdx(i=>Math.max(0,i-1));
+     if(e.key==="ArrowRight")setCurrentIdx(i=>{
+       const list=photosRef.current.filter(x=>x.sectionId===openId);
+       if(i>=list.length-1){
+         const all=secsRef.current;const at=all.findIndex(x=>x.id===openId);
+         const nx=all[(at+1)%all.length];
+         if(nx&&nx.id!==openId)setTimeout(()=>switchChapter(nx.id),0);
+         return i}
+       return i+1})}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
   [light,openId,chaptersOpen,chapterView,closeCategory,closeLight,stepLight]);
  const previewIdx=openPhotos.length
@@ -628,6 +635,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    ||bySec("people-moments")[0]||photos[0]||null;
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
  const nextSec=openSec?secs[(secs.indexOf(openSec)+1)%secs.length]:null;
+ const atLast=openPhotos.length>0&&previewIdx===openPhotos.length-1;
+ const stepChapterPhoto=(d:number)=>{
+   if(d>0&&atLast&&nextSec&&nextSec.id!==openSec?.id){switchChapter(nextSec.id);return}
+   setCurrentIdx(Math.min(openPhotos.length-1,Math.max(0,previewIdx+d)))};
 
  return <main className="bk" aria-busy={!loaded}>
   <h1 className="bk-sr">Sabrina Do Photography</h1>
@@ -680,7 +691,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   <footer className="bk-bottom-bar">
     <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
     <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
-    <a href="/admin" className="bk-admin-link">Admin</a>
   </footer>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
@@ -717,15 +727,20 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         <div className="bk-single-stage">
           {openPhotos.length>1&&<>
             <button className="bk-lb-nav bk-lb-prev" aria-label="Previous photo"
-              onClick={()=>setCurrentIdx(previewIdx-1)}><ChevLeft/></button>
-            <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
-              onClick={()=>setCurrentIdx(previewIdx+1)}><ChevRight/></button></>}
+              disabled={previewIdx===0}
+              onClick={()=>stepChapterPhoto(-1)}><ChevLeft/></button>
+            {atLast&&nextSec&&nextSec.id!==openSec.id
+             ?<button className="bk-next-chapter"
+                onClick={()=>switchChapter(nextSec.id)}>
+                Next: {nextSec.title}<ChevRight/></button>
+             :<button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
+                onClick={()=>stepChapterPhoto(1)}><ChevRight/></button>}</>}
           <ZoomStage key={`single-${previewPhoto.id}`}
             src={sized(previewPhoto.url,1400)}
             srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
             sizes="100vw" thumb={sized(previewPhoto.url,200)}
             alt={displayTitle(previewPhoto)}
-            onSwipe={d=>setCurrentIdx(previewIdx+d)}
+            onSwipe={stepChapterPhoto}
             onZoom={z=>setZoomPct(Math.round(z*100))}
             controlsRef={zoomControls}/>
         </div>

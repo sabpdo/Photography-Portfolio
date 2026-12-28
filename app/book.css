@@ -660,3 +660,61 @@ body:has(.talk-page){background:#fff}
 .bk-showcase-top a,.bk-showcase-top button{
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
   0 0 36px rgba(0,0,0,.6)}
+
+/* Dec 28, 2026 audit fix: Single shows the WHOLE photo (contain, never
+   cover-cropped) on a dark blurred fill of itself; menu contrast is
+   fixed white-on-near-black, never mix-blend/photo-dependent. */
+.bk-chapter .bk-top{mix-blend-mode:normal;position:sticky;top:0;z-index:6;
+ background:rgba(10,10,10,.94);color:#fff;backdrop-filter:blur(8px);
+ padding-top:8px;padding-bottom:8px}
+.bk-chapter .bk-top .bk-name,.bk-chapter .bk-top nav a,
+.bk-chapter .bk-top nav button{color:#fff}
+.bk-showcase-top{background:rgba(10,10,10,.94);color:#fff;
+ padding-top:8px;padding-bottom:8px;backdrop-filter:blur(8px)}
+.bk-showcase-top a,.bk-showcase-top button{color:#fff;text-shadow:none}
+.bk-lb-nav,.bk-lb-close,.bk-lb-zoom{mix-blend-mode:normal}
+.bk-lb-nav{background:rgba(10,10,10,.72);color:#fff;border-radius:50%;
+ width:48px;height:48px;padding:0;display:inline-flex;align-items:center;
+ justify-content:center;backdrop-filter:blur(6px)}
+.bk-lb-nav:disabled{opacity:.28;cursor:default}
+.bk-lb-close{background:rgba(10,10,10,.72);color:#fff;border-radius:50%;
+ backdrop-filter:blur(6px)}
+.bk-next-chapter{position:absolute;right:calc(var(--edge) + 2px);top:50%;
+ transform:translateY(-50%);z-index:4;display:inline-flex;align-items:center;
+ gap:8px;background:rgba(10,10,10,.88);color:#fff;border:1px solid rgba(255,255,255,.35);
+ border-radius:999px;padding:14px 18px;font-size:14px;cursor:pointer;
+ backdrop-filter:blur(6px);max-width:min(78vw,340px);text-align:left}
+.bk-next-chapter:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-next-chapter .ico{flex:0 0 auto}
+/* Single: normal flow — solid header, chapter head, stage, caption —
+   so the contain photo can never run under the menu. */
+.bk-chapter-single{overflow:hidden}
+.bk-chapter-single .bk-single{position:relative;inset:auto;z-index:0;flex:1;min-height:0}
+.bk-chapter-single .bk-single-stage{position:relative;inset:auto;flex:1;min-height:0}
+.bk-chapter-single .bk-lb-stage{position:relative;inset:auto;flex:1;
+ padding:8px var(--edge);overflow:hidden}
+.bk-chapter-single .bk-lb-stage img.bk-lb-main{width:auto;height:auto;
+ max-width:100%;max-height:100%;object-fit:contain}
+.bk-lb-blur{position:absolute;inset:0;width:100%;height:100%;max-width:none;
+ max-height:none;object-fit:cover;filter:blur(42px) brightness(.42);
+ opacity:.65;transform:scale(1.15);pointer-events:none}
+.bk-chapter-single .bk-chapter-head{position:relative;z-index:3;
+ pointer-events:auto;text-shadow:none;padding-top:14px;padding-bottom:10px}
+.bk-chapter-single .bk-caption-bar{position:relative;left:auto;right:auto;
+ bottom:auto;z-index:3;background:rgba(10,10,10,.94);text-shadow:none;
+ padding-top:6px;padding-bottom:10px}
+.bk-chapter-single .bk-lb-nav{filter:none}
+.bk-chapter-single .bk-view-switch button{opacity:.78}
+.bk-chapter-single .bk-view-switch button.on{opacity:1}
+.bk-lightbox .bk-lb-stage img.bk-lb-main{object-fit:contain}
+.bk-lightbox .bk-caption-bar{background:rgba(10,10,10,.94)}
+/* Grid: header sticks solid while photos scroll beneath it. */
+.bk-chapter-grid .bk-top{position:sticky;top:0}
+/* Phone showcase: whole opening photo, no sides lost. Desktop keeps
+   the full-screen cover she likes. */
+@media (max-width:640px){
+ .bk-showcase-bg{inset:56px 0 46px;background:#0a0a0a}
+ .bk-showcase-bg .blur-main{object-fit:contain}
+ .bk-showcase-bg .blur-thumb{object-fit:contain}
+ .bk-next-chapter{right:10px;padding:12px 14px;font-size:13px}
+ .bk-chapter-single .bk-lb-stage{padding:4px 8px}}

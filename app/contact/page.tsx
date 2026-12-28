@@ -114,7 +114,6 @@ export default function Contact(){
     <footer className="bk-bottom-bar">
       <span>© Sabrina Do Photography</span>
       <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
-      <a href="/admin" className="bk-admin-link">Admin</a>
     </footer>
   </section>
  </main>;

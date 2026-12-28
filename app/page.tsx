@@ -10,8 +10,8 @@ const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")?u.replace(/w
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Theme chapters (Dec 27, 2026) so the loading skeleton shows true
 // titles in place instead of swapping on load. Places are photo tags.
-const EXPECTED=[["Coastlines",21],["Mountains & Altitude",18],["Cities",32],
-["Golden Hour",14],["People & Moments",17],["Details",23]] as const;
+const EXPECTED=[["Coastlines",21],["Mountains & Altitude",18],["Cities",18],
+["Golden Hour",13],["People & Moments",17],["Details",23]] as const;
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -51,6 +51,10 @@ function BlurImg({src,thumb,alt,className,style,loading,fetchPriority,draggable,
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";draggable?:boolean;
   imgRef?:(el:HTMLImageElement|null)=>void}){
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
+ // Wix occasionally 400s a resized variant under load (seen Dec 27
+ // 2026 audit; the same URL returns 200 on retry). One cache-busted
+ // retry instead of a permanently shimmering/broken frame.
+ const [retry,setRetry]=useState(0);
  const wrapRef=useRef<HTMLSpanElement>(null);
  const reveal=useCallback((el:HTMLImageElement)=>{
    if(el.decode)el.decode().then(()=>setOn(true)).catch(()=>setOn(true));
@@ -68,8 +72,10 @@ function BlurImg({src,thumb,alt,className,style,loading,fetchPriority,draggable,
    {thumb&&thumb!==src&&<img className="blur-thumb" src={thumb} alt=""
      aria-hidden="true" decoding="async" draggable={false}/>}
    <img ref={refCb} className={`blur-main${className?" "+className:""}`}
-     src={src} alt={alt} style={style} loading={loading}
+     src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
+     alt={alt} style={style} loading={loading}
      fetchPriority={fetchPriority} draggable={draggable} decoding="async"
+     onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
      onLoad={e=>reveal(e.currentTarget)}/>
  </span>;
 }
@@ -112,6 +118,7 @@ const chapterHash=(id:string,view?:"grid"|"stream")=>
    always resets on navigation. */
 function ZoomStage({src,thumb,alt,onSwipe}:{src:string;thumb?:string;alt:string;onSwipe:(d:number)=>void}){
  const [imgOn,setImgOn]=useState(false);
+ const [retry,setRetry]=useState(0); // one retry on transient Wix 400s
  const [t,setT]=useState({s:1,x:0,y:0}); const [anim,setAnim]=useState(false);
  const stageRef=useRef<HTMLDivElement>(null); const imgRef=useRef<HTMLImageElement>(null);
  const tRef=useRef(t); tRef.current=t;
@@ -188,7 +195,9 @@ function ZoomStage({src,thumb,alt,onSwipe}:{src:string;thumb?:string;alt:string;
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
   {!imgOn&&<span className="lb-shimmer" aria-hidden="true"/>}
   {thumb&&!imgOn&&<img className="lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
-  <img ref={imgRef} src={src} alt={alt} draggable={false}
+  <img ref={imgRef} alt={alt} draggable={false}
+    src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
+    onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
     className={imgOn?"lb-main on":"lb-main"}
     onLoad={e=>{const el=e.currentTarget;
       if(el.decode)el.decode().then(()=>setImgOn(true)).catch(()=>setImgOn(true));
@@ -262,12 +271,17 @@ export default function Home(){
    if(img)img.style.transform=`scale(${(1.14-v*.08)*zoom}) translateY(${(v-.5)*-2.5}%)`};
  const load=useCallback(()=>{setLoadError(false);
    fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
-   .then(d=>{const ss:S[]=d.sections||[];const ids=new Set(ss.map(s=>s.id));
+   .then(d=>{const all:S[]=d.sections||[];const ids=new Set(all.map(s=>s.id));
      // Defense in depth: the public API already excludes the private
      // unassigned pool and hidden photos; never render them here either
      // (home, gallery and modal all read from this list).
-     setSecs(ss);
-     setPhotos((d.photos||[]).filter((p:P)=>!p.hidden&&!!p.sectionId&&ids.has(p.sectionId)));
+     const pub=(d.photos||[]).filter((p:P)=>!p.hidden&&!!p.sectionId&&ids.has(p.sectionId));
+     // A chapter with no public photos yet (e.g. Animals, Dec 27 2026)
+     // stays out of the public site — no blank stage or empty gallery —
+     // and appears on its own once photos are moved into it. Data is
+     // untouched; admin still sees every section.
+     setSecs(all.filter(s=>pub.some((p:P)=>p.sectionId===s.id)));
+     setPhotos(pub);
      setLoaded(true)})
    .catch(()=>setLoadError(true))},[]);
  useEffect(()=>{load()},[load]);
@@ -353,7 +367,10 @@ export default function Home(){
    requestAnimationFrame(()=>window.scrollTo({top:0,
      behavior:reduced()?"auto":"smooth"}))},[pushRoute]);
  const switchChapter=(id:string)=>{clearTimers();setChaptersOpen(false);setChapterPreviewId(null);setLight(null);
-   pushRoute(chapterHash(id,viewMode));setOpenId(id);setGalleryIdx(0);setPhase("gallery")};
+   // Replace, not push: switching chapters is one visit, so Close
+   // (history.back) exits to home in one click instead of stepping
+   // back through every chapter viewed.
+   replaceRoute(chapterHash(id,viewMode));setOpenId(id);setGalleryIdx(0);setPhase("gallery")};
  const setView=(v:"stream"|"grid")=>{setViewMode(v);
    if(openId)replaceRoute(chapterHash(openId,v))};
  useEffect(()=>()=>clearTimers(),[]);

@@ -2153,3 +2153,11 @@ html,body{overflow-x:clip}
 @keyframes ccIn{from{opacity:0;scale:.92}to{opacity:1;scale:1}}
 @media (hover:none),(pointer:coarse){.cursor-card{display:none}}
 @media (prefers-reduced-motion:reduce){.cursor-card{display:none}}
+
+/* Dec 27 2026 audit: phone tap targets (close was 18px wide icon-only,
+   zoom buttons 34px, chapter rows 38px) */
+@media (max-width:560px){
+ .cat-close{min-width:44px;justify-content:center;padding:12px 10px}
+ .lb-zoom button{width:40px;height:40px}
+ .corso-list .cat{min-height:42px}
+}

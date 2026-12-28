@@ -348,6 +348,147 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
  </div>;
 }
 
+
+
+/* OG main-page showcase (restored Dec 28, 2026): chapter titles over
+   a full-page photo background. Scrolling moves through the titles
+   and the whole background crossfades to that chapter's cover;
+   hovering a title previews it, clicking opens the chapter. The
+   spinning ring stays below as contents. */
+function Showcase({items,onOpen,onAbout,onHome}:
+ {items:{sec:S;photo:P;count:number}[];onOpen:(id:string)=>void;
+  onAbout:()=>void;onHome:()=>void}){
+ const n=items.length;
+ const outerRef=useRef<HTMLElement>(null);
+ const [active,setActive]=useState(0);
+ const [hover,setHover]=useState<number|null>(null);
+ const shown=hover??active;
+ useEffect(()=>{if(!n)return;let raf=0;
+  const on=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
+    const el=outerRef.current;if(!el)return;
+    const total=el.offsetHeight-innerHeight;
+    const prog=total>0?Math.min(1,Math.max(0,-el.getBoundingClientRect().top/total)):0;
+    setActive(Math.min(n-1,Math.round(prog*(n-1))))})};
+  on();addEventListener("scroll",on,{passive:true});
+  addEventListener("resize",on);
+  return ()=>{removeEventListener("scroll",on);
+    removeEventListener("resize",on);cancelAnimationFrame(raf)}},[n]);
+ if(!n)return null;
+ const cur=items[shown];
+ return <section ref={outerRef} className="bk-showcase"
+   style={{height:`calc(100svh + ${(n-1)*58}vh)`}}
+   aria-label="Chapters">
+  <div className="bk-showcase-sticky">
+   {items.map(({sec,photo},i)=>(
+    <div key={sec.id} aria-hidden={i!==shown}
+      className={`bk-showcase-bg${i===shown?" on":""}`}>
+      <Img src={sized(photo.url,1200)}
+        srcSet={srcSet(photo.url,[640,960,1280,1600])} sizes="100vw"
+        alt="" loading={i===0?"eager":"lazy"}
+        fetchPriority={i===0?"high":"low"}/>
+    </div>))}
+   <div className="bk-showcase-veil" aria-hidden="true"/>
+   <div className="bk-showcase-top">
+     <SiteHeader dark onHome={onHome} onAbout={onAbout}/>
+   </div>
+   <ul className="bk-showcase-titles">
+    {items.map(({sec,count},i)=>(
+     <li key={sec.id}>
+      <button className={i===shown?"on":""}
+        aria-current={i===shown?"true":undefined}
+        onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}
+        onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}
+        onClick={()=>onOpen(sec.id)}>
+        <span className="bk-showcase-name">{sec.title}</span>
+        <span className="bk-showcase-count">{count} photos</span>
+      </button>
+     </li>))}
+   </ul>
+   <div className="bk-showcase-foot">
+     <span key={cur.sec.id} className="bk-showcase-caption">
+       {cur.photo.caption}{cur.photo.location?`, ${cur.photo.location}`:""}</span>
+     <span className="bk-showcase-progress" aria-hidden="true">
+       <span style={{transform:`scaleX(${(shown+1)/n})`}}/></span>
+   </div>
+  </div>
+ </section>;
+}
+
+/* OG scrolling stream (restored Dec 28, 2026): horizontal prints with
+   center-focus scale/opacity, drag or wheel to scroll, progress line,
+   click a print for the full preview. Section header on top. */
+function StreamView({sec,photos:ps,subtitle,meta,onPick}:
+ {sec:S;photos:P[];subtitle:string;meta:(p:P)=>string;onPick:(i:number)=>void}){
+ const ref=useRef<HTMLDivElement>(null);
+ const progRef=useRef<HTMLDivElement>(null);
+ const drag=useRef<{x:number;left:number;moved:number}|null>(null);
+ const paint=useCallback(()=>{const el=ref.current;if(!el)return;
+   const mid=el.scrollLeft+el.clientWidth/2;
+   el.querySelectorAll<HTMLElement>(".bk-stream-item").forEach(node=>{
+     const c=node.offsetLeft+node.offsetWidth/2;
+     const d=Math.min(1,Math.abs(c-mid)/(el.clientWidth*.62));
+     const inner=node.firstElementChild as HTMLElement|null;
+     if(inner){inner.style.transform=
+       `scale(${reduced()?1:1.04-d*.13}) translateY(${d*14}px)`;
+       inner.style.opacity=String(1-d*.55)}});
+   const max=el.scrollWidth-el.clientWidth;
+   if(progRef.current)progRef.current.style.transform=
+     `scaleX(${max>0?el.scrollLeft/max:0})`},[]);
+ useEffect(()=>{paint();const el=ref.current;if(!el)return;
+   let raf=0;const on=()=>{cancelAnimationFrame(raf);
+     raf=requestAnimationFrame(paint)};
+   el.addEventListener("scroll",on,{passive:true});
+   const wheel=(e:WheelEvent)=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)){
+     e.preventDefault();el.scrollLeft+=e.deltaY}};
+   el.addEventListener("wheel",wheel,{passive:false});
+   addEventListener("resize",on);
+   return ()=>{el.removeEventListener("scroll",on);
+     el.removeEventListener("wheel",wheel);
+     removeEventListener("resize",on);cancelAnimationFrame(raf)}},[paint,ps.length]);
+ const by=(d:number)=>ref.current?.scrollBy(
+   {left:d*ref.current.clientWidth*.72,behavior:reduced()?"auto":"smooth"});
+ return <div className="bk-stream-view">
+  <div className="bk-chapter-head bk-stream-head">
+    <h2>{sec.title}</h2>
+    {subtitle&&<p>{subtitle}</p>}
+    <p className="bk-count">{ps.length} photos</p>
+  </div>
+  {ps.length===0?<p className="bk-empty">No photos in this chapter yet.</p>
+  :<>
+  <div className="bk-stream" ref={ref} data-lenis-prevent
+    aria-label={`${sec.title} photographs, scroll sideways`}
+    onPointerDown={e=>{drag.current={x:e.clientX,
+      left:ref.current?.scrollLeft||0,moved:0}}}
+    onPointerMove={e=>{const d=drag.current,el=ref.current;if(!d||!el)return;
+      const dx=e.clientX-d.x;d.moved=Math.max(d.moved,Math.abs(dx));
+      if(d.moved>4)el.scrollLeft=d.left-dx}}
+    onPointerUp={()=>setTimeout(()=>{drag.current=null},0)}
+    onPointerCancel={()=>{drag.current=null}}>
+    {ps.map((p,i)=>(
+     <button key={p.id} className="bk-stream-item"
+       aria-label={`Enlarge photo: ${p.caption||sec.title}`}
+       onClick={()=>{if((drag.current?.moved||0)>6)return;onPick(i)}}>
+       <span className="bk-stream-inner">
+         <Img src={sized(p.url,900)} srcSet={srcSet(p.url,[560,900,1280])}
+           sizes="(max-width:640px) 78vw, 720px" alt={p.caption}
+           loading={i<3?"eager":"lazy"} fetchPriority={i===0?"high":"low"}/>
+         <figcaption>{p.caption}
+           {meta(p)&&<span className="bk-where"> — {meta(p)}</span>}</figcaption>
+       </span>
+     </button>))}
+  </div>
+  <div className="bk-stream-foot">
+    <div className="bk-stream-progress" aria-hidden="true">
+      <div ref={progRef} className="bk-stream-progress-fill"/></div>
+    {ps.length>1&&<span className="bk-stream-arrows">
+      <button aria-label="Scroll stream back" onClick={()=>by(-1)}><ChevLeft/></button>
+      <button aria-label="Scroll stream forward" onClick={()=>by(1)}><ChevRight/></button>
+    </span>}
+  </div>
+  </>}
+ </div>;
+}
+
 /* Spread rhythm: seven plates, then mirrored. One large, two small,
    one wide, one offset single, two small staggered. */
 const slotFor=(i:number)=>{
@@ -382,7 +523,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const [chaptersOpen,setChaptersOpen]=useState(false);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [currentIdx,setCurrentIdx]=useState(0);
- const [chapterView,setChapterView]=useState<"preview"|"all">("preview");
+ const [chapterView,setChapterView]=useState<"preview"|"stream"|"all">("preview");
+ const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
  const filmRef=useRef<HTMLDivElement>(null);
  const chapterRef=useRef<HTMLDivElement>(null);
  const sdRef=useRef(0); const routeReady=useRef(false);
@@ -578,16 +720,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
 
  return <main className="bk" aria-busy={!loaded}>
   <h1 className="bk-sr">Sabrina Do Photography</h1>
-  {/* Cover plate */}
-  {cover
-   ?<button type="button" className="bk-cover" onClick={()=>scrollToId("work")}
-      aria-label="Sabrina Do Photography — scroll to chapters">
-      <Img src={sized(cover.url,1200)} srcSet={srcSet(cover.url,[640,960,1280,1600])}
-        className="bk-cover-img" sizes="100vw" alt={`${cover.caption} — photograph by Sabrina Do`}
-        loading="eager" fetchPriority="high"/>
-      {cover.caption&&<figcaption>{cover.caption}
-        {cover.location?`, ${cover.location}`:""}</figcaption>}
-    </button>
+  {/* Main showcase: chapter titles, background follows scroll */}
+  {loaded&&secs.length>0
+   ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0],
+        count:bySec(sec.id).length})).filter(x=>x.photo)}
+      onOpen={openCategory} onHome={goHome}
+      onAbout={()=>scrollToId("about")}/>
    :<div className="bk-cover-empty" aria-hidden="true"/>}
   {(!loaded&&loadError||loaded&&secs.length===0)&&
     <button className="bk-retry" onClick={load}>
@@ -596,10 +734,16 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
     <SiteHeader onHome={goHome} onAbout={()=>scrollToId("about")}/>
+    <div className="bk-sec-head"><h2>Chapters</h2>
+      {loaded&&secs.length>0&&<span>{secs.length} chapters · {photos.length} photos</span>}</div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0],
           count:bySec(sec.id).length})).filter(x=>x.photo)}
-          onOpen={openCategory}/>
+          onOpen={id=>{const ph=bySec(id)[0];
+            if(reduced()||!ph){openCategory(id);return}
+            setExpand({id,photo:ph,title:secTitle(id)});
+            setTimeout(()=>{openCategory(id);
+              setTimeout(()=>setExpand(null),450)},720)}}/>
       :<div className="bk-ring bk-ring-loading" aria-hidden="true"/>}
   </section>
 
@@ -631,6 +775,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <a href="/contact">Contact</a>
   </footer>
 
+  {expand&&<div className="bk-expand" aria-hidden="true">
+    <Img src={sized(expand.photo.url,1200)}
+      srcSet={srcSet(expand.photo.url,[640,960,1280,1600])} sizes="100vw"
+      alt="" loading="eager" fetchPriority="high"/>
+    <span className="bk-expand-title">{expand.title}</span>
+  </div>}
+
   {/* Chapter: full-screen preview first, filmstrip below; the
       varied-size spreads are one tap away under All photos. */}
   {openSec&&<div ref={chapterRef}
@@ -642,8 +793,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       actions={<>
         <span className="bk-bar-title">{openSec.title}</span>
         <button onClick={()=>setChaptersOpen(true)}>Chapters</button>
-        <button onClick={()=>setChapterView(v=>v==="preview"?"all":"preview")}>
-          {chapterView==="preview"?"All photos":"Preview"}</button>
+        <span className="bk-view-seg" role="group" aria-label="Chapter view">
+          {(["preview","stream","all"] as const).map(v=>
+            <button key={v} className={chapterView===v?"on":""}
+              aria-pressed={chapterView===v}
+              onClick={()=>setChapterView(v)}>
+              {v==="all"?"All photos":v[0].toUpperCase()+v.slice(1)}</button>)}
+        </span>
         <button onClick={closeCategory}>Close</button>
       </>}/>
     {chapterView==="preview"
@@ -676,6 +832,9 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         </div>}
       </div>
       :<p className="bk-empty">No photos in this chapter yet.</p>)
+    :chapterView==="stream"
+    ?<StreamView sec={openSec} photos={openPhotos} subtitle={subtitle}
+        meta={meta} onPick={i=>{setCurrentIdx(i);setChapterView("preview")}}/>
     :<>
     <div className="bk-chapter-head">
       <h2>{openSec.title}</h2>

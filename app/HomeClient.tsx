@@ -250,7 +250,7 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe}:{src:string;sr
    with inertia, settles snapped with one chapter at top, slow
    auto-rotate when idle, center preview opens the chapter at top.
    Transform-only rAF; reduced motion = no auto-spin, instant snap. */
-function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
+function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  onOpen:(id:string)=>void}){
  const n=items.length,step=n?360/n:360;
  const wrapRef=useRef<HTMLDivElement>(null);
@@ -343,20 +343,19 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
     <Img key={cur.photo.id} src={sized(cur.photo.url,560)} srcSet={srcSet(cur.photo.url,[400,560,800])} sizes="(max-width:640px) 56vw, 360px" alt="" loading="eager"/>
     <span className="bk-ring-veil" aria-hidden="true"/>
     <span className="bk-ring-title">{cur.sec.title}</span>
-    <span className="bk-ring-meta">{cur.count} photos</span>
   </button>
  </div>;
 }
 
 
 
-/* OG main-page showcase (restored Dec 28, 2026): chapter titles over
-   a full-page photo background. Scrolling moves through the titles
-   and the whole background crossfades to that chapter's cover;
+/* OG main-page showcase (restored Dec 28, 2026): chapter titles beside an
+   inset photo panel. Scrolling moves through the titles
+   and the panel crossfades to that chapter's cover;
    hovering a title previews it, clicking opens the chapter. The
    spinning ring stays below as contents. */
 function Showcase({items,onOpen,onAbout,onHome}:
- {items:{sec:S;photo:P;count:number}[];onOpen:(id:string)=>void;
+ {items:{sec:S;photo:P}[];onOpen:(id:string)=>void;
   onAbout:()=>void;onHome:()=>void}){
  const n=items.length;
  const outerRef=useRef<HTMLElement>(null);
@@ -382,8 +381,9 @@ function Showcase({items,onOpen,onAbout,onHome}:
    {items.map(({sec,photo},i)=>(
     <div key={sec.id} aria-hidden={i!==shown}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
-      <Img src={sized(photo.url,1200)}
-        srcSet={srcSet(photo.url,[640,960,1280,1600])} sizes="100vw"
+      <Img src={sized(photo.url,1000)}
+        srcSet={srcSet(photo.url,[560,800,1100,1400])}
+        sizes="(max-width:640px) calc(100vw - 32px), 55vw"
         alt="" loading={i===0?"eager":"lazy"}
         fetchPriority={i===0?"high":"low"}/>
     </div>))}
@@ -392,7 +392,7 @@ function Showcase({items,onOpen,onAbout,onHome}:
      <SiteHeader dark onHome={onHome} onAbout={onAbout}/>
    </div>
    <ul className="bk-showcase-titles">
-    {items.map(({sec,count},i)=>(
+    {items.map(({sec},i)=>(
      <li key={sec.id}>
       <button className={i===shown?"on":""}
         aria-current={i===shown?"true":undefined}
@@ -400,7 +400,6 @@ function Showcase({items,onOpen,onAbout,onHome}:
         onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}
         onClick={()=>onOpen(sec.id)}>
         <span className="bk-showcase-name">{sec.title}</span>
-        <span className="bk-showcase-count">{count} photos</span>
       </button>
      </li>))}
    </ul>
@@ -451,7 +450,6 @@ function StreamView({sec,photos:ps,subtitle,meta,onPick}:
   <div className="bk-chapter-head bk-stream-head">
     <h2>{sec.title}</h2>
     {subtitle&&<p>{subtitle}</p>}
-    <p className="bk-count">{ps.length} photos</p>
   </div>
   {ps.length===0?<p className="bk-empty">No photos in this chapter yet.</p>
   :<>
@@ -722,8 +720,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   <h1 className="bk-sr">Sabrina Do Photography</h1>
   {/* Main showcase: chapter titles, background follows scroll */}
   {loaded&&secs.length>0
-   ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0],
-        count:bySec(sec.id).length})).filter(x=>x.photo)}
+   ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
       onOpen={openCategory} onHome={goHome}
       onAbout={()=>scrollToId("about")}/>
    :<div className="bk-cover-empty" aria-hidden="true"/>}
@@ -734,11 +731,9 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
     <SiteHeader onHome={goHome} onAbout={()=>scrollToId("about")}/>
-    <div className="bk-sec-head"><h2>Chapters</h2>
-      {loaded&&secs.length>0&&<span>{secs.length} chapters · {photos.length} photos</span>}</div>
+    <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
-      ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0],
-          count:bySec(sec.id).length})).filter(x=>x.photo)}
+      ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
           onOpen={id=>{const ph=bySec(id)[0];
             if(reduced()||!ph){openCategory(id);return}
             setExpand({id,photo:ph,title:secTitle(id)});
@@ -760,7 +755,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         <button onClick={()=>openCategory(aboutPhoto.sectionId)}
           aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
           <Img src={sized(aboutPhoto.url,900)} srcSet={srcSet(aboutPhoto.url,[480,720,960,1200])}
-            sizes="(max-width:760px) 92vw, 640px"
+            sizes="(max-width:760px) 78vw, 460px"
             alt={`${aboutPhoto.caption} — photograph by Sabrina Do`} loading="lazy"/>
         </button>
         <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
@@ -839,7 +834,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <div className="bk-chapter-head">
       <h2>{openSec.title}</h2>
       {subtitle&&<p>{subtitle}</p>}
-      <p className="bk-count">{openPhotos.length} photos</p>
     </div>
     {openPhotos.length===0
       ?<p className="bk-empty">No photos in this chapter yet.</p>

@@ -743,3 +743,34 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-about:hover h2,.bk-about:hover p,.bk-about:hover .bk-about-links a{
  text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 18px rgba(0,0,0,.8)}
 @media (prefers-reduced-motion:reduce){.bk-about-bg{transition:none}}
+
+/* Dec 28, 2026 follow-up: phone showcase fills the screen (crop ok),
+   footer sits at the end instead of pinned, Contact shares the
+   header/footer/type, slight lower-left darkening behind titles on
+   busy photos, Single photo larger with no empty strip. */
+.bk-bottom-bar{position:static}
+.bk-showcase-foot{bottom:28px}
+.bk-showcase-titles{bottom:92px}
+.bk-about{padding-bottom:14vh}
+.bk-showcase-veil{display:block;inset:56px 0 0;background:
+ linear-gradient(to top right,rgba(0,0,0,.42),rgba(0,0,0,.18) 38%,transparent 62%)}
+.bk-headshot{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover}
+.bk-chapter-single .bk-chapter-head{padding-top:8px;padding-bottom:4px}
+.bk-chapter-single .bk-lb-stage{padding:0 var(--edge)}
+.bk-chapter-single .bk-caption-bar{padding-top:4px;padding-bottom:6px}
+.talk-page{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+.talk-page .talk-title,.talk-page .contact-sent h2{
+ font-family:var(--font-serif),Georgia,"Times New Roman",serif;font-weight:500}
+.talk-page .bk-top{background:rgba(10,10,10,.94);color:#fff;
+ min-height:56px;padding:8px var(--edge);margin:0 calc(-1*var(--edge,4vw))}
+.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,.talk-page .bk-top nav .on{color:#fff}
+.talk-page .bk-bottom-bar{margin:48px calc(-1*var(--edge,4vw)) 0}
+@media (max-width:640px){
+ .bk-showcase-bg{inset:56px 0 0;background:#0a0a0a}
+ .bk-showcase-bg .blur-main{object-fit:cover}
+ .bk-showcase-bg .blur-thumb{object-fit:cover}
+ .bk-showcase-titles{bottom:84px}
+ .bk-showcase-foot{bottom:22px}}
+.bk-chapter{padding-bottom:0}
+.talk{padding:0 var(--edge)}
+.talk-body{padding-top:26px}

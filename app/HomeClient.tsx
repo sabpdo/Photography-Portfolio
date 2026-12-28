@@ -675,20 +675,17 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <div className="bk-about-grid">
       <div>
         <h2>About</h2>
-        <p>I shoot coastlines, mountains, and cities, mostly at golden
-          hour, plus the people and details in between.</p>
+        <p>I&rsquo;m Sabrina, a software engineer and photographer in
+          New York. Most of my photos happen near water, waiting for
+          the light to do something.</p>
         <p className="bk-about-links"><a href="/contact">Contact</a>
           <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       </div>
-      {aboutPhoto&&<figure>
-        <button onClick={()=>openCategory(aboutPhoto.sectionId)}
-          aria-label={`Open the ${secTitle(aboutPhoto.sectionId)} chapter`}>
-          <Img src={sized(aboutPhoto.url,900)} srcSet={srcSet(aboutPhoto.url,[480,720,960,1200,1600])}
-            sizes="(max-width:760px) 78vw, 460px"
-            alt={displayTitle(aboutPhoto)?`${displayTitle(aboutPhoto)} — photograph by Sabrina Do`:"Photograph by Sabrina Do"} loading="lazy"/>
-        </button>
-        {displayTitle(aboutPhoto)&&<figcaption>{displayTitle(aboutPhoto)}</figcaption>}
-      </figure>}
+      <figure>
+        <img className="bk-headshot" src="/headshot.svg" alt="Sabrina Do"
+          loading="lazy"/>
+        <figcaption>Sabrina Do</figcaption>
+      </figure>
     </div>
   </section>
 

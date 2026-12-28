@@ -213,7 +213,7 @@ export default function Home(){
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [viewMode,setViewMode]=useState<"stream"|"grid">("stream");
  const [canPrev,setCanPrev]=useState(false); const [canNext,setCanNext]=useState(true);
- const stripRef=useRef<HTMLDivElement>(null); const filmRef=useRef<HTMLDivElement>(null);
+ const filmRef=useRef<HTMLDivElement>(null);
  const galleryFilmRef=useRef<HTMLDivElement>(null);
  const progressRef=useRef<HTMLDivElement>(null);
  const streamProgressRef=useRef<HTMLDivElement>(null);
@@ -251,6 +251,8 @@ export default function Home(){
  const [coverSlots,setCoverSlots]=useState<[CoverSlot,CoverSlot]>([null,null]);
  const [coverFront,setCoverFront]=useState(0);
  const coverSeq=useRef(0); const enterTimer=useRef(0);
+ const cursorCardRef=useRef<HTMLDivElement>(null);
+ const cursorPos=useRef({x:0,y:0,tx:0,ty:0,raf:0,seen:false});
  const previewScrollY=useRef(0); const previewRef=useRef<string|null>(null);
  useEffect(()=>{previewRef.current=previewId},[previewId]);
  const openRef=useRef<string|null>(null);
@@ -263,7 +265,7 @@ export default function Home(){
    .then(d=>{const ss:S[]=d.sections||[];const ids=new Set(ss.map(s=>s.id));
      // Defense in depth: the public API already excludes the private
      // unassigned pool and hidden photos; never render them here either
-     // (home, gallery, modal, Selected strip all read from this list).
+     // (home, gallery and modal all read from this list).
      setSecs(ss);
      setPhotos((d.photos||[]).filter((p:P)=>!p.hidden&&!!p.sectionId&&ids.has(p.sectionId)));
      setLoaded(true)})
@@ -273,11 +275,6 @@ export default function Home(){
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
  const coverUrl=useCallback((id:string|null)=>{
    const c=id?bySec(id)[0]:null;return c?sized(c.url,1600):null},[bySec]);
- const favoritesList=useMemo(()=>{
-   const favs=photos.filter(x=>x.favorite);
-   if(favs.length)return favs.slice(0,12);
-   return secs.map(sec=>photos.find(x=>x.sectionId===sec.id)).filter(Boolean) as P[]},
-  [photos,secs]);
  const pushRoute=useCallback((hash:string)=>{
    if(location.hash===hash)return;
    sdRef.current+=1;history.pushState({sd:sdRef.current},"",hash)},[]);
@@ -318,6 +315,18 @@ export default function Home(){
    enterTimer.current=window.setTimeout(()=>setHoverId(id),70)};
  const hoverLeave=(id:string)=>{clearTimeout(enterTimer.current);
    setHoverId(h=>h===id?null:h)};
+ // Cursor-following chapter preview card (Stanley Zhao-inspired
+ // mechanism, her cream editorial styling): lerp toward pointer,
+ // tilt from horizontal velocity, only while hovering a title.
+ useEffect(()=>{if(!hoverId||reduced())return;
+   const tick=()=>{const c=cursorPos.current,el=cursorCardRef.current;
+     if(!el){c.raf=0;return}
+     const px=c.x;c.x+=(c.tx-c.x)*.14;c.y+=(c.ty-c.y)*.14;
+     const tilt=Math.max(-5,Math.min(5,(c.x-px)*.35));
+     el.style.transform=`translate3d(${c.x}px,${c.y}px,0) rotate(${tilt}deg)`;
+     c.raf=requestAnimationFrame(tick)};
+   cursorPos.current.raf=requestAnimationFrame(tick);
+   return ()=>cancelAnimationFrame(cursorPos.current.raf)},[hoverId]);
  const openSec=secs.find(s=>s.id===openId)||null;
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const clearTimers=()=>{timers.current.forEach(clearTimeout);timers.current=[]};
@@ -421,7 +430,7 @@ export default function Home(){
    setLight(null);
    if(openRef.current&&!initial)closeCategoryNow();else setOpenId(null);
    const anchor=hash.replace("#","");
-   if(["work","about","favorites"].includes(anchor))
+   if(["work","about"].includes(anchor))
      setTimeout(()=>scrollTo(anchor),initial?350:60);
  },[closeCategoryNow]);
  useEffect(()=>{ // seed history depth so UI-close knows if Back stays on-site
@@ -482,21 +491,18 @@ export default function Home(){
      ?.scrollIntoView({behavior:reduced()?"auto":"smooth",
        block:"nearest",inline:"center"});
    setTimeout(syncStreamArrows,700)},[syncStreamArrows]);
- const scrollStream=useCallback((d:number)=>{const el=streamRef.current;if(!el)return;
-   const step=d*Math.max(300,el.clientWidth*.78);
-   if(streamApiRef.current)streamApiRef.current.goBy(step);
-   else el.scrollBy({left:step,behavior:reduced()?"auto":"smooth"});
-   setTimeout(syncStreamArrows,700)},[syncStreamArrows]);
+ const scrollStream=useCallback((d:number)=>{
+   jumpGallery(galleryIdxRef.current+d)},[jumpGallery]);
  useEffect(()=>{if(phase==="gallery"&&viewMode==="stream")
    requestAnimationFrame(syncStreamArrows)},[phase,viewMode,openId,syncStreamArrows]);
  // Filmstrip keeps the current thumbnail in view.
- useEffect(()=>{if(!light)return;
-   filmRef.current?.querySelector(".film-thumb.on")?.scrollIntoView(
-     {behavior:reduced()?"auto":"smooth",block:"nearest",inline:"center"})},[light]);
- useEffect(()=>{
-   galleryFilmRef.current?.querySelector(".film-thumb.on")?.scrollIntoView(
-     {behavior:reduced()?"auto":"smooth",block:"nearest",inline:"center"})},
-  [galleryIdx,openId,phase]);
+ const centerThumb=useCallback((bar:HTMLDivElement|null)=>{
+   const on=bar?.querySelector<HTMLElement>(".film-thumb.on");if(!bar||!on)return;
+   bar.scrollTo({left:on.offsetLeft-(bar.clientWidth-on.offsetWidth)/2,
+     behavior:reduced()?"auto":"smooth"})},[]);
+ useEffect(()=>{if(light)centerThumb(filmRef.current)},[light,centerThumb]);
+ useEffect(()=>{centerThumb(galleryFilmRef.current)},
+  [galleryIdx,openId,phase,centerThumb]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
    if(e.key==="Escape"){if(light)closeLight();else if(chaptersOpen)setChaptersOpen(false);else if(openId)closeCategory()}
    if(light&&e.key==="ArrowLeft")stepLight(-1);
@@ -569,19 +575,21 @@ export default function Home(){
   let snapTimer=0,wheelTimer=0;
   const max=()=>Math.max(0,el.scrollWidth-el.clientWidth);
   const clamp=(v:number)=>Math.max(0,Math.min(max(),v));
-  const nearestCenter=()=>{const mid=target+el.clientWidth/2;let best:number|null=null,bd=Infinity;
+  const nearestCenter=(from=target)=>{const mid=from+el.clientWidth/2;
+    let best:number|null=null,bd=Infinity;
     el.querySelectorAll<HTMLElement>("[data-gallery-idx]").forEach(node=>{
       const c=node.offsetLeft+node.offsetWidth/2;const d=Math.abs(c-mid);
       if(d<bd){bd=d;best=c-el.clientWidth/2}});
-    return{pos:best===null?target:clamp(best),dist:bd}};
-  const maybeSnap=()=>{if(reduced())return;const{pos,dist}=nearestCenter();
-    if(dist<el.clientWidth*STREAM.snapRange&&Math.abs(pos-target)>1){
-      target=pos;start()}};
+    return{pos:best===null?clamp(from):clamp(best),dist:bd}};
+  // Every gesture settles with a photo dead-center, never half-cut.
+  const maybeSnap=()=>{const{pos}=nearestCenter();
+    if(Math.abs(pos-target)>1){target=pos;
+      if(reduced()){el.scrollLeft=target;paintStreamFocus()}else start()}};
   const frame=()=>{raf=0;const k=mode==="drag"?STREAM.dragLerp:STREAM.lerp;
     const d=target-el.scrollLeft;
     if(Math.abs(d)<.35){el.scrollLeft=target;paintStreamFocus();
       if(mode==="glide"){mode="idle";
-        clearTimeout(snapTimer);snapTimer=window.setTimeout(maybeSnap,90)}
+        clearTimeout(snapTimer);snapTimer=window.setTimeout(maybeSnap,40)}
       return}
     el.scrollLeft+=d*k;paintStreamFocus();
     raf=requestAnimationFrame(frame)};
@@ -599,27 +607,39 @@ export default function Home(){
     e.preventDefault();clearTimeout(snapTimer);
     goTo(target+raw*1.12);
     clearTimeout(wheelTimer);wheelTimer=window.setTimeout(maybeSnap,180)};
-  // Mouse/pen drag only; touch scrolls natively. Never capture on
-  // pointerdown (retargets click, photo buttons would not fire).
-  const down=(e:PointerEvent)=>{if(e.pointerType==="touch")return;
-    mode="drag";captured=false;moved=0;vel=0;
-    startX=lastX=e.clientX;lastT=performance.now();startTarget=target;
-    clearTimeout(snapTimer)};
-  const move=(e:PointerEvent)=>{if(mode!=="drag"||e.pointerType==="touch")return;
-    const dx=e.clientX-startX;moved=Math.max(moved,Math.abs(dx));
+  // One pointer engine for touch, mouse and pen. touch-action:pan-y
+  // (CSS) hands horizontal moves to us and vertical moves to the
+  // browser; data-lenis-prevent keeps the page scroller out of it.
+  // Capture only after a 7px horizontal threshold so taps still
+  // open the lightbox and swipes never do.
+  let startY=0,axis:""|"x"|"y"="";
+  const down=(e:PointerEvent)=>{if(e.pointerType==="mouse"&&e.button!==0)return;
+    if(mode!=="drag")target=el.scrollLeft;
+    mode="drag";captured=false;moved=0;vel=0;axis="";
+    startX=lastX=e.clientX;startY=e.clientY;
+    lastT=performance.now();startTarget=target;
+    clearTimeout(snapTimer);clearTimeout(wheelTimer)};
+  const move=(e:PointerEvent)=>{if(mode!=="drag")return;
+    const dx=e.clientX-startX,dy=e.clientY-startY;
+    if(!axis&&Math.max(Math.abs(dx),Math.abs(dy))>10)
+      axis=Math.abs(dx)>=Math.abs(dy)?"x":"y";
+    if(axis==="y")return;
+    moved=Math.max(moved,Math.abs(dx));
     if(moved<=7)return;
     if(!captured){captured=true;try{el.setPointerCapture(e.pointerId)}catch{}
       el.classList.add("dragging")}
     const now=performance.now(),dt=Math.max(1,now-lastT);
     vel=vel*.65+((lastX-e.clientX)/dt*16)*.35;lastX=e.clientX;lastT=now;
-    target=clamp(startTarget-dx);start()};
-  const up=(e:PointerEvent)=>{if(e.pointerType==="touch"){
-      clearTimeout(snapTimer);
-      snapTimer=window.setTimeout(()=>{target=el.scrollLeft;maybeSnap()},160);
-      return}
-    if(mode!=="drag")return;el.classList.remove("dragging");
-    if(captured){mode="glide";target=clamp(target+vel*STREAM.momentum);start()}
-    else mode="idle";
+    target=clamp(startTarget-dx);
+    if(reduced()){el.scrollLeft=target;paintStreamFocus()}else start()};
+  const up=(e:PointerEvent)=>{if(mode!=="drag")return;
+    el.classList.remove("dragging");
+    if(captured){mode="glide";
+      // Momentum, then settle on the nearest photo center.
+      target=nearestCenter(clamp(target+vel*STREAM.momentum)).pos;
+      if(reduced()){el.scrollLeft=target;paintStreamFocus();mode="idle"}
+      else start()}
+    else{mode="idle";target=el.scrollLeft}
     captured=false};
   const click=(e:MouseEvent)=>{if(moved>7){e.preventDefault();
     e.stopPropagation();moved=0}};
@@ -651,7 +671,6 @@ export default function Home(){
  const displaySec=secs.find(s=>s.id===hoverId)||activeSec;
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
  const ringPhotos=openPhotos.slice(0,12);
- const hasFavorites=photos.some(x=>x.favorite);
  // About portrait: "Fatherly Love" (now in People & Moments).
  const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love")
    ||bySec("people-moments")[0]||photos[0]||null;
@@ -689,7 +708,12 @@ export default function Home(){
           <a href="https://www.instagram.com/sabrinaa.do" aria-label="Sabrina Do on Instagram"><IgIco/></a>
           <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
       </div>
-      <ul className="cat-list corso-list">
+      <ul className="cat-list corso-list"
+        onPointerMove={e=>{if(e.pointerType!=="mouse")return;
+          const c=cursorPos.current;
+          c.tx=e.clientX>innerWidth*.55?e.clientX-316:Math.min(e.clientX+34,innerWidth-316);
+          c.ty=Math.max(16,Math.min(e.clientY-120,innerHeight-300));
+          if(!c.seen){c.x=c.tx;c.y=c.ty;c.seen=true}}}>
         {!loaded?EXPECTED.map(([title],si)=>(
           <li key={title} className={si===0?"cat-skel on":"cat-skel"} aria-hidden="true">
             <span className="skel-bar"/><span>{title}</span></li>))
@@ -709,6 +733,13 @@ export default function Home(){
             <span className="cat-arrow" aria-hidden="true"><ArrowRight/></span>
             </button></li>))}
       </ul>
+      {hoverId&&bySec(hoverId).length>0&&<div ref={cursorCardRef}
+        className="cursor-card" aria-hidden="true">
+        {bySec(hoverId).slice(0,2).map((ph,i)=>(
+          <img key={ph.id} className={i===0?"cc-main":"cc-second"}
+            src={sized(ph.url,600)} alt="" decoding="async"/>))}
+        <span>{secTitle(hoverId)}</span>
+      </div>}
       {(!loaded&&loadError||loaded&&secs.length===0)&&<button className="load-retry" onClick={load}>
         Couldn’t load photos — tap to retry</button>}
       {loaded&&displaySec&&<div className="morph-title" aria-hidden="true">
@@ -729,7 +760,6 @@ export default function Home(){
       <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
       <nav className="theo-nav" aria-label="Sections">
         <button onClick={()=>scrollTo("work")}>Work</button>
-        <button onClick={()=>scrollTo("favorites")}>Favorites</button>
         <button onClick={()=>scrollTo("about")}>About</button>
         <a href="/contact">Contact</a></nav>
       <span className="theo-social">
@@ -752,52 +782,8 @@ export default function Home(){
     </div>
   </section>
 
-  {/* Selected favorites strip: admin favorites, else each chapter's
-      first photograph. Tap any print to enlarge it. */}
-  <section className="favorites" id="favorites" aria-label="Selected favorites">
-    <div className="fav-head">
-      <div><p className="eyebrow">Selected</p>
-        <h2 className="fav-title">Favorites</h2></div>
-      <div className="fav-arrows">
-        <button aria-label="Scroll favorites back"
-          onClick={()=>stripRef.current?.scrollBy({left:-420,behavior:reduced()?"auto":"smooth"})}>
-          <ChevLeft/></button>
-        <button aria-label="Scroll favorites forward"
-          onClick={()=>stripRef.current?.scrollBy({left:420,behavior:reduced()?"auto":"smooth"})}>
-          <ChevRight/></button>
-      </div>
-    </div>
-    {!loaded&&<div className="fav-strip" aria-hidden="true">
-      {[0,1,2,3].map(i=><div key={i} className="fav-card skel-block"/>)}</div>}
-    {loaded&&favoritesList.length===0&&
-      <p className="gallery-empty">No photos yet.</p>}
-    {loaded&&favoritesList.length>0&&<div className="fav-strip" ref={stripRef}>
-      {favoritesList.map(ph=>(
-        <button key={ph.id} className="fav-card"
-          onClick={()=>openLight(favoritesList,ph,"selected")}
-          aria-label={`Enlarge ${ph.caption||"photograph"} from ${secTitle(ph.sectionId)}`}>
-          <span className="mat"><BlurImg src={sized(ph.url,700)} thumb={thumbOf(ph.url)}
-            alt={ph.caption} loading="lazy" draggable={false}/></span>
-          <span className="cap"><span>{ph.caption}</span>
-            <span className="where">{secTitle(ph.sectionId)}</span></span>
-        </button>))}
-    </div>}
-    {loaded&&!hasFavorites&&favoritesList.length>0&&
-      <p className="fav-note">One photo from each chapter.</p>}
-  </section>
-
   {/* 3 — Theo collage: huge bold type, overlapping panels, ring of tilted photos */}
   <section className="collage" id="about">
-    <h2 className="huge reveal">SELECTED<br/>WORK</h2>
-    <div className="panel panel-a reveal">
-      <p className="panel-kicker">Chapter</p>
-      <h3>{activeSec?.title||EXPECTED[0][0]}</h3>
-      <div className="panel-meta"><span>Grew up in<br/>Southern California</span>
-        <span>Based in<br/>New York</span></div>
-      {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
-      {activeSec&&bySec(activeSec.id)[0]&&
-        <BlurImg key={activeSec.id} className="panel-img" style={coverStyle(activeSec)} src={sized(bySec(activeSec.id)[0].url,1000)} thumb={thumbOf(bySec(activeSec.id)[0].url)} alt={bySec(activeSec.id)[0].caption} loading="lazy"/>}
-    </div>
     <h2 className="huge huge-2 reveal">ABOUT</h2>
     <div className="panel panel-b reveal">
       <div className="about-grid">
@@ -884,7 +870,7 @@ export default function Home(){
       {openPhotos.length===0&&<p className="gallery-empty">No photos in this chapter yet.</p>}
       {viewMode==="stream"
       ?<div className="stream-wrap">
-        <div className="stream" ref={streamRef} onScroll={syncStreamArrows}>
+        <div className="stream" ref={streamRef} data-lenis-prevent onScroll={syncStreamArrows}>
           {openPhotos.map((p,i)=>(
           <button key={p.id} data-gallery-idx={i}
             className={`print pop-in${i===galleryIdx?" gallery-on":""}`}

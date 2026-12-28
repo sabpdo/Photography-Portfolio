@@ -48,6 +48,7 @@ const LockIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" s
 const PasteIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6H9z"/></svg>);
+const StarIco=({filled}:{filled?:boolean})=>(<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>);
 const heart=(filled:boolean)=>(<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5C6 16.5 3 13.2 3 9.6 3 6.8 5.1 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 18.9 5 21 6.8 21 9.6c0 3.6-3 6.9-9 10.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"/></svg>);
 
 export default function Admin(){
@@ -89,6 +90,7 @@ export default function Admin(){
  const [dupeSizes,setDupeSizes]=useState<Record<string,string>>({});
  const [dupeChecking,setDupeChecking]=useState(false);
  const [dropTarget,setDropTarget]=useState<string|null>(null);
+ const [moveMenu,setMoveMenu]=useState<{id:string;caption:string;x:number;y:number}|null>(null);
  const [focusId,setFocusId]=useState<string|null>(null);
  const selRef=useRef(sel); selRef.current=sel;
  const ghostRef=useRef<HTMLDivElement>(null);
@@ -236,6 +238,16 @@ export default function Admin(){
    draftPhotosRef.current=next;setDraftPhotos(next);
    selRef.current=target;setSel(target);setDropTarget(null);
    flipRef.current=null}
+ async function movePhotoTo(photoId:string,target:string){
+   const snap=draftSnapshot();
+   draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
+   setDraftSecs(snap.secs);setDraftPhotos(snap.photos);setMode("edit");
+   transferDraft(photoId,target,[photoId]);
+   const changed=await saveDraft(snap);
+   setDraftSecs(null);setDraftPhotos(null);
+   draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal");
+   if(changed){offerMoveUndo(snap,`Moved photo to ${listTitle(target)}`);
+     say(`Moved to ${listTitle(target)}`)}}
  function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent){
    if(e.pointerType==="mouse"&&e.button!==0)return;
    const el=e.currentTarget as HTMLElement;const r=el.getBoundingClientRect();
@@ -329,7 +341,13 @@ export default function Admin(){
      let inside=false;
      st.secRects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
      st.rects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
-     if(st.cancelled||!inside){
+     // Released over a section card before the hover timer fired:
+    // that is still a drop — transfer now, don't discard the move.
+    if(kind==="photo"&&!st.cancelled){
+      let dropSec:string|null=null;
+      st.secRects.forEach((b,tid)=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)dropSec=tid});
+      if(dropSec&&dropSec!==selRef.current)transferDraft(id,dropSec,ids)}
+    if(st.cancelled||!inside){
        revert();
        if(auto){setDraftSecs(null);setDraftPhotos(null);
          draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal")}
@@ -849,7 +867,7 @@ export default function Admin(){
     </div>}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to edit · drag onto a section to move"}</span></h3>
+      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to select · drag onto a section to move · Edit / Set as cover on the tile"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
       ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
@@ -861,8 +879,8 @@ export default function Admin(){
         <figure key={p.id}
           ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
           tabIndex={0} role="button"
-          aria-label={mode==="select"?`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`:`Edit ${p.caption||"photo"}`}
-          aria-pressed={mode==="select"?isSel:undefined}
+          aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
+          aria-pressed={isSel}
           className={(isSel?"picked ":"")+(drag?.ids.includes(p.id)?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}
           onFocus={()=>setFocusId(p.id)}
           onPointerDown={e=>{
@@ -873,20 +891,21 @@ export default function Admin(){
               window.addEventListener("pointerup",up)}}}
           onPointerEnter={()=>{if(mode==="select")paintPick(p)}}
           onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();
-              mode==="select"?togglePick(p):openModal(p)}return}
+              togglePick(p);if(mode==="normal")setMode("select")}return}
             if(!draftPhotos)return;
             const list=draftPhotos[sel]||[];const i=list.indexOf(p.id);
             if(e.key==="ArrowLeft"&&i>0){e.preventDefault();moveDraft("photo",p.id,i-1)}
             if(e.key==="ArrowRight"&&i<list.length-1){e.preventDefault();moveDraft("photo",p.id,i+1)}}}
           onClick={e=>{
             if(Date.now()-suppressClick.current<250)return;
-            if(mode==="normal")openModal(p);
-            else if(mode==="select"&&(e as any).pointerType!=="mouse")togglePick(p,e)}}>
+            if(mode==="normal"){togglePick(p,e);setMode("select")}
+            else if(mode==="select"&&(e as any).pointerType!=="mouse")togglePick(p,e)}}
+          onDoubleClick={()=>{if(mode!=="edit")openModal(p)}}>
           <span className="tile-img">
             <img src={p.url} alt={p.caption} loading="lazy" draggable={false}/>
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
             {mode==="select"&&<span className={"pick-badge"+(isSel?" on":"")}>{isSel?<CheckIco/>:""}</span>}
-            {p.id===coverId&&mode!=="edit"&&<span className="cover-badge">Cover</span>}
+            {p.id===coverId&&mode!=="edit"&&<span className="cover-badge"><StarIco filled/> Cover</span>}
             {isPool&&mode!=="edit"
               ?<span className="hidden-badge pool-badge"><LockIco/> Private</span>
               :p.hidden&&<span className="hidden-badge">Hidden</span>}
@@ -896,6 +915,21 @@ export default function Admin(){
               title="Copy photo (paste into a section or the pool)"
               onPointerDown={e=>e.stopPropagation()}
               onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>}
+            {mode==="normal"&&<button type="button" className="tile-move"
+              aria-label={`Move photo ${p.caption||"Untitled"} to another section`}
+              onPointerDown={e=>e.stopPropagation()}
+              onClick={e=>{e.stopPropagation();const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
+                setMoveMenu({id:p.id,caption:p.caption||"Untitled",x:r.left,y:r.bottom+6})}}>Move to…</button>}
+            {mode==="normal"&&<span className="tile-actions">
+              <button type="button" aria-label={`Edit ${p.caption||"photo"}`}
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();openModal(p)}}>Edit</button>
+              {!isPool&&p.id!==coverId&&<button type="button"
+                aria-label={`Set ${p.caption||"photo"} as section cover`}
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={async e=>{e.stopPropagation();
+                  await act("setCover",{id:p.id,sectionId:sel},"Set as section cover")}}><StarIco/> Set as cover</button>}
+            </span>}
             {mode==="normal"&&<button type="button" className="tile-delete"
               aria-label={`Delete photo ${p.caption||"Untitled"}`}
               title="Delete photo"
@@ -1008,6 +1042,13 @@ export default function Admin(){
       onClick={()=>deletePhotos(selPhotos)}><TrashIco/> Delete</button>
   </div>}
 
+  {moveMenu&&<div className="tile-move-menu" role="menu" aria-label={`Move ${moveMenu.caption} to`}
+    style={{left:Math.max(8,Math.min(moveMenu.x,innerWidth-240)),top:moveMenu.y}}>
+    <p>Move “{moveMenu.caption}” to</p>
+    {[{id:POOL_ID,title:POOL_TITLE},...secs].filter(x=>x.id!==sel).map(x=>(
+      <button key={x.id} role="menuitem" onClick={()=>{const id=moveMenu.id;setMoveMenu(null);movePhotoTo(id,x.id)}}>{x.title}</button>))}
+    <button className="move-menu-cancel" onClick={()=>setMoveMenu(null)}>Cancel</button>
+  </div>}
   {drag&&<div ref={ghostRef} className="drag-ghost" aria-hidden="true"
     style={{left:0,top:0,width:drag.w,
       transform:`translate3d(${drag.x}px,${drag.y}px,0) rotate(1.5deg) scale(1.04)`}}>

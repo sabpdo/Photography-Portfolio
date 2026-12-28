@@ -290,7 +290,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
      target.current=Math.round(angle.current/step)*step}};
  const cur=items[active];
  return <div ref={wrapRef} className="chapter-ring" role="group"
-   aria-label="Chapters — drag to spin, tap to open" tabIndex={0}
+   aria-label="Chapters" tabIndex={0}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp}
    onPointerEnter={e=>{if(e.pointerType==="mouse")hover.current=true}}
@@ -325,7 +325,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P;count:number}[];
       draggable={false} decoding="async"/>
     <span className="ring-center-veil" aria-hidden="true"/>
     <span className="ring-center-title">{cur.sec.title}</span>
-    <span className="ring-center-meta">{cur.count} photos · tap to open</span>
+    <span className="ring-center-meta">{cur.count} photos</span>
   </button>
  </div>;
 }
@@ -367,7 +367,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const [active,setActive]=useState(0);
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
- const [time,setTime]=useState("");
  const showcaseRef=useRef<HTMLElement>(null);
  const timers=useRef<number[]>([]);
  const segRef=useRef(0); const activeRef=useRef(0);
@@ -406,7 +405,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    .catch(()=>setLoadError(true))},[]);
  // SSR initial content: no /api/content waterfall on first paint.
  useEffect(()=>{if(!seeded.secs.length)load()},[load,seeded.secs.length]);
- useEffect(()=>{const f=()=>setTime(new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"}));f();const t=setInterval(f,30000);return ()=>clearInterval(t)},[]);
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
  const coverUrl=useCallback((id:string|null)=>{
    const c=id?bySec(id)[0]:null;return c?sized(c.url,1200):null},[bySec]);
@@ -854,7 +852,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
             onClick={()=>onCatClick(s,si)}
             aria-current={si===active?"true":undefined}
             aria-label={`${si===active||previewId===s.id?"Open":"Preview or open"} ${s.title}`}>
-            <span className="cat-idx" aria-hidden="true">{String(si+1).padStart(2,"0")}</span>
             <span className="cat-name">{s.title}</span>
             <span className="cat-arrow" aria-hidden="true"><ArrowRight/></span>
             </button></li>))}
@@ -883,7 +880,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   <section className="theo" id="work">
     <div className="theo-top">
       <a className="brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}><b>Sabrina Do</b><br/><i>Photographer</i></a>
-      <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
+      <span>New York, NY</span>
       <nav className="theo-nav" aria-label="Sections">
         <button onClick={()=>scrollTo("work")}>Work</button>
         <button onClick={()=>scrollTo("about")}>About</button>
@@ -897,7 +894,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         ?<><ChapterRing items={secs.map(sec=>({sec,
             photo:bySec(sec.id)[0],count:bySec(sec.id).length}))
             .filter(x=>x.photo)} onOpen={openCategory}/>
-          <p className="ring-hint">drag to spin · tap a chapter to open</p></>
+</>
         :<div className="chapter-ring ring-loading" aria-hidden="true"/>}
     </div>
   </section>
@@ -906,10 +903,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <div className="about-grid reveal">
       <div className="about-copy">
         <h2 className="about-label">About</h2>
-        <p className="about-intro">I&rsquo;m Sabrina, a photographer based in
-          New York. I grew up in Southern California and went to MIT. By
-          day I&rsquo;m a software engineer; the rest of the time
-          I&rsquo;m chasing good light.</p>
+        <p className="about-intro">I shoot coastlines, mountains, and
+          cities, mostly at golden hour, plus the people and details in
+          between. These photos are from Belize, Peru, Japan, France, and
+          Italy, and from home in Southern California and New York.</p>
         <p className="about-links"><a href="/contact">Contact</a>
           <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       </div>
@@ -932,17 +929,16 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> Instagram</a>
     <a href="mailto:sabpdo@gmail.com"><MailIco/> Email</a>
     <a href="/contact">Contact</a>
-    <a className="foot-admin" href="/admin">admin</a>
   </footer>
 
   {/* Click category → rotating ring → zoom → gallery */}
   {openSec&&<div className={`cat-overlay phase-${phase}`} role="dialog" aria-modal="true" aria-label={openSec.title}>
     <div className="theo-top overlay-top">
       <a className="brand-home" href="/" aria-label="Sabrina Do, Photographer — home" onClick={e=>{e.preventDefault();goHome()}}><b>Sabrina Do</b><br/><i>Photographer</i></a>
-      <span>New York, NY<br/><i>Your time&nbsp; {time}</i></span>
+      <span>New York, NY</span>
       <span className="overlay-actions">
         <button className="chapters-btn" onClick={()=>setChaptersOpen(true)}>
-          See other chapters</button>
+          Chapters</button>
         <button className="cat-close" onClick={closeCategory} aria-label="Close chapter">
           <span>Close</span><CloseIco/></button></span>
       <span className="theo-social">
@@ -960,13 +956,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
             <img src={sized(p.url,400)} alt={p.caption} decoding="async"/></span>)})}
       </div>
       <div className="ring-center">
-        <p className="eyebrow">Chapter</p>
         <h2>{openSec.title}</h2>
       </div>
     </div>}
     {phase==="gallery"&&<div className={`cat-gallery view-${viewMode}`}>
       <div className="gallery-head">
-        <div className="gallery-title-wrap"><p className="eyebrow gallery-eyebrow">Chapter</p><h2 className="gallery-huge">{openSec.title}</h2></div>
+        <div className="gallery-title-wrap"><h2 className="gallery-huge">{openSec.title}</h2></div>
         <div className="gallery-controls">
           <span className="segmented view-toggle" role="radiogroup" aria-label="Gallery layout">
             <button role="radio" aria-checked={viewMode==="stream"}
@@ -1034,7 +1029,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   </div>}
 
   {chaptersOpen&&<div className="chapters-modal" role="dialog" aria-modal="true"
-    aria-label="See other chapters" onClick={()=>setChaptersOpen(false)}>
+    aria-label="Chapters" onClick={()=>setChaptersOpen(false)}>
     <button className="lb-close" autoFocus aria-label="Close chapters"
       onClick={e=>{e.stopPropagation();setChaptersOpen(false)}}><CloseIco/> Close</button>
     <div className="chapters-panel" data-lenis-prevent onClick={e=>e.stopPropagation()}
@@ -1043,7 +1038,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         const i=items.indexOf(document.activeElement as HTMLElement);
         if(i<0)return;e.preventDefault();
         items[(i+(e.key==="ArrowDown"?1:-1)+items.length)%items.length]?.focus()}}>
-      <p className="eyebrow">Chapters</p>
       <ul>{secs.map(sec=>{const cover=bySec(sec.id)[0];return (
         <li key={sec.id}><button className={`chapter-link${sec.id===openId?" on":""}${chapterPreviewId===sec.id?" previewed":""}`}
           onPointerDown={()=>setChapterPreviewId(sec.id)}
@@ -1061,7 +1055,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
           {sec.id===openId&&<span className="viewing-pill">Viewing</span>}
         </button></li>)})}</ul>
       <button className="chapters-home" onClick={()=>{setChaptersOpen(false);closeCategory()}}>
-        <ArrowLeft/> Back to home</button>
+        <ArrowLeft/> Home</button>
     </div>
   </div>}
 
@@ -1092,7 +1086,6 @@ export default function Home({initial=null}:{initial?:InitialContent}){
             .filter(Boolean);
           return bits.length
             ?<p className="lb-exif">{bits.join("  ·  ")}</p>:null})()}
-        <span className="lb-hint">Swipe or use arrow keys · pinch, scroll, or double-tap to zoom</span>
       </div>
     </div>
     {light.list.length>1&&<div className="filmstrip" ref={filmRef} data-lenis-prevent

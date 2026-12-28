@@ -47,8 +47,7 @@ export default function Contact(){
     <div className="talk-body contact-body">
       <div className="contact-intro">
         <h1 className="talk-title">Let’s talk.</h1>
-        <p>Want to work together, or just say hi? Send this form and
-          I&rsquo;ll reply by email. Or write me directly:</p>
+        <p>Send a message, or email me directly:</p>
         <p className="talk-meta">
           <a href="mailto:sabpdo@gmail.com"><MailIco/> sabpdo@gmail.com</a><br/>
           <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> @sabrinaa.do</a></p>
@@ -70,13 +69,13 @@ export default function Contact(){
          <h2>Thanks{name?`, ${name.split(" ")[0]}`:""}. Message sent.</h2>
          <p>I&rsquo;ll reply to {email}.</p>
          <div className="contact-sent-actions">
-           <a className="btn-primary" href="/">Back to the photos <ArrowRight/></a>
+           <a className="btn-primary" href="/">Photos <ArrowRight/></a>
            <button className="btn-ghost" onClick={()=>{setSent(false);setMessage("")}}>
              Send another message</button>
          </div>
        </div>
       :<form className="contact-form" onSubmit={submit} noValidate>
-        <div className="field-label" id="topic-label">What is this about?</div>
+        <div className="field-label" id="topic-label">Topic</div>
         <div className="segmented topic-toggle" role="radiogroup" aria-labelledby="topic-label">
           {TOPICS.map(t=>(
             <button key={t} type="button" role="radio" aria-checked={topic===t}
@@ -102,13 +101,11 @@ export default function Contact(){
         </div>}
         <button className="btn-primary contact-submit" disabled={busy}>
           {busy?"Sending…":"Send message"} <ArrowRight/></button>
-        <p className="contact-note">Prefer email?{" "}
-          <a href={mailto()}>This opens a draft</a> to sabpdo@gmail.com.</p>
       </form>}
       </div>
     </div>
     <footer className="talk-foot"><span>© Sabrina Do Photography</span>
-      <span>New York, NY</span><a className="foot-admin" href="/admin">admin</a></footer>
+      <span>New York, NY</span></footer>
   </section>
  </main>;
 }

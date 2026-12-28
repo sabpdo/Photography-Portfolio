@@ -4,12 +4,12 @@ const OG="https://static.wixstatic.com/media/5add34_a048f939719a4375b5cf48bf182d
 export const metadata:Metadata={
  metadataBase:new URL("https://sabrina-photography.vercel.app"),
  title:"Sabrina Do Photography",
- description:"Photos by Sabrina Do, a New York photographer from Southern California. Coastlines, mountains, cities, and good light.",
+ description:"Photos by Sabrina Do. Coastlines, mountains, cities, golden hour, people, and details.",
  openGraph:{title:"Sabrina Do Photography",type:"website",url:"/",
-  description:"Photos by Sabrina Do, a New York photographer from Southern California.",
+  description:"Photos by Sabrina Do.",
   images:[{url:OG,width:1200,height:630,alt:"Flight — Belize, by Sabrina Do"}]},
  twitter:{card:"summary_large_image",title:"Sabrina Do Photography",
-  description:"Photos by Sabrina Do, a New York photographer from Southern California.",
+  description:"Photos by Sabrina Do.",
   images:[OG]}};
 export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#FAF6EF"};
 export default function L({children}:{children:React.ReactNode}){

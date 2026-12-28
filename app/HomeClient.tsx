@@ -668,6 +668,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   </section>
 
   <section className="bk-about reveal" id="about">
+    {aboutPhoto&&<div className="bk-about-bg" aria-hidden="true">
+      <Img src={sized(aboutPhoto.url,1600)}
+        srcSet={srcSet(aboutPhoto.url,[960,1280,1600,2000])} sizes="100vw"
+        alt="" loading="lazy"/></div>}
     <div className="bk-about-grid">
       <div>
         <h2>About</h2>

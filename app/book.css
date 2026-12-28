@@ -718,3 +718,28 @@ body:has(.talk-page){background:#fff}
  .bk-showcase-bg .blur-thumb{object-fit:contain}
  .bk-next-chapter{right:10px;padding:12px 14px;font-size:13px}
  .bk-chapter-single .bk-lb-stage{padding:4px 8px}}
+
+/* Dec 28, 2026: entry photo starts below the top bar (bar no longer
+   cuts it), nicer type (Fraunces + Inter via next/font), About is
+   black and its cover photo fades in as the background on hover. */
+body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
+.bk-showcase-name,.bk-sec-head h2,.bk-about h2,.bk-chapter-head h2,
+.bk-chapter-end .bk-next-title,.bk-ring-title,.bk-expand-title{
+ font-family:var(--font-serif),Georgia,"Times New Roman",serif;
+ letter-spacing:-.01em}
+.bk-showcase-bg{inset:56px 0 0}
+.bk-showcase-veil{inset:56px 0 0}
+.bk-showcase-top{min-height:56px;display:flex;align-items:center}
+.bk-showcase-top .bk-top{flex:1}
+.bk-about{position:relative;background:#000;color:#fff;overflow:hidden;
+ isolation:isolate}
+.bk-about-bg{position:absolute;inset:0;z-index:-1;opacity:0;
+ transition:opacity .7s ease;pointer-events:none}
+.bk-about-bg .blur-wrap{position:absolute;inset:0;background:#000}
+.bk-about-bg img{width:100%;height:100%;object-fit:cover;display:block}
+.bk-about:hover .bk-about-bg,.bk-about:focus-within .bk-about-bg{opacity:.6}
+.bk-about h2,.bk-about p,.bk-about-links a{color:#fff}
+.bk-about figcaption{color:rgba(255,255,255,.75)}
+.bk-about:hover h2,.bk-about:hover p,.bk-about:hover .bk-about-links a{
+ text-shadow:0 1px 3px rgba(0,0,0,.9),0 2px 18px rgba(0,0,0,.8)}
+@media (prefers-reduced-motion:reduce){.bk-about-bg{transition:none}}

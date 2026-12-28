@@ -580,3 +580,27 @@ body:has(.talk-page){background:#fff}
  .bk-showcase-titles{bottom:calc(46px + 48px)}
  .bk-single-stage .bk-lb-prev{left:6px}
  .bk-single-stage .bk-lb-next{right:6px}}
+
+/* Full-screen showcase restored Dec 28, 2026 (Sabrina likes it;
+   inset panel was wrong). Photo fills viewport, titles overlaid on a
+   dark scrim so unselected names stay AA over any photo. No counts. */
+.bk-showcase-sticky{--pt:0px;--pr:0px;--pb:0px;--pl:0px}
+.bk-showcase-bg{inset:0;box-shadow:none}
+.bk-showcase-bg .blur-main{object-fit:cover}
+.bk-showcase-bg .blur-thumb{object-fit:cover}
+.bk-showcase-veil{inset:0;background:
+ linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.55) 34%,rgba(0,0,0,.12) 62%,transparent 78%),
+ linear-gradient(transparent 46%,rgba(0,0,0,.72) 100%),
+ linear-gradient(rgba(0,0,0,.45),transparent 22%)}
+.bk-showcase-titles button{opacity:.86}
+.bk-showcase-titles button.on{opacity:1}
+.bk-showcase-name{text-shadow:0 1px 14px rgba(0,0,0,.65)}
+.bk-showcase-caption{text-shadow:0 1px 10px rgba(0,0,0,.8)}
+.bk-showcase-top{text-shadow:0 1px 10px rgba(0,0,0,.65)}
+@media (max-width:640px){
+ .bk-showcase-sticky{--pt:0px;--pr:0px;--pb:0px;--pl:0px}
+ .bk-showcase-veil{background:
+  linear-gradient(transparent 34%,rgba(0,0,0,.82) 78%,rgba(0,0,0,.9) 100%),
+  linear-gradient(rgba(0,0,0,.55),transparent 24%)}
+ .bk-showcase-bg .blur-main{object-fit:cover}
+ .bk-showcase-bg .blur-thumb{object-fit:cover}}

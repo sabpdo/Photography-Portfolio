@@ -604,3 +604,63 @@ body:has(.talk-page){background:#fff}
   linear-gradient(rgba(0,0,0,.55),transparent 24%)}
  .bk-showcase-bg .blur-main{object-fit:cover}
  .bk-showcase-bg .blur-thumb{object-fit:cover}}
+
+/* Dec 28, 2026 fixes: chapter grid scrolls (Lenis stopped was
+   swallowing wheel over the overlay; data-lenis-prevent on the
+   chapter + explicit pan-y/overscroll here), chapter Single preview
+   is a full-screen background photo like the showcase, and the
+   showcase black scrim is gone — contrast comes from layered text
+   shadows instead of darkening the photo. */
+.bk-chapter-grid{overflow-y:auto;overscroll-behavior:contain;
+ touch-action:pan-y;-webkit-overflow-scrolling:touch}
+.bk-chapter-grid>*{flex:0 0 auto}
+.bk-chapters{overscroll-behavior:contain;touch-action:pan-y}
+
+/* Showcase: no scrim/veil darkening the photo. */
+.bk-showcase-veil{display:none;background:none}
+.bk-showcase-titles button{opacity:.92}
+.bk-showcase-name{
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 10px rgba(0,0,0,.85),
+  0 4px 28px rgba(0,0,0,.75),0 0 64px rgba(0,0,0,.55)}
+.bk-showcase-titles button.on .bk-showcase-name{
+ text-decoration-color:rgba(255,255,255,.95)}
+.bk-showcase-top,.bk-showcase-caption{
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
+  0 0 36px rgba(0,0,0,.6)}
+.bk-showcase-progress{background:rgba(255,255,255,.45);
+ box-shadow:0 1px 8px rgba(0,0,0,.8)}
+.bk-showcase-progress span{box-shadow:0 1px 8px rgba(0,0,0,.8)}
+
+/* Chapter Single: photo fills the whole screen as the background,
+   header/title/caption/arrows float over it (text shadow, no scrim). */
+.bk-chapter-single{overflow:hidden}
+.bk-chapter-single .bk-single{position:absolute;inset:0;z-index:0}
+.bk-chapter-single .bk-single-stage{position:absolute;inset:0}
+.bk-chapter-single .bk-lb-stage{position:absolute;inset:0;padding:0}
+.bk-chapter-single .bk-lb-stage img.bk-lb-main{
+ width:100%;height:100%;max-width:none;max-height:none;object-fit:cover}
+.bk-chapter-single .bk-lb-blur{max-width:none;max-height:none;
+ width:100%;height:100%;object-fit:cover}
+.bk-chapter-single .bk-top{position:relative;z-index:3}
+.bk-chapter-single .bk-chapter-head{position:relative;z-index:3;
+ pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.95),
+  0 2px 14px rgba(0,0,0,.85),0 0 44px rgba(0,0,0,.6)}
+.bk-chapter-single .bk-view-switch{pointer-events:auto}
+.bk-chapter-single .bk-caption-bar{position:absolute;left:0;right:0;
+ bottom:46px;z-index:3;
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
+  0 0 36px rgba(0,0,0,.6)}
+.bk-chapter-single .bk-lb-nav{z-index:4;
+ filter:drop-shadow(0 1px 3px rgba(0,0,0,.95))
+  drop-shadow(0 2px 14px rgba(0,0,0,.8))}
+.bk-chapter-single .bk-view-switch button{opacity:.92}
+.bk-chapter-single .bk-view-switch button.on{opacity:1}
+@media (max-width:640px){
+ .bk-chapter-single .bk-caption-bar{bottom:46px}}
+.bk-chapter-grid{overflow-anchor:none}
+.bk-chapter-single .lb-shimmer{inset:0}
+.bk-chapter-single .bk-chapter-head p{color:rgba(255,255,255,.94)}
+.bk-chapter-single .bk-lb-exif{color:rgba(255,255,255,.9)}
+.bk-showcase-top a,.bk-showcase-top button{
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
+  0 0 36px rgba(0,0,0,.6)}

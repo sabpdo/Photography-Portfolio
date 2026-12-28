@@ -694,7 +694,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
   </div>}
 
   {/* Chapter: two views only — Single and Grid. */}
-  {openSec&&<div ref={chapterRef}
+  {openSec&&<div ref={chapterRef} data-lenis-prevent
     className={`bk-chapter bk-chapter-${chapterView}`} role="dialog"
     aria-modal="true" aria-label={openSec.title}
     style={{backgroundColor:tinted(chapterRgb,.30)}}>
@@ -750,7 +750,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     </>}
   </div>}
 
-  {chaptersOpen&&<div className="bk-chapters" role="dialog" aria-modal="true"
+  {chaptersOpen&&<div className="bk-chapters" data-lenis-prevent role="dialog" aria-modal="true"
     aria-label="Chapters">
     <button className="bk-close-x bk-chapters-close" autoFocus
       aria-label="Close chapters"

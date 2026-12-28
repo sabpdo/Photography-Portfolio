@@ -1,6 +1,7 @@
 "use client";
 import {useState} from "react";
 import "../globals.css";
+import "../book.css";
 const TOPICS=["Collaboration","Other"];
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -42,8 +43,17 @@ export default function Contact(){
    setBusy(false)}
  return <main>
   <section className="talk talk-page">
-    <nav className="talk-nav" aria-label="Primary"><a className="brand-home contact-brand" href="/" aria-label="Sabrina Do, Photographer — home"><b>Sabrina Do</b><i>Photographer</i></a><a href="/">Home</a><a href="/#work">Work</a><a href="/#about">About</a>
-      <span className="on" aria-current="page">Contact</span></nav>
+    <div className="bk-top">
+      <a className="bk-name" href="/" aria-label="Sabrina Do — home">Sabrina Do</a>
+      <nav aria-label="Primary">
+        <a href="/#about">About</a>
+        <span className="on" aria-current="page">Contact</span>
+        <a className="bk-nav-ico" href="https://www.instagram.com/sabrinaa.do"
+          aria-label="Sabrina Do on Instagram"><IgIco/></a>
+        <a className="bk-nav-ico" href="mailto:sabpdo@gmail.com"
+          aria-label="Email Sabrina Do"><MailIco/></a>
+      </nav>
+    </div>
     <div className="talk-body contact-body">
       <div className="contact-intro">
         <h1 className="talk-title">Let’s talk.</h1>

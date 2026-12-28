@@ -11,7 +11,7 @@ export const metadata:Metadata={
  twitter:{card:"summary_large_image",title:"Sabrina Do Photography",
   description:"Photos by Sabrina Do.",
   images:[OG]}};
-export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#FAF6EF"};
+export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#0a0a0a"};
 export default function L({children}:{children:React.ReactNode}){
  return <html lang="en"><head>
    {/* Photos live on Wix's CDN; warm the connection before first paint. */}

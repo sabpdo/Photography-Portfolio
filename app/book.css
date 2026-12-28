@@ -1,0 +1,306 @@
+/* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
+   Reference is outside web design: a printed photo book. A full-screen
+   cover plate with no headline, the spinning chapter ring as the table
+   of contents, then chapter spreads at varied sizes on a near-black
+   ground tinted by the photo on screen. White and near-black only, no
+   accent color, tiny plain captions, no small-caps labels, no
+   numbering, no hairline rules, no identical cards, no fade-ins.
+   Admin keeps globals.css untouched; this sheet is home + contact. */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;background:#0a0a0a;color:#111;
+ font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;
+ -webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit}
+.ico{width:18px;height:18px;flex:0 0 auto;vertical-align:-3px}
+:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.bk{background:#fff;color:#111}
+.bk-sr{position:absolute;width:1px;height:1px;overflow:hidden;
+ clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Cover plate: one photo, full screen, nothing written on it but the
+   plate caption in the corner. Tap or scroll to reach the ring. */
+.bk-cover{display:block;width:100%;height:100vh;height:100svh;padding:0;
+ border:0;background:#0a0a0a;cursor:pointer;position:relative;overflow:hidden}
+.bk-cover img{width:100%;height:100%;object-fit:cover;display:block}
+.bk-cover figcaption{position:absolute;left:18px;bottom:16px;color:#fff;
+ font-size:11px;text-shadow:0 1px 10px rgba(0,0,0,.55);text-align:left}
+.bk-cover-empty{height:100vh;height:100svh;background:#0a0a0a}
+.bk-retry{position:absolute;left:18px;bottom:18px;background:none;border:0;
+ color:#fff;font-size:13px;cursor:pointer;padding:10px 0;text-decoration:underline;
+ text-underline-offset:4px}
+
+/* Contents: plain name row, then the spinning ring. */
+.bk-contents{background:#fff;padding:22px 4vw 10vh}
+.bk-top{display:flex;align-items:baseline;gap:28px;font-size:13px}
+.bk-top .bk-name{font-weight:600;text-decoration:none;margin-right:auto}
+.bk-top nav{display:flex;gap:24px;align-items:baseline}
+.bk-top nav a,.bk-top nav button{background:none;border:0;padding:8px 0;
+ cursor:pointer;text-decoration:none;color:#111}
+.bk-top nav a:hover,.bk-top nav button:hover{text-decoration:underline;
+ text-underline-offset:4px}
+.bk-ring{--ring-angle:0deg;position:relative;width:min(92vw,580px);
+ aspect-ratio:1;margin:7vh auto 0;touch-action:none;cursor:grab;
+ outline-offset:8px;-webkit-tap-highlight-color:transparent}
+.bk-ring:active{cursor:grabbing}
+.bk-ring-rotor{position:absolute;inset:0;transform:rotate(var(--ring-angle));
+ will-change:transform}
+.bk-ring-item{position:absolute;left:50%;top:50%;width:24.5%;aspect-ratio:.82;
+ margin:0;padding:0;border:0;background:none;cursor:pointer;
+ transform:translate(-50%,-50%) rotate(var(--a))
+  translateY(calc(min(92vw,580px)*-.365)) rotate(calc(var(--a)*-1));
+ will-change:transform}
+.bk-ring-item-inner{display:block;transform:rotate(calc(var(--ring-angle)*-1));
+ will-change:transform}
+.bk-ring-item img{display:block;width:100%;aspect-ratio:1;object-fit:cover;
+ background:#eee}
+.bk-ring-item-label{display:block;margin-top:7px;font-size:11px;color:#555;
+ text-align:center;line-height:1.3}
+.bk-ring-item:not(.on) .bk-ring-item-inner{opacity:.62}
+.bk-ring-item.on img{outline:2px solid #111;outline-offset:3px}
+.bk-ring-item.on .bk-ring-item-label{color:#111}
+.bk-ring-center{position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;
+ transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;border:0;
+ padding:0;cursor:pointer;color:#fff;background:#111}
+.bk-ring-center img{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover}
+.bk-ring-veil{position:absolute;inset:0;
+ background:linear-gradient(transparent 42%,rgba(0,0,0,.62))}
+.bk-ring-title{position:absolute;left:8%;right:8%;bottom:21%;
+ font-family:Georgia,"Times New Roman",serif;font-weight:400;
+ font-size:clamp(17px,4.6vw,26px);line-height:1.15;text-align:center}
+.bk-ring-meta{position:absolute;left:8%;right:8%;bottom:11%;white-space:nowrap;
+ font-size:11px;text-align:center;opacity:.92}
+.bk-ring-loading{border-radius:50%;background:#f2f2f2}
+
+/* About: plain text beside one photo at its natural shape. */
+.bk-about{background:#fff;padding:6vh 4vw 14vh}
+.bk-about-grid{display:grid;grid-template-columns:minmax(280px,5fr) 7fr;
+ gap:6vw;align-items:start;max-width:1240px;margin:0 auto}
+.bk-about h2{font-size:15px;font-weight:600;margin:0 0 22px}
+.bk-about p{font-size:17px;line-height:1.65;margin:0;max-width:520px}
+.bk-about-links{display:flex;gap:28px;margin-top:30px;font-size:13px}
+.bk-about-links a{text-underline-offset:4px}
+.bk-about figure{margin:0}
+.bk-about figure button{display:block;width:100%;padding:0;border:0;
+ background:none;cursor:pointer}
+.bk-about figure img{display:block;width:100%;height:auto;background:#eee}
+.bk-about figcaption{margin-top:10px;font-size:11px;color:#666}
+@media (max-width:760px){
+ .bk-about-grid{grid-template-columns:1fr;gap:44px}
+ .bk-contents{padding-bottom:7vh}
+ .bk-ring{margin-top:5vh}
+ .bk-ring-item-label{font-size:10px}}
+.bk-foot{background:#fff;color:#666;font-size:12px;padding:0 4vw 40px;
+ display:flex;gap:26px;flex-wrap:wrap}
+.bk-foot a{text-decoration:none;padding:8px 0}
+.bk-foot a:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-foot span{padding:8px 0;margin-right:auto}
+
+/* Chapter: a spread sequence on a ground tinted by the current photo.
+   Rhythm per seven plates: one large, two small, one wide, one offset
+   single, two small staggered; the next seven mirror the offsets. */
+.bk-chapter{position:fixed;inset:0;z-index:8;overflow-y:auto;color:#fff;
+ background:#0a0a0a;transition:background-color .9s ease;
+ -webkit-overflow-scrolling:touch}
+.bk-chapter-bar{position:sticky;top:0;z-index:3;display:flex;
+ align-items:baseline;gap:26px;padding:16px 4vw;font-size:13px;
+ mix-blend-mode:difference;color:#fff}
+.bk-chapter-bar .bk-bar-title{margin-right:auto;font-weight:600}
+.bk-chapter-bar button{background:none;border:0;padding:8px 0;cursor:pointer;
+ color:#fff}
+.bk-chapter-bar button:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-chapter-head{padding:14vh 4vw 10vh;max-width:1240px;margin:0 auto}
+.bk-chapter-head h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;
+ font-size:clamp(38px,6vw,68px);line-height:1.05;margin:0}
+.bk-chapter-head p{font-size:15px;line-height:1.6;color:rgba(255,255,255,.72);
+ margin:20px 0 0;max-width:480px}
+.bk-chapter-head .bk-count{font-size:12px;color:rgba(255,255,255,.55);
+ margin-top:14px}
+.bk-spreads{display:grid;grid-template-columns:repeat(12,1fr);
+ column-gap:3vw;row-gap:15vh;padding:0 4vw 6vh;max-width:1500px;margin:0 auto;
+ align-items:start}
+.bk-plate{margin:0;padding:0;border:0;background:none;cursor:pointer;
+ text-align:left;color:#fff;min-width:0}
+.bk-plate img{display:block;width:100%;height:auto;background:rgba(255,255,255,.07)}
+.bk-plate figcaption{margin-top:10px;font-size:11px;line-height:1.5;
+ color:rgba(255,255,255,.85)}
+.bk-plate figcaption .bk-where{color:rgba(255,255,255,.5)}
+.bk-slot-large{grid-column:2/12}
+.bk-slot-wide{grid-column:1/13}
+.bk-slot-pair-a{grid-column:2/7}
+.bk-slot-pair-b{grid-column:7/12}
+.bk-slot-pair-a-m{grid-column:1/6}
+.bk-slot-pair-b-m{grid-column:6/11}
+.bk-slot-single-r{grid-column:7/12}
+.bk-slot-single-l{grid-column:2/7}
+.bk-stagger{margin-top:12vh}
+.bk-chapter-end{padding:16vh 4vw 14vh;max-width:1240px;margin:0 auto}
+.bk-chapter-end button{display:block;background:none;border:0;padding:0;
+ cursor:pointer;color:#fff;text-align:left}
+.bk-chapter-end .bk-next-label{font-size:12px;color:rgba(255,255,255,.55);
+ display:block;margin-bottom:14px}
+.bk-chapter-end .bk-next-title{font-family:Georgia,"Times New Roman",serif;
+ font-size:clamp(32px,5vw,54px);line-height:1.1}
+.bk-chapter-end button:hover .bk-next-title{text-decoration:underline;
+ text-underline-offset:6px}
+.bk-empty{padding:0 4vw 14vh;font-size:15px;color:rgba(255,255,255,.7)}
+@media (max-width:640px){
+ .bk-spreads{column-gap:16px;row-gap:11vh;padding:0 16px 4vh}
+ .bk-slot-large{grid-column:1/13}
+ .bk-slot-wide{grid-column:1/13;margin:0 -16px}
+ .bk-slot-pair-a{grid-column:1/7}
+ .bk-slot-pair-b{grid-column:7/13}
+ .bk-slot-pair-a-m{grid-column:1/7}
+ .bk-slot-pair-b-m{grid-column:7/13}
+ .bk-slot-single-r{grid-column:4/13}
+ .bk-slot-single-l{grid-column:1/10}
+ .bk-stagger{margin-top:8vh}
+ .bk-chapter-head{padding:10vh 16px 8vh}
+ .bk-chapter-bar{padding:12px 16px;gap:20px}
+ .bk-chapter-end{padding:12vh 16px 12vh}}
+
+/* Chapters list: plain titles on near-black, nothing else. */
+.bk-chapters{position:fixed;inset:0;z-index:11;background:#0a0a0a;color:#fff;
+ overflow-y:auto;padding:16px 4vw 10vh}
+.bk-chapters-close{background:none;border:0;color:#fff;cursor:pointer;
+ font-size:13px;padding:8px 0}
+.bk-chapters-close:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-chapters ul{list-style:none;margin:10vh 0 0;padding:0}
+.bk-chapters li button{background:none;border:0;color:#fff;cursor:pointer;
+ font-family:Georgia,"Times New Roman",serif;font-size:clamp(28px,4.5vw,44px);
+ line-height:1.25;padding:8px 0;text-align:left}
+.bk-chapters li button:hover{text-decoration:underline;text-underline-offset:6px}
+.bk-chapters li button.on{color:rgba(255,255,255,.45)}
+
+/* Lightbox: the plate alone on its own tinted ground. */
+.bk-lightbox{position:fixed;inset:0;z-index:12;color:#fff;background:#0a0a0a;
+ transition:background-color .9s ease;display:flex;flex-direction:column}
+.bk-lb-close{position:absolute;top:14px;right:4vw;z-index:3;background:none;
+ border:0;color:#fff;cursor:pointer;font-size:13px;padding:10px 0;
+ mix-blend-mode:difference}
+.bk-lb-close:hover{text-decoration:underline;text-underline-offset:4px}
+.bk-lb-nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;
+ background:none;border:0;color:#fff;cursor:pointer;padding:18px 10px;
+ mix-blend-mode:difference}
+.bk-lb-nav .ico{width:26px;height:26px}
+.bk-lb-prev{left:8px}.bk-lb-next{right:8px}
+.bk-lb-stage{flex:1;min-height:0;display:flex;align-items:center;
+ justify-content:center;overflow:hidden;touch-action:none;cursor:grab;
+ position:relative;padding:56px 4vw 8px}
+.bk-lb-stage.zoomed{cursor:grabbing}
+.bk-lb-stage img.bk-lb-main{max-width:100%;max-height:100%;object-fit:contain;
+ display:block;will-change:transform}
+.bk-lb-blur{position:absolute;max-width:60%;max-height:60%;filter:blur(24px);
+ opacity:.5}
+.bk-lb-meta{padding:10px 4vw 26px;display:flex;gap:24px;align-items:baseline;
+ font-size:12px}
+.bk-lb-caption{margin:0;font-size:13px}
+.bk-lb-exif{margin:0;color:rgba(255,255,255,.55)}
+.bk-lb-zoom{position:absolute;right:4vw;bottom:64px;z-index:3;display:flex;
+ align-items:center;gap:2px;mix-blend-mode:difference}
+.bk-lb-zoom button{background:none;border:0;color:#fff;cursor:pointer;
+ min-width:40px;height:40px;display:inline-flex;align-items:center;
+ justify-content:center;font-size:12px}
+.bk-lb-zoom button:disabled{opacity:.35;cursor:default}
+@media (prefers-reduced-motion:reduce){
+ .bk-chapter,.bk-lightbox{transition:none}}
+
+/* Contact, plain: white, near-black text, no card, no decoration.
+   Overrides globals.css (kept for admin) for the contact page only. */
+body:has(.talk-page){background:#fff}
+.talk.talk-page{background:#fff;color:#111;padding:22px 4vw 0}
+.talk-page .talk-nav{font-size:13px;gap:24px;align-items:baseline}
+.talk-page .talk-nav a{color:#111;text-decoration:none}
+.talk-page .talk-nav a:hover{text-decoration:underline;text-underline-offset:4px}
+.talk-page .talk-nav .on{border-bottom:0;font-weight:600}
+.talk-page .contact-brand b{font-weight:600}
+.talk-page .contact-brand i{color:#666;font-style:normal}
+.talk-page .talk-body{padding:8vh 0 10vh;align-items:start}
+.talk-page .talk-title{font-family:inherit;font-style:normal;font-weight:600;
+ font-size:28px;line-height:1.2;margin:0 0 18px}
+.talk-page .talk-body p{color:#111;font-size:15px;line-height:1.65}
+.talk-page .talk-meta a{color:#111}
+.talk-page .contact-camera{display:none}
+.talk-page .contact-card{background:#fff;border:0;border-radius:0;
+ box-shadow:none;padding:0}
+.talk-page .field-label{font-size:13px;letter-spacing:0;text-transform:none;
+ color:#111}
+.talk-page .contact-form label{font-size:13px;letter-spacing:0;
+ text-transform:none;color:#111}
+.talk-page .contact-form input,.talk-page .contact-form textarea{
+ border:1px solid #bbb;border-radius:0;background:#fff;color:#111}
+.talk-page .contact-form input:hover,.talk-page .contact-form textarea:hover{
+ border-color:#888}
+.talk-page .contact-form input:focus,.talk-page .contact-form textarea:focus{
+ border-color:#111;box-shadow:none;outline:none}
+.talk-page .segmented{border:1px solid #bbb;border-radius:0;background:#fff;
+ padding:0}
+.talk-page .seg-btn{border-radius:0;color:#111}
+.talk-page .seg-btn.on{background:#111;color:#fff;box-shadow:none}
+.talk-page .btn-primary{background:#111;color:#fff;border-radius:0}
+.talk-page .btn-primary:hover:not(:disabled){transform:none;background:#333}
+.talk-page .btn-ghost{background:#fff;border:1px solid #bbb;color:#111;
+ border-radius:0}
+.talk-page .contact-error{background:#fff;border:1px solid #bbb}
+.talk-page .contact-sent .sent-check{background:#111;color:#fff}
+.talk-page .contact-sent h2{font-family:inherit;font-weight:600;font-size:24px}
+.talk-page .contact-sent p{color:#111}
+.talk-page .talk-foot{border-top:0;color:#666;font-size:12px}
+
+/* Unified header (home / chapter / contact / about): name left, nav
+   grouped right, identical type and spacing everywhere. */
+.bk-top{padding:0}
+.bk-top nav{align-items:center;gap:22px}
+.bk-top nav a,.bk-top nav button{display:inline-flex;align-items:center;
+ min-height:40px}
+.bk-nav-ico{padding:8px 2px}
+.bk-top-dark{color:#fff}
+.bk-top-dark .bk-name,.bk-top-dark nav a,.bk-top-dark nav button{color:#fff}
+.bk-bar-title{font-weight:600;display:inline-flex;align-items:center;
+ min-height:40px}
+.bk-chapter .bk-top{position:sticky;top:0;z-index:3;padding:14px 4vw 6px;
+ mix-blend-mode:difference}
+@media (max-width:640px){
+ .bk-top nav{gap:16px}
+ .bk-chapter .bk-top{padding:10px 16px 4px}
+ .bk-chapter .bk-nav-extra,.bk-chapter .bk-nav-ico{display:none}
+ .bk-bar-title{display:none}}
+
+/* Ring affordances: obvious without explanatory text. */
+.bk-ring-item{cursor:pointer}
+.bk-ring-item:hover .bk-ring-item-inner{opacity:1}
+.bk-ring-item:hover img{outline:2px solid #111;outline-offset:3px}
+.bk-ring-item:active .bk-ring-item-inner{transform:rotate(calc(var(--ring-angle)*-1)) scale(.96)}
+.bk-ring-center{cursor:pointer;background:#111}
+.bk-ring-center:hover{outline:2px solid #111;outline-offset:4px}
+.bk-ring-center:active{transform:translate(-50%,-50%) scale(.98)}
+.bk-ring-veil{background:linear-gradient(transparent 28%,rgba(0,0,0,.82) 88%)}
+.bk-ring-title,.bk-ring-meta{text-shadow:0 1px 12px rgba(0,0,0,.8)}
+
+/* Chapter preview: full-screen photo, caption, filmstrip below. */
+.bk-chapter-preview{overflow:hidden;display:flex;flex-direction:column}
+.bk-preview{flex:1;min-height:0;display:flex;flex-direction:column;
+ position:relative}
+.bk-preview .bk-lb-stage{padding:8px 4vw 4px}
+.bk-preview .bk-lb-zoom{bottom:118px}
+.bk-filmstrip{display:flex;gap:8px;overflow-x:auto;padding:6px 4vw 18px;
+ scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.bk-filmstrip::-webkit-scrollbar{display:none}
+.bk-film-thumb{flex:0 0 auto;padding:0;border:0;background:none;cursor:pointer;
+ opacity:.45}
+.bk-film-thumb img{display:block;width:64px;height:48px;object-fit:cover}
+.bk-film-thumb:hover{opacity:.85}
+.bk-film-thumb.on{opacity:1;outline:2px solid #fff;outline-offset:2px}
+@media (max-width:640px){
+ .bk-filmstrip{padding:6px 16px 14px}
+ .bk-film-thumb img{width:54px;height:42px}
+ .bk-preview .bk-lb-zoom{bottom:104px}}
+.talk-page .bk-top .on{font-weight:600;display:inline-flex;align-items:center;
+ min-height:40px}
+.talk-page .bk-top nav a{color:#111}
+.talk-page .bk-top nav a,.talk-page .bk-top .on{text-transform:none;
+ letter-spacing:0;font-size:13px}
+.talk-page .talk-foot{text-transform:none;letter-spacing:0}

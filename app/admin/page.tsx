@@ -61,7 +61,8 @@ export default function Admin(){
  const [query,setQuery]=useState(""); const [filter,setFilter]=useState("all"); const [sortBy,setSortBy]=useState("manual");
  const [draftSecs,setDraftSecs]=useState<string[]|null>(null);
  const [draftPhotos,setDraftPhotos]=useState<Record<string,string[]>|null>(null);
- const [drag,setDrag]=useState<{kind:string;id:string;x:number;y:number;w:number;h:number;img:string;title:string}|null>(null);
+ const [drag,setDrag]=useState<{kind:string;id:string;ids:string[];x:number;y:number;w:number;h:number;img:string;title:string}|null>(null);
+ const [moveUndo,setMoveUndo]=useState<{secs:string[];photos:Record<string,string[]>;label:string}|null>(null);
  const [modal,setModal]=useState<Photo|null>(null);
  const [mCap,setMCap]=useState(""); const [mLoc,setMLoc]=useState(""); const [mSec,setMSec]=useState("");
  const [mFav,setMFav]=useState(false); const [mHid,setMHid]=useState(false);
@@ -99,6 +100,7 @@ export default function Admin(){
  const suppressClick=useRef(0); const lastPick=useRef<string|null>(null);
  const paint=useRef<{on:boolean;add:boolean}|null>(null);
  const undoTimer=useRef<any>(null); const longPress=useRef<any>(null);
+ const moveUndoTimer=useRef<any>(null);
 
  const say=(m:string)=>{if(!m)return;setToast(m);setTimeout(()=>setToast(""),3600)};
  const keepSel=(d:any)=>(s:string)=>
@@ -151,24 +153,47 @@ export default function Admin(){
  const selPhotos=photos.filter(p=>selected.has(p.id));
 
  /* ---------- edit (rearrange) mode ---------- */
- function enterEdit(){
-   setQuery("");setFilter("all");setSortBy("manual");setSelected(new Set());
-   setDraftSecs(secs.map(s=>s.id));
+ function draftSnapshot(){
    const dp:Record<string,string[]>={[POOL_ID]:poolPhotos.map(p=>p.id)};
    secs.forEach(s=>dp[s.id]=secPhotos(s.id).map(p=>p.id));
-   setDraftPhotos(dp);setMode("edit")}
+   return {secs:secs.map(s=>s.id),photos:dp}}
+ function enterEdit(keepSel=false){
+   setQuery("");setFilter("all");setSortBy("manual");
+   if(!keepSel)setSelected(new Set());
+   const snap=draftSnapshot();
+   draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
+   setDraftSecs(snap.secs);setDraftPhotos(snap.photos);setMode("edit")}
  function cancelEdit(){setDraftSecs(null);setDraftPhotos(null);setMode("normal");say("Rearranging cancelled")}
- async function doneEdit(){
-   if(!draftSecs||!draftPhotos){setMode("normal");return}
-   const secChanged=draftSecs.join()!==secs.map(s=>s.id).join();
-   const changedLists=[POOL_ID,...secs.map(s=>s.id)]
-     .filter(id=>(draftPhotos[id]||[]).join()!==secPhotos(id).map(p=>p.id).join());
-   if(secChanged){if(!await act("reorderSections",{sections:draftSecs.map((id,i)=>({id,sort:i}))},""))return}
+ async function saveDraft(snap:{secs:string[];photos:Record<string,string[]>}){
+   const ds=draftSecsRef.current,dp=draftPhotosRef.current;
+   if(!ds||!dp)return false;
+   const secChanged=ds.join()!==snap.secs.join();
+   const changedLists=[POOL_ID,...snap.secs]
+     .filter(id=>(dp[id]||[]).join()!==(snap.photos[id]||[]).join());
+   if(secChanged){if(!await act("reorderSections",{sections:ds.map((id,i)=>({id,sort:i}))},""))return false}
    for(const listId of changedLists){
-     if(!await act("reorderPhotos",{photos:(draftPhotos[listId]||[])
-       .map((id,i)=>({id,sort:i,sectionId:toSectionId(listId)}))},""))return}
+     if(!await act("reorderPhotos",{photos:(dp[listId]||[])
+       .map((id,i)=>({id,sort:i,sectionId:toSectionId(listId)}))},""))return false}
+   return secChanged||changedLists.length>0}
+ async function doneEdit(){
+   if(!draftSecsRef.current||!draftPhotosRef.current){setMode("normal");return}
+   const changed=await saveDraft(draftSnapshot());
+   setDraftSecs(null);setDraftPhotos(null);
+   draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal");
+   say(changed?"Order saved":"No changes")}
+ function offerMoveUndo(snap:{secs:string[];photos:Record<string,string[]>},label:string){
+   clearTimeout(moveUndoTimer.current);
+   setMoveUndo({...snap,label});
+   moveUndoTimer.current=setTimeout(()=>setMoveUndo(null),12000)}
+ async function doMoveUndo(){if(!moveUndo)return;const u=moveUndo;setMoveUndo(null);
+   // Restore exact pre-drag lists/order in Neon.
+   draftSecsRef.current=u.secs;draftPhotosRef.current=u.photos;
+   const now=draftSnapshot();
+   // saveDraft diffs draft vs snapshot arg; here draft=target, arg=current
+   await saveDraft(now);
+   draftSecsRef.current=null;draftPhotosRef.current=null;
    setDraftSecs(null);setDraftPhotos(null);setMode("normal");
-   say(secChanged||changedLists.length?"Order saved":"No changes")}
+   say("Move undone")}
  const captureFlip=(kind:string)=>{
    const map=kind==="photo"?photoEls.current:secEls.current;const rects=new Map<string,DOMRect>();
    map.forEach((el,id)=>rects.set(id,el.getBoundingClientRect()));flipRef.current={kind,rects}};
@@ -180,12 +205,16 @@ export default function Admin(){
      const now=el.getBoundingClientRect();const dx=old.left-now.left,dy=old.top-now.top;
      if(dx||dy)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],
        {duration:340,easing:"cubic-bezier(.22,1.35,.36,1)"})})});
- function moveDraft(kind:string,id:string,toIndex:number){
+ function moveDraft(kind:string,id:string,toIndex:number,ids:string[]=[id]){
    if(kind==="photo"&&draftPhotosRef.current){
      const cur=selRef.current;
-     const list=[...(draftPhotosRef.current[cur]||[])];const a=list.indexOf(id);
-     if(a<0||a===toIndex)return;captureFlip("photo");
-     list.splice(a,1);list.splice(toIndex,0,id);
+     const orig=[...(draftPhotosRef.current[cur]||[])];
+     const group=orig.filter(x=>ids.includes(x));
+     if(!group.length)return;
+     const rest=orig.filter(x=>!ids.includes(x));
+     const at=Math.max(0,Math.min(rest.length,toIndex-(orig.indexOf(id)<toIndex?group.length-1:0)));
+     const list=[...rest.slice(0,at),...group,...rest.slice(at)];
+     if(list.join()===orig.join())return;captureFlip("photo");
      const next={...draftPhotosRef.current,[cur]:list};
      draftPhotosRef.current=next;setDraftPhotos(next);
    }else if(kind==="section"&&draftSecsRef.current){
@@ -196,24 +225,32 @@ export default function Admin(){
  // Dragging a photo onto a section / pool card in the list moves it to that
  // list (appended) and opens the list so it can be positioned in the grid.
  // Nothing persists until Done; Cancel reverts every list.
- function transferDraft(photoId:string,target:string){
+ function transferDraft(photoId:string,target:string,ids:string[]=[photoId]){
    const dp=draftPhotosRef.current;if(!dp)return;
    const from=selRef.current;if(from===target)return;
+   const group=(dp[from]||[]).filter(x=>ids.includes(x));
+   if(!group.length)return;
    const next={...dp,
-     [from]:(dp[from]||[]).filter(x=>x!==photoId),
-     [target]:[...(dp[target]||[]).filter(x=>x!==photoId),photoId]};
+     [from]:(dp[from]||[]).filter(x=>!ids.includes(x)),
+     [target]:[...(dp[target]||[]).filter(x=>!ids.includes(x)),...group]};
    draftPhotosRef.current=next;setDraftPhotos(next);
    selRef.current=target;setSel(target);setDropTarget(null);
-   flipRef.current=null;
-   say(`Moved to ${listTitle(target)} — keep dragging to position it, Done saves`)}
+   flipRef.current=null}
  function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent){
-   if(mode!=="edit")return;
    if(e.pointerType==="mouse"&&e.button!==0)return;
    const el=e.currentTarget as HTMLElement;const r=el.getBoundingClientRect();
    const grabX=e.clientX-r.left,grabY=e.clientY-r.top;
    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
-   const st={active:false,sx:e.clientX,sy:e.clientY,timer:0 as any,raf:0,
+   // Dragging a selected photo drags the whole selection with it.
+   const ids=kind==="photo"&&selected.has(id)&&selected.size>1
+     ?secPhotos(selRef.current).map(x=>x.id).filter(x=>selected.has(x)):[id];
+   const auto=mode!=="edit"; // drag from any mode; drop saves, no Done needed
+   const snap=draftSnapshot();
+   const fromList=selRef.current;
+   const wasCover=kind==="photo"&&ids.includes(secPhotos(fromList).find(x=>!x.hidden)?.id||"");
+   const st={active:false,cancelled:false,sx:e.clientX,sy:e.clientY,timer:0 as any,raf:0,
      tx:e.clientX-grabX,ty:e.clientY-grabY,cx:e.clientX-grabX,cy:e.clientY-grabY,
+     lx:e.clientX,ly:e.clientY,
      rects:new Map<string,DOMRect>(),secRects:new Map<string,DOMRect>(),
      rectsDirty:true,lastSwap:0,hoverTarget:null as string|null,hoverTimer:0 as any};
    const captureRects=()=>{
@@ -227,7 +264,7 @@ export default function Admin(){
      }
      st.rectsDirty=false};
    const tick=()=>{if(!st.active)return;
-     const k=reduced?1:.34; // spring-ish follow; transform only, no reflow
+     const k=reduced?1:.34;
      const px=st.cx;st.cx+=(st.tx-st.cx)*k;st.cy+=(st.ty-st.cy)*k;
      const tilt=reduced?0:Math.max(-4,Math.min(4,(st.cx-px)*.55))+1.5;
      const g=ghostRef.current;
@@ -235,26 +272,36 @@ export default function Admin(){
        `translate3d(${st.cx}px,${st.cy}px,0) rotate(${tilt}deg) scale(1.04)`;
      st.raf=requestAnimationFrame(tick)};
    const activate=(x:number,y:number)=>{if(st.active)return;st.active=true;
+     clearTimeout(longPress.current);
      (navigator as any).vibrate?.(12);
+     if(auto){ // enter rearrange draft silently, keep selection for group drag
+       draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
+       setDraftSecs(snap.secs);setDraftPhotos(snap.photos);
+       setQuery("");setFilter("all");setSortBy("manual");setMode("edit")}
      st.tx=st.cx=x-grabX;st.ty=st.cy=y-grabY;captureRects();
      document.body.classList.add("is-dragging");
-     setDrag({kind,id,x:st.cx,y:st.cy,w:r.width,
-       h:kind==="photo"?r.width*0.82:r.height,img,title});
+     setDrag({kind,id,ids,x:st.cx,y:st.cy,w:r.width,
+       h:kind==="photo"?r.width*0.82:r.height,img,
+       title:ids.length>1?`${ids.length} photos`:title});
      st.raf=requestAnimationFrame(tick)};
    if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),220);
+   const revert=()=>{
+     draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
+     setDraftSecs(snap.secs);setDraftPhotos(snap.photos);
+     selRef.current=fromList;setSel(fromList);flipRef.current=null};
+   const onKey=(ev:KeyboardEvent)=>{
+     if(ev.key==="Escape"&&st.active){st.cancelled=true;finish()}};
    const move=(ev:PointerEvent)=>{
+     st.lx=ev.clientX;st.ly=ev.clientY;
      if(!st.active){
        if(e.pointerType==="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>7)activate(ev.clientX,ev.clientY);
        else if(e.pointerType!=="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>12){clearTimeout(st.timer);cleanup();return}
        else return}
      ev.preventDefault();
      st.tx=ev.clientX-grabX;st.ty=ev.clientY-grabY;
-     if(ev.clientY<70)window.scrollBy(0,-12);else if(ev.clientY>innerHeight-70)window.scrollBy(0,12);
+     if(ev.clientY<90)window.scrollBy(0,-14);else if(ev.clientY>innerHeight-90)window.scrollBy(0,14);
      if(st.rectsDirty)captureRects();
      if(kind==="photo"){
-       // Hovering a different section / the pool card: highlight it, and
-       // after a short dwell move the photo there (so merely passing over
-       // the list while reordering doesn't transfer anything).
        let hover:string|null=null;
        st.secRects.forEach((b,tid)=>{if(tid!==selRef.current&&
          ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom)hover=tid});
@@ -262,27 +309,56 @@ export default function Admin(){
          clearTimeout(st.hoverTimer);st.hoverTarget=hover;setDropTarget(hover);
          if(hover){const target=hover;
            st.hoverTimer=setTimeout(()=>{if(st.active&&st.hoverTarget===target){
-             st.hoverTarget=null;transferDraft(id,target);st.rectsDirty=true;
+             st.hoverTarget=null;transferDraft(id,target,ids);st.rectsDirty=true;
              st.lastSwap=performance.now()}},450)}}
        if(hover)return;
      }
      const list=kind==="photo"?(draftPhotosRef.current?.[selRef.current]||[]):(draftSecsRef.current||[]);
-     st.rects.forEach((b,tid)=>{if(tid===id)return;
-       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom){
+     st.rects.forEach((b,tid)=>{if(ids.includes(tid))return;
+       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY>b.bottom){
          const now=performance.now();
-         if(now-st.lastSwap<90)return; // let the gap animation settle
-         st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid));
+         if(now-st.lastSwap<90)return;
+         st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid),ids);
          st.rectsDirty=true}})};
-
-   const up=()=>{clearTimeout(st.timer);clearTimeout(st.hoverTimer);
+   const finish=async()=>{
+     clearTimeout(st.timer);clearTimeout(st.hoverTimer);
      setDropTarget(null);cleanup();
-     if(st.active){suppressClick.current=Date.now();setDrag(null)}};
+     if(!st.active)return;
+     suppressClick.current=Date.now();setDrag(null);
+     // Dropped outside the grid and section list (or Esc): cancel the drag.
+     let inside=false;
+     st.secRects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
+     st.rects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
+     if(st.cancelled||!inside){
+       revert();
+       if(auto){setDraftSecs(null);setDraftPhotos(null);
+         draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal")}
+       say("Drag cancelled");return}
+     // Persist on drop (optimistic: draft already shows the result).
+     const changed=await saveDraft(snap);
+     if(auto){setDraftSecs(null);setDraftPhotos(null);
+       draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal");
+       if(selected.size)clearSel()}
+     if(changed){
+       const dest=selRef.current;
+       let label=kind==="section"?`Moved ${title} in the chapter order`
+         :dest!==fromList?`Moved ${ids.length>1?ids.length+" photos":title} to ${listTitle(dest)}`
+         :`Reordered ${ids.length>1?ids.length+" photos":title} in ${listTitle(dest)}`;
+       if(wasCover&&dest!==fromList){
+         const next=secPhotos(fromList).find(x=>!x.hidden&&!ids.includes(x.id));
+         if(next)label+=` — ${listTitle(fromList)} cover is now ${next.caption||"the next photo"}`}
+       offerMoveUndo(snap,label);say(label)}
+   };
    const cleanup=()=>{cancelAnimationFrame(st.raf);
      document.body.classList.remove("is-dragging");
      window.removeEventListener("pointermove",move);
-     window.removeEventListener("pointerup",up);window.removeEventListener("pointercancel",up)};
+     window.removeEventListener("pointerup",finish);
+     window.removeEventListener("pointercancel",finish);
+     window.removeEventListener("keydown",onKey)};
    window.addEventListener("pointermove",move,{passive:false});
-   window.addEventListener("pointerup",up);window.addEventListener("pointercancel",up)}
+   window.addEventListener("pointerup",finish);
+   window.addEventListener("pointercancel",finish);
+   window.addEventListener("keydown",onKey)}
 
  /* ---------- select mode ---------- */
  function togglePick(p:Photo,e?:React.MouseEvent){
@@ -563,7 +639,7 @@ export default function Admin(){
     <div className="main-actions">
       {mode==="normal"&&<>
         <button className="btn-ghost" onClick={()=>setMode("select")}><SelectIco/> Select</button>
-        <button className="btn-primary" onClick={enterEdit}><RearrangeIco/> Rearrange</button></>}
+        <button className="btn-primary" onClick={()=>enterEdit()}><RearrangeIco/> Rearrange</button></>}
       {mode==="select"&&<button className="btn-primary" onClick={()=>{setMode("normal");clearSel()}}>Done</button>}
       {mode==="edit"&&<>
         <button className="btn-ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>
@@ -579,7 +655,8 @@ export default function Admin(){
     <b>Rearranging</b><span>Drag photos to reorder, or hold a photo over a
       section or the {POOL_TITLE} in the list to move it there
       {typeof window!=="undefined"&&matchMedia("(pointer:coarse)").matches?" — press and hold a photo, then drag":""}.
-      Arrow keys reorder too. Done saves, Cancel reverts.</span></div>}
+      Selected photos drag together. Dropping saves right away, with
+      Undo; Esc or dropping outside cancels.</span></div>}
 
   <div className="admin-layout">
    <aside className="admin-side">
@@ -595,7 +672,8 @@ export default function Admin(){
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(POOL_ID)}}>
         <span className="sec-empty pool-thumb"><LockIco/></span>
         <span className="sec-meta"><b>{POOL_TITLE}</b>
-          <small>{mode==="edit"?"drop photos here to unassign"
+          <small>{dropTarget===POOL_ID&&drag?`Drop to move ${drag.ids.length} here · ${poolPhotos.length} → ${poolPhotos.length+drag.ids.length}`
+            :mode==="edit"?"drop photos here to unassign"
             :`${poolPhotos.length} unassigned · off site`}</small></span>
         {isPool&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
       </div>
@@ -623,7 +701,7 @@ export default function Admin(){
         className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")+(dropTarget===s.id?" drop-hover":"")}
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(s.id)}}>
         {cover?<img src={cover.url} alt="" draggable={false} style={{objectPosition:`${s.coverX??50}% ${s.coverY??50}%`,transform:`scale(${s.coverZoom??1})`,transformOrigin:`${s.coverX??50}% ${s.coverY??50}%`}}/>:<span className="sec-empty"><CoverIco/></span>}
-        <span className="sec-meta"><b>{s.title}</b><small>{ps.length} photos</small></span>
+        <span className="sec-meta"><b>{s.title}</b><small>{dropTarget===s.id&&drag?`Drop to move ${drag.ids.length} here · ${ps.length} → ${ps.length+drag.ids.length}`:`${ps.length} photos`}</small></span>
         {s.id===sel&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
         {mode==="edit"&&<span className="drag-handle" aria-hidden="true"><GripIco/></span>}
       </div>)})}
@@ -649,7 +727,7 @@ export default function Admin(){
     {isPool&&mode!=="edit"&&<p className="pool-note"><LockIco/>
       <span>Unassigned photos live here. They are <b>not shown anywhere on
       the public site</b> — not in chapters, Selected, or search. Drag them
-      into a section in Rearrange, copy &amp; paste them into one, or upload
+      into a section, copy &amp; paste them into one, or upload
       straight here to keep new photos private.</span></p>}
     {clip&&clip.length>0&&mode!=="edit"&&<div className="paste-bar">
       <span className="paste-label"><CopyIco/> {clip.length} photo{clip.length>1?"s":""} copied</span>
@@ -657,21 +735,6 @@ export default function Admin(){
         <PasteIco/> Paste into {currentTitle}</button>
       <button className="btn-ghost" onClick={()=>setClip(null)}>Clear</button>
       <span className="paste-hint">or press Ctrl/⌘+V</span>
-    </div>}
-
-    {mode!=="edit"&&current&&<div className="subtitle-editor">
-      <label>Chapter subtitle
-        <input value={subVal} maxLength={240}
-          placeholder="e.g. A week on the reef, and the light that came with it"
-          onChange={e=>setSubVal(e.target.value)}
-          onKeyDown={e=>{if(e.key==="Enter")
-            act("updateSubtitle",{id:current.id,subtitle:subVal.trim()},"Subtitle saved")}}/>
-      </label>
-      <button className="btn-primary" disabled={busy||subVal.trim()===meaningfulSubtitle(current.subtitle)}
-        onClick={()=>act("updateSubtitle",{id:current.id,subtitle:subVal.trim()},"Subtitle saved")}>
-        <CheckIco/> Save subtitle</button>
-      <span className="subtitle-note">Shown under “{current.title}” on the site.
-        Leave blank to hide it.</span>
     </div>}
 
     {mode!=="edit"&&current&&(()=>{const cover=secPhotos(sel).find(x=>!x.hidden)||secPhotos(sel)[0];
@@ -786,9 +849,9 @@ export default function Admin(){
     </div>}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag across photos to paint-select":" click a photo to edit its caption"}</span></h3>
+      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to edit · drag onto a section to move"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
-      ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here in Rearrange.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} in Rearrange.`}</p>
+      ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
         <button className="btn-ghost" onClick={()=>{setQuery("");setFilter("all")}}>Clear search &amp; filter</button></p>)}
     <div className="photo-grid" onPointerUp={()=>paint.current=null}>
@@ -800,10 +863,10 @@ export default function Admin(){
           tabIndex={0} role="button"
           aria-label={mode==="select"?`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`:`Edit ${p.caption||"photo"}`}
           aria-pressed={mode==="select"?isSel:undefined}
-          className={(isSel?"picked ":"")+(drag?.id===p.id?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}
+          className={(isSel?"picked ":"")+(drag?.ids.includes(p.id)?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}
           onFocus={()=>setFocusId(p.id)}
           onPointerDown={e=>{
-            if(mode==="edit")startDrag("photo",p.id,p.url,p.caption,e);
+            if(mode!=="select"||isSel)startDrag("photo",p.id,p.url,p.caption,e);
             else if(mode==="select"&&e.pointerType==="mouse"){
               paint.current={on:true,add:!isSel};togglePick(p,e as any);
               const up=()=>{paint.current=null;window.removeEventListener("pointerup",up)};
@@ -949,6 +1012,7 @@ export default function Admin(){
     style={{left:0,top:0,width:drag.w,
       transform:`translate3d(${drag.x}px,${drag.y}px,0) rotate(1.5deg) scale(1.04)`}}>
     {drag.img&&<img src={drag.img} alt="" style={{height:drag.h}}/>}
+    {drag.ids.length>1&&<span className="drag-count">{drag.ids.length}</span>}
     <span>{drag.title}</span></div>}
 
   {modal&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null)}}>
@@ -1202,9 +1266,12 @@ export default function Admin(){
     </div>
   </div>}
 
+  {moveUndo&&<div className="undo-bar"><span>{moveUndo.label}</span>
+    <button onClick={doMoveUndo}>Undo</button>
+    <button aria-label="Dismiss" onClick={()=>setMoveUndo(null)}><CloseIco/></button></div>}
   {undo&&<div className="undo-bar"><span>{undo.label}</span>
     <button onClick={doUndo}>Undo</button>
     <button aria-label="Dismiss" onClick={()=>setUndo(null)}><CloseIco/></button></div>}
-  {toast&&!undo&&<div className="toast" role="status">{toast}</div>}
+  {toast&&!undo&&!moveUndo&&<div className="toast" role="status">{toast}</div>}
  </div>;
 }

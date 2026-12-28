@@ -12,8 +12,6 @@ const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-moti
 // titles in place instead of swapping on load. Places are photo tags.
 const EXPECTED=[["Coastlines",21],["Mountains & Altitude",18],["Cities",32],
 ["Golden Hour",14],["People & Moments",17],["Details",23]] as const;
-const PLACES=["Belize","Japan","France","Italy","Peru","Machu Picchu",
-"Hawaii","Jamaica","Florida","SoCal"];
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -91,11 +89,6 @@ const thumbOf=(u:string)=>sized(u,48);
    stream gently centers a photo when it settles. */
 const STREAM={lerp:.085,dragLerp:.38,momentum:16,snapRange:.20,
  focusScale:.055,parallax:16,dim:.42,desat:.30};
-// Seed subtitles are boilerplate ("From the original Wix gallery — Japan");
-// only a subtitle Sabrina actually wrote is shown publicly.
-const meaningfulSubtitle=(sub?:string)=>{
- const t=(sub||"").trim();
- return /^from the original wix gallery/i.test(t)?"":t};
 const StreamIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" aria-hidden="true">
  <rect x="3" y="6" width="5" height="12" rx="1"/><rect x="10" y="6" width="5" height="12" rx="1"/>
@@ -246,7 +239,6 @@ export default function Home(){
  const [openId,setOpenId]=useState<string|null>(null);
  const [phase,setPhase]=useState<"ring"|"zoom"|"gallery"|"closing">("ring");
  const [time,setTime]=useState("");
- const canvasRef=useRef<HTMLCanvasElement>(null);
  const showcaseRef=useRef<HTMLElement>(null);
  const timers=useRef<number[]>([]);
  const segRef=useRef(0); const activeRef=useRef(0);
@@ -564,31 +556,6 @@ export default function Home(){
   addEventListener("resize",onScroll);
   return ()=>{removeEventListener("scroll",onScroll);removeEventListener("resize",onScroll);cancelAnimationFrame(raf);clearTimeout(snapTimer.current)}},
   [secs.length]);
- // Three.js warm dust motes, lazy-loaded so three stays out of the
- // initial bundle; the motes are ambient and can arrive a beat late.
- useEffect(()=>{if(reduced())return;let dead=false;let cleanup=()=>{};
-  import("three").then(THREE=>{if(dead)return;const canvas=canvasRef.current!;
-  const renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true});
-  renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
-  const scene=new THREE.Scene();const cam=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,.1,100);cam.position.z=16;
-  const N=140,pos=new Float32Array(N*3),seed=new Float32Array(N);
-  for(let i=0;i<N;i++){pos[i*3]=(Math.random()-.5)*30;pos[i*3+1]=(Math.random()-.5)*18;pos[i*3+2]=(Math.random()-.5)*10;seed[i]=Math.random()*6.28}
-  const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
-  const mat=new THREE.PointsMaterial({color:0xC9A86A,size:.06,transparent:true,opacity:.55,depthWrite:false});
-  const dust=new THREE.Points(geo,mat);scene.add(dust);
-  let mx=0,my=0;const move=(e:MouseEvent)=>{mx=(e.clientX/innerWidth-.5)*2;my=(e.clientY/innerHeight-.5)*2};
-  addEventListener("mousemove",move);let raf=0;
-  const resize=()=>{renderer.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};
-  resize();addEventListener("resize",resize);
-  const tick=(t:number)=>{raf=requestAnimationFrame(tick);
-    if(document.hidden||openRef.current)return;
-    const p=geo.attributes.position as InstanceType<typeof THREE.BufferAttribute>;
-    for(let i=0;i<N;i++){p.array[i*3+1]+=Math.sin(t*.00018+seed[i])*.0016;p.array[i*3]+=Math.cos(t*.00012+seed[i])*.0011}
-    p.needsUpdate=true;cam.position.x+=(mx*.55-cam.position.x)*.03;
-    cam.position.y+=(-my*.35-cam.position.y)*.03;cam.lookAt(0,0,0);renderer.render(scene,cam)};
-  raf=requestAnimationFrame(tick);
-  cleanup=()=>{cancelAnimationFrame(raf);removeEventListener("mousemove",move);removeEventListener("resize",resize);renderer.dispose();geo.dispose();mat.dispose()}});
-  return ()=>{dead=true;cleanup()}},[]);
 
  // Gallery stream physics: one lerp engine for wheel, trackpad,
  // mouse drag (with release momentum), arrows and keyboard. Touch
@@ -683,7 +650,6 @@ export default function Home(){
  // background and the Selected panel below stay scroll-driven.
  const displaySec=secs.find(s=>s.id===hoverId)||activeSec;
  const scatter=secs.slice(0,6).map(s=>bySec(s.id)[1]||bySec(s.id)[0]).filter(Boolean) as P[];
- const ringAll=secs.map(s=>bySec(s.id)[0]).filter(Boolean) as P[];
  const ringPhotos=openPhotos.slice(0,12);
  const hasFavorites=photos.some(x=>x.favorite);
  // About portrait: "Fatherly Love" (now in People & Moments).
@@ -692,7 +658,6 @@ export default function Home(){
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
 
  return <main aria-busy={!loaded}>
-  <canvas ref={canvasRef} className="dust"/>
   {/* 1 — Corso: full-bleed photo, tiny top bar, serif category list right-of-center.
       Scrolling scrolls through category images; click a title to enter. */}
   <section ref={showcaseRef} className="showcase corso"
@@ -748,12 +713,9 @@ export default function Home(){
         Couldn’t load photos — tap to retry</button>}
       {loaded&&displaySec&&<div className="morph-title" aria-hidden="true">
         <span key={displaySec.id} className="morph-word">{displaySec.title}</span>
-        {meaningfulSubtitle(displaySec.subtitle)&&
-          <span key={displaySec.id+"-sub"} className="morph-sub">
-            {meaningfulSubtitle(displaySec.subtitle)}</span>}
       </div>}
       <div className={`corso-count${loaded?" sr-status":""}`} role="status">{!loaded?(loadError?"Photos didn’t load":
-        "Loading photographs")
+        "Loading photos")
         :displaySec?displaySec.title:"No chapters yet"}</div>
       <div className="chapter-progress" aria-hidden="true">
         <div ref={progressRef} className="chapter-progress-fill"/></div>
@@ -775,9 +737,9 @@ export default function Home(){
         <a href="/contact" aria-label="Contact Sabrina Do"><MailIco/></a></span>
     </div>
     <div className="theo-body">
-      <p className="theo-intro reveal">Sabrina Do is a photographer based in
-        New York. Her work follows travel, landscape, and everyday life —
-        from Belize and Peru to Japan, France, and Italy.</p>
+      <p className="theo-intro reveal">Most of these were taken while
+        traveling: Belize, Peru, Japan, France, Italy. The rest are from
+        home, Southern California and New York.</p>
       <div className="theo-scatter">
         {!loaded&&[0,1,2,3,4,5].map(i=>(
           <div key={i} className={`scatter-img sc${i} skel-block`} aria-hidden="true"/>))}
@@ -808,7 +770,7 @@ export default function Home(){
     {!loaded&&<div className="fav-strip" aria-hidden="true">
       {[0,1,2,3].map(i=><div key={i} className="fav-card skel-block"/>)}</div>}
     {loaded&&favoritesList.length===0&&
-      <p className="gallery-empty">No photographs yet.</p>}
+      <p className="gallery-empty">No photos yet.</p>}
     {loaded&&favoritesList.length>0&&<div className="fav-strip" ref={stripRef}>
       {favoritesList.map(ph=>(
         <button key={ph.id} className="fav-card"
@@ -821,18 +783,16 @@ export default function Home(){
         </button>))}
     </div>}
     {loaded&&!hasFavorites&&favoritesList.length>0&&
-      <p className="fav-note">One photograph from each chapter.</p>}
+      <p className="fav-note">One photo from each chapter.</p>}
   </section>
 
   {/* 3 — Theo collage: huge bold type, overlapping panels, ring of tilted photos */}
   <section className="collage" id="about">
     <h2 className="huge reveal">SELECTED<br/>WORK</h2>
     <div className="panel panel-a reveal">
-      <p className="panel-kicker">Selected series</p>
+      <p className="panel-kicker">Chapter</p>
       <h3>{activeSec?.title||EXPECTED[0][0]}</h3>
-      {activeSec&&meaningfulSubtitle(activeSec.subtitle)&&
-        <p className="panel-subtitle">{meaningfulSubtitle(activeSec.subtitle)}</p>}
-      <div className="panel-meta"><span>Series<br/>Travel</span>
+      <div className="panel-meta"><span>Grew up in<br/>Southern California</span>
         <span>Based in<br/>New York</span></div>
       {!loaded&&<div className="panel-img-skel skel-block" aria-hidden="true"/>}
       {activeSec&&bySec(activeSec.id)[0]&&
@@ -842,9 +802,10 @@ export default function Home(){
     <div className="panel panel-b reveal">
       <div className="about-grid">
         <div>
-          <p className="theo-intro">I photograph the places I travel to and the
-            people I meet along the way. Browse the series below, or get in
-            touch about collaborations.</p>
+          <p className="theo-intro">I&rsquo;m Sabrina, a photographer based in
+            New York. I grew up in Southern California and went to MIT. By
+            day I&rsquo;m a software engineer; the rest of the time
+            I&rsquo;m chasing good light.</p>
           <p className="about-links"><a href="/contact">Contact</a> ·{" "}
             <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
         </div>
@@ -858,32 +819,6 @@ export default function Home(){
           </button>
           <figcaption>{aboutPhoto.caption} — {secTitle(aboutPhoto.sectionId)}</figcaption>
         </figure>}
-      </div>
-      {loaded&&secs.length>0&&<div className="about-journey">
-        <p className="eyebrow journey-eyebrow">Places</p>
-        <p className="places-index">{PLACES.filter(place=>
-          photos.some(ph=>(ph.location||"").includes(place)))
-          .join("  ·  ")}</p>
-        <p className="places-note">Chapters are organized by mood now;
-          every photograph keeps its place.</p>
-      </div>}
-      <ul className="good-list">{!loaded?EXPECTED.map(([title])=>(
-        <li key={title} className="good-skel" aria-hidden="true">
-          <span className="skel-bar dark"/><span>{title}</span></li>))
-        :secs.map(s=>(
-        <li key={s.id}><button onClick={()=>openCategory(s.id)}
-          aria-label={`Open ${s.title}`}>
-          {bySec(s.id)[0]
-            ?<BlurImg className="good-thumb" style={coverStyle(s)} src={sized(bySec(s.id)[0].url,200)} thumb={thumbOf(bySec(s.id)[0].url)} alt="" loading="lazy"/>
-            :<span className="good-thumb good-thumb-empty" aria-hidden="true"/>}
-          <span className="good-name">{s.title}</span>
-          <span className="good-count"><ArrowRight/></span></button></li>))}</ul>
-      {!loaded&&<div className="mini-ring-skel skel-block" aria-hidden="true"/>}
-      <div className="mini-ring" aria-hidden="true">
-        {ringAll.map((p,i)=>{const a=(360/Math.max(ringAll.length,1))*i;return (
-          <span key={p.id} className="mini-ring-img"
-            style={{transform:`rotate(${a}deg) translateY(calc(var(--mini-r) * -1)) rotate(${i%2?3:-3}deg)`}}>
-            <img src={sized(p.url,300)} alt="" loading="lazy" decoding="async"/></span>)})}
       </div>
     </div>
   </section>
@@ -924,8 +859,6 @@ export default function Home(){
       <div className="ring-center">
         <p className="eyebrow">Chapter</p>
         <h2>{openSec.title}</h2>
-        {meaningfulSubtitle(openSec.subtitle)&&
-          <p className="ring-subtitle">{meaningfulSubtitle(openSec.subtitle)}</p>}
       </div>
     </div>}
     {phase==="gallery"&&<div className={`cat-gallery view-${viewMode}`}>
@@ -948,8 +881,6 @@ export default function Home(){
           </span>}
         </div>
       </div>
-      {meaningfulSubtitle(openSec.subtitle)&&
-        <p className="layer-sub chapter-subtitle">{meaningfulSubtitle(openSec.subtitle)}</p>}
       {openPhotos.length===0&&<p className="gallery-empty">No photos in this chapter yet.</p>}
       {viewMode==="stream"
       ?<div className="stream-wrap">
@@ -1023,9 +954,7 @@ export default function Home(){
             <img style={coverStyle(sec)} src={sized(cover.url,900)} alt="" loading="lazy" decoding="async"/></span>}
           {cover?<img className="chapter-thumb" style={coverStyle(sec)} src={sized(cover.url,200)} alt="" loading="lazy" decoding="async"/>
             :<span className="chapter-thumb chapter-thumb-empty" aria-hidden="true"/>}
-          <span className="chapter-name">{sec.title}
-            {meaningfulSubtitle(sec.subtitle)&&
-              <small className="chapter-sub">{meaningfulSubtitle(sec.subtitle)}</small>}</span>
+          <span className="chapter-name">{sec.title}</span>
           {sec.id===openId&&<span className="viewing-pill">Viewing</span>}
         </button></li>)})}</ul>
       <button className="chapters-home" onClick={()=>{setChaptersOpen(false);closeCategory()}}>

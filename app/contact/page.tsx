@@ -25,10 +25,10 @@ export default function Contact(){
  const mailto=()=>`mailto:sabpdo@gmail.com?subject=${encodeURIComponent(`${topic} — from ${name||"your website"}`)}&body=${encodeURIComponent([message,"",name,email].filter(Boolean).join("\n"))}`;
  async function submit(e:React.FormEvent){
    e.preventDefault();setError("");
-   if(!name.trim()){setError("Please add your name.");return}
+   if(!name.trim()){setError("Add your name.");return}
    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){
-     setError("Please add a valid email so Sabrina can reply.");return}
-   if(message.trim().length<3){setError("Please write a short message.");return}
+     setError("Add a valid email so I can reply.");return}
+   if(message.trim().length<3){setError("Write a short message.");return}
    setBusy(true);
    try{
      const r=await fetch("/api/inquiry",{method:"POST",
@@ -47,8 +47,8 @@ export default function Contact(){
     <div className="talk-body contact-body">
       <div className="contact-intro">
         <h1 className="talk-title">Let’s talk.</h1>
-        <p>For collaborations and enquiries. Send the form and
-          Sabrina will reply by email — or write directly:</p>
+        <p>Want to work together, or just say hi? Send this form and
+          I&rsquo;ll reply by email. Or write me directly:</p>
         <p className="talk-meta">
           <a href="mailto:sabpdo@gmail.com"><MailIco/> sabpdo@gmail.com</a><br/>
           <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> @sabrinaa.do</a></p>
@@ -67,10 +67,10 @@ export default function Contact(){
       {sent
       ?<div className="contact-sent" role="status">
          <span className="sent-check"><CheckIco/></span>
-         <h2>Thanks{name?`, ${name.split(" ")[0]}`:""} — your message was sent.</h2>
-         <p>Sabrina will reply to {email}.</p>
+         <h2>Thanks{name?`, ${name.split(" ")[0]}`:""}. Message sent.</h2>
+         <p>I&rsquo;ll reply to {email}.</p>
          <div className="contact-sent-actions">
-           <a className="btn-primary" href="/">Back to the photographs <ArrowRight/></a>
+           <a className="btn-primary" href="/">Back to the photos <ArrowRight/></a>
            <button className="btn-ghost" onClick={()=>{setSent(false);setMessage("")}}>
              Send another message</button>
          </div>
@@ -93,22 +93,22 @@ export default function Contact(){
         </div>
         <label>Message
           <textarea value={message} onChange={e=>setMessage(e.target.value)} rows={5}
-            placeholder="Tell Sabrina a little about what you have in mind…"/></label>
+            placeholder="What do you have in mind?"/></label>
         <input className="hp-field" tabIndex={-1} autoComplete="off" aria-hidden="true"
           value={website} onChange={e=>setWebsite(e.target.value)} name="website"/>
         {error&&<div className="contact-error" role="alert">
           <p>{error}</p>
-          <a href={mailto()}>Email Sabrina instead <ArrowUpRight/></a>
+          <a href={mailto()}>Email me instead <ArrowUpRight/></a>
         </div>}
         <button className="btn-primary contact-submit" disabled={busy}>
           {busy?"Sending…":"Send message"} <ArrowRight/></button>
         <p className="contact-note">Prefer email?{" "}
-          <a href={mailto()}>Write to sabpdo@gmail.com</a> with this filled in.</p>
+          <a href={mailto()}>This opens a draft</a> to sabpdo@gmail.com.</p>
       </form>}
       </div>
     </div>
     <footer className="talk-foot"><span>© Sabrina Do Photography</span>
-      <span>New York — and elsewhere</span><a className="foot-admin" href="/admin">admin</a></footer>
+      <span>New York, NY</span><a className="foot-admin" href="/admin">admin</a></footer>
   </section>
  </main>;
 }

@@ -1028,3 +1028,36 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
   linear-gradient(transparent 38%,rgba(0,0,0,.62) 82%,
    rgba(0,0,0,.72) 100%)}}
 .bk-about p.bk-about-links{margin-top:24px}
+
+/* Dec 28, 2026: homepage scrolling smoothness. The showcase crossfade
+   is scrubbed by scroll position in JS (paint()), so timed CSS fades
+   on the covers/titles/progress only run while hovering a title or
+   settling back from one. The near-opaque top bar drops its
+   backdrop blur (invisible at .94 alpha, repainted every frame over
+   the moving photo), and title shadows lose their widest blur layers
+   for the same reason. Title rows get more line-height and padding
+   so the active underline can never touch the next title (Cities /
+   Details read as overlapping on web at the old 1.16). */
+.bk-showcase-bg{transition:none}
+.bk-showcase.is-hovering .bk-showcase-bg{transition:opacity .55s ease}
+.bk-showcase-bg .blur-main{transition:opacity .7s ease}
+.bk-showcase-titles li{line-height:1.24}
+.bk-showcase-titles button{padding:4px 0;transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.bk-showcase.is-hovering .bk-showcase-titles button{
+ transition:opacity .35s ease,transform .45s cubic-bezier(.22,1,.36,1)}
+.bk-showcase-name{display:block;line-height:1.24;
+ text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.8)}
+.bk-showcase-titles button.on .bk-showcase-name{text-underline-offset:.16em}
+.bk-showcase-progress span{transition:none}
+.bk-showcase.is-hovering .bk-showcase-progress span{
+ transition:transform .5s cubic-bezier(.22,1,.36,1)}
+.bk-showcase-top{backdrop-filter:none;-webkit-backdrop-filter:none}
+.bk-showcase-caption{text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 10px rgba(0,0,0,.8)}
+@media (min-width:641px) and (max-height:700px){
+ .bk-showcase-name{font-size:clamp(24px,5.4vh,40px)}
+ .bk-showcase-titles{bottom:76px}}
+@media (prefers-reduced-motion:reduce){
+ .bk-showcase-titles button,
+ .bk-showcase.is-hovering .bk-showcase-bg,
+ .bk-showcase.is-hovering .bk-showcase-titles button,
+ .bk-showcase.is-hovering .bk-showcase-progress span{transition:none}}

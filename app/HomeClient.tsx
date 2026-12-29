@@ -35,8 +35,6 @@ const IgIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="cu
 const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
-const scrollToId=(id:string)=>document.getElementById(id)?.scrollIntoView(
- {behavior:reduced()?"auto":"smooth"});
 
 /* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
    fills the frame, tiny blurred copy over it, sharp image crossfades
@@ -298,10 +296,19 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  const titleRefs=useRef<(HTMLSpanElement|null)[]>([]);
  const [active,setActive]=useState(0);
  const activeRef=useRef(0);
+ const visibleRef=useRef(true);
+ const writtenAngle=useRef<number|null>(null);
+ useEffect(()=>{const el=wrapRef.current;if(!el||typeof IntersectionObserver==="undefined")return;
+  const io=new IntersectionObserver(es=>{visibleRef.current=es.some(e=>e.isIntersecting)},
+   {rootMargin:"240px"});
+  io.observe(el);return ()=>io.disconnect()},[]);
  const idxOf=(a:number)=>n?((Math.round(-a/step)%n)+n)%n:0;
  useEffect(()=>{if(!n)return;let raf=0,last=performance.now();
   idleSince.current=performance.now();
   const frame=(now:number)=>{raf=requestAnimationFrame(frame);
+   /* Offscreen (e.g. while the showcase is scrolling) the ring does
+      no work at all, so it never steals frames from the scroll. */
+   if(!visibleRef.current){last=now;return}
    const dt=Math.min(50,now-last)/1000;last=now;
    if(drag.current){/* angle set by pointer; holding still bleeds
       velocity so a slow release snaps instead of flicking */
@@ -320,6 +327,9 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        target.current=Math.round(angle.current/step)*step}}
    else if(!reduced()&&!hover.current&&now-idleSince.current>4500)
      angle.current+=1.5*dt;
+   if(writtenAngle.current!==null&&
+      Math.abs(angle.current-writtenAngle.current)<.002)return;
+   writtenAngle.current=angle.current;
    const el=wrapRef.current;
    if(el)el.style.setProperty("--ring-angle",`${angle.current}deg`);
    /* Distance fade: 1 at the top, 0 one step away. Adjacent fades
@@ -435,27 +445,68 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
   onAbout:()=>void;onHome:()=>void;onChapters:()=>void}){
  const n=items.length;
  const outerRef=useRef<HTMLElement>(null);
+ const bgRefs=useRef<(HTMLDivElement|null)[]>([]);
+ const imgRefs=useRef<(HTMLImageElement|null)[]>([]);
+ const titleRefs=useRef<(HTMLButtonElement|null)[]>([]);
+ const progressRef=useRef<HTMLSpanElement>(null);
+ const posRef=useRef(0);
+ const activeRef=useRef(0);
+ const hoverRef=useRef<number|null>(null);
+ const settleTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [active,setActive]=useState(0);
  const [hover,setHover]=useState<number|null>(null);
+ const [settling,setSettling]=useState(false);
  const shown=hover??active;
+ /* Paint one frame of the crossfade directly to the DOM (no React
+    re-render per scroll frame): covers, title strength and the
+    progress line all follow the scroll position continuously, so
+    there is no discrete swap for a timed fade to catch up with. */
+ const paint=useCallback((pos:number)=>{
+  const still=reduced();
+  for(let i=0;i<n;i++){
+   const op=still?(i===Math.round(pos)?1:0)
+     :Math.max(0,Math.min(1,1-Math.abs(pos-i)));
+   const bg=bgRefs.current[i];
+   if(bg){bg.style.opacity=String(op);
+     bg.style.visibility=op<=.001?"hidden":"visible";
+     if(!imgRefs.current[i])
+       imgRefs.current[i]=bg.querySelector(".blur-main");
+     const img=imgRefs.current[i];
+     if(img)img.style.transform=`scale(${(1.05-.05*op).toFixed(4)})`}
+   const t=titleRefs.current[i];
+   if(t)t.style.opacity=String(.58+.42*op)}
+  if(progressRef.current)
+   progressRef.current.style.transform=`scaleX(${(pos+1)/n})`},[n]);
  useEffect(()=>{if(!n)return;let raf=0;
   const on=()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>{
     const el=outerRef.current;if(!el)return;
     const total=el.offsetHeight-innerHeight;
     const prog=total>0?Math.min(1,Math.max(0,-el.getBoundingClientRect().top/total)):0;
-    setActive(Math.min(n-1,Math.round(prog*(n-1))))})};
+    posRef.current=prog*(n-1);
+    if(hoverRef.current===null)paint(posRef.current);
+    const i=Math.min(n-1,Math.round(posRef.current));
+    if(i!==activeRef.current){activeRef.current=i;setActive(i)}})};
   on();addEventListener("scroll",on,{passive:true});
   addEventListener("resize",on);
   return ()=>{removeEventListener("scroll",on);
-    removeEventListener("resize",on);cancelAnimationFrame(raf)}},[n]);
+    removeEventListener("resize",on);cancelAnimationFrame(raf)}},[n,paint]);
+ const setHoverBoth=(i:number|null)=>{
+  hoverRef.current=i;setHover(i);
+  if(settleTimer.current)clearTimeout(settleTimer.current);
+  if(i!==null){setSettling(false);paint(i)}
+  else{/* Ease back to the scroll position instead of snapping. */
+   setSettling(true);paint(posRef.current);
+   settleTimer.current=setTimeout(()=>setSettling(false),650)}};
  if(!n)return null;
  const cur=items[shown];
- return <section ref={outerRef} className="bk-showcase"
+ return <section ref={outerRef}
+   className={`bk-showcase${hover!==null||settling?" is-hovering":""}`}
    style={{height:`calc(100svh + ${(n-1)*58}vh)`}}
    aria-label="Chapters">
   <div className="bk-showcase-sticky">
    {items.map(({sec,photo},i)=>(
     <div key={sec.id} aria-hidden={i!==shown}
+      ref={el=>{bgRefs.current[i]=el}}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
       <Img src={sized(photo.url,1000)}
         srcSet={srcSet(photo.url,[560,800,1100,1400,1800])}
@@ -471,9 +522,10 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
     {items.map(({sec},i)=>(
      <li key={sec.id}>
       <button className={i===shown?"on":""}
+        ref={el=>{titleRefs.current[i]=el}}
         aria-current={i===shown?"true":undefined}
-        onMouseEnter={()=>setHover(i)} onMouseLeave={()=>setHover(null)}
-        onFocus={()=>setHover(i)} onBlur={()=>setHover(null)}
+        onMouseEnter={()=>setHoverBoth(i)} onMouseLeave={()=>setHoverBoth(null)}
+        onFocus={()=>setHoverBoth(i)} onBlur={()=>setHoverBoth(null)}
         onClick={()=>onOpen(sec.id)}>
         <span className="bk-showcase-name">{sec.title}</span>
       </button>
@@ -483,7 +535,8 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
      <span key={cur.sec.id} className="bk-showcase-caption">
        {[displayTitle(cur.photo),displayLocation(cur.photo)].filter(Boolean).join(", ")}</span>
      <span className="bk-showcase-progress" aria-hidden="true">
-       <span style={{transform:`scaleX(${(shown+1)/n})`}}/></span>
+       <span ref={progressRef}
+         style={{transform:`scaleX(${(shown+1)/n})`}}/></span>
    </div>
   </div>
  </section>;
@@ -566,6 +619,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
  const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
  const chapterRef=useRef<HTMLDivElement>(null);
+ const lenisRef=useRef<Lenis|null>(null);
+ const scrollSection=useCallback((id:string)=>{
+   const el=document.getElementById(id);if(!el)return;
+   if(lenisRef.current&&!reduced())
+     lenisRef.current.scrollTo(el,{duration:1.15});
+   else el.scrollIntoView({behavior:reduced()?"auto":"smooth"})},[]);
  const sdRef=useRef(0); const routeReady=useRef(false);
  const secsRef=useRef<S[]>([]); const photosRef=useRef<P[]>([]);
  const lightRef=useRef<typeof light>(null); const openRef=useRef<string|null>(null);
@@ -607,8 +666,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const goHome=useCallback(()=>{setChaptersOpen(false);setLight(null);
    if(location.hash||location.search)pushRoute(location.pathname);
    setOpenId(null);
-   requestAnimationFrame(()=>window.scrollTo({top:0,
-     behavior:reduced()?"auto":"smooth"}))},[pushRoute]);
+   requestAnimationFrame(()=>{
+     if(lenisRef.current&&!reduced())lenisRef.current.scrollTo(0,{duration:1.15});
+     else window.scrollTo({top:0,behavior:reduced()?"auto":"smooth"})})},
+  [pushRoute]);
  const switchChapter=(id:string)=>{setChaptersOpen(false);setLight(null);
    if(id===openRef.current)return;
    // Clear the old chapter's photo(s) first, while its title is still
@@ -672,8 +733,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    setLight(null);setOpenId(null);
    const anchor=hash.replace("#","");
    if(["work","about"].includes(anchor))
-     setTimeout(()=>scrollToId(anchor),initial?350:60);
- },[]);
+     setTimeout(()=>scrollSection(anchor),initial?350:60);
+ },[scrollSection]);
  useEffect(()=>{const sd=(history.state as any)?.sd;
    if(typeof sd==="number")sdRef.current=sd;
    else history.replaceState({sd:0},"",location.href)},[]);
@@ -714,20 +775,21 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  /* OG motion (restored): Lenis smooth scroll + GSAP reveals and
     cover parallax on home; spreads rise/parallax inside chapter.
     Stands down for reduced motion; Lenis stops while overlays open. */
- const lenisRef=useRef<Lenis|null>(null);
  useEffect(()=>{if(reduced()||!loaded)return;gsap.registerPlugin(ScrollTrigger);
-  const lenis=new Lenis({lerp:.11,smoothWheel:true,wheelMultiplier:1,touchMultiplier:1.4});
+  const lenis=new Lenis({lerp:.1,smoothWheel:true,wheelMultiplier:1});
   lenisRef.current=lenis;lenis.on("scroll",ScrollTrigger.update);
   const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
   const ctx=gsap.context(()=>{
+   /* Gentle rises only: a 60px transform on a whole section fought
+      the scroll itself and read as jank. clearProps drops the
+      compositor layer once each reveal lands. */
    gsap.utils.toArray<HTMLElement>(".reveal").forEach(el=>{
-     gsap.from(el,{y:60,opacity:0,duration:1.1,ease:"power3.out",
-       scrollTrigger:{trigger:el,start:"top 88%",once:true}})});
-   gsap.fromTo(".bk-cover-img",{yPercent:-6,scale:1.12},{yPercent:6,scale:1.12,
-     ease:"none",scrollTrigger:{trigger:".bk-cover",start:"top top",
-       end:"bottom top",scrub:true}});
-   gsap.from(".bk-ring",{opacity:0,duration:1.4,ease:"power2.out",
-     scrollTrigger:{trigger:".bk-contents",start:"top 75%",once:true}});
+     gsap.from(el,{y:26,opacity:0,duration:.95,ease:"power3.out",
+       clearProps:"transform,opacity",
+       scrollTrigger:{trigger:el,start:"top 90%",once:true}})});
+   gsap.from(".bk-ring",{opacity:0,duration:1.15,ease:"power2.out",
+     clearProps:"opacity",
+     scrollTrigger:{trigger:".bk-contents",start:"top 78%",once:true}});
   });
   return ()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy();lenisRef.current=null}},
   [loaded]);
@@ -754,7 +816,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
       onOpen={openCategory} onHome={goHome}
       onChapters={()=>setChaptersOpen(true)}
-      onAbout={()=>scrollToId("about")}/>
+      onAbout={()=>scrollSection("about")}/>
    :<div className="bk-cover-empty" aria-hidden="true"/>}
   {(!loaded&&loadError||loaded&&secs.length===0)&&
     <button className="bk-retry" onClick={load}>
@@ -762,7 +824,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
 
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
-    <SiteHeader onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollToId("about")}/>
+    <SiteHeader onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
     <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
@@ -811,7 +873,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     style={{backgroundColor:tinted(chapterRgb,.30)}}>
     <SiteHeader dark onHome={goHome}
       onChapters={()=>setChaptersOpen(true)}
-      onAbout={()=>{closeCategory();setTimeout(()=>scrollToId("about"),80)}}
+      onAbout={()=>{closeCategory();setTimeout(()=>scrollSection("about"),80)}}
       onClose={closeCategory}/>
     <div className="bk-chapter-head">
       <div className="bk-chapter-title-row">

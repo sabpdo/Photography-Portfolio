@@ -975,3 +975,40 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .lb-shimmer,.bk-lb-nav{transition:none}
  .bk-lb-enter{opacity:1;transform:none}
  .bk-caption-in{animation:none}}
+
+/* Dec 28, 2026: chapter wheel slower/larger/calmer. Bigger ring,
+   distance-faded items, only the nearest label shows, center
+   crossfades continuously, no press/entrance bounce. */
+.bk-ring{--ring-size:min(96vw,860px);aspect-ratio:.94}
+.bk-ring-item{width:19.5%;
+ transform:translate(-50%,-50%) rotate(var(--a))
+  translateY(calc(var(--ring-size)*-.405)) rotate(calc(var(--a)*-1))}
+.bk-ring-item-inner{opacity:calc(.40 + .60*var(--fade,0));
+ transform:rotate(calc(var(--ring-angle)*-1))
+  scale(calc(.93 + .07*var(--fade,0)));
+ transition:none}
+.bk-ring-item:not(.on) .bk-ring-item-inner{
+ opacity:calc(.40 + .60*var(--fade,0))}
+.bk-ring-item:hover .bk-ring-item-inner{opacity:1}
+.bk-ring-item:active .bk-ring-item-inner{
+ transform:rotate(calc(var(--ring-angle)*-1))
+  scale(calc(.93 + .07*var(--fade,0)))}
+.bk-ring-item img{outline:2px solid rgba(17,17,17,var(--fade,0));
+ outline-offset:3px;transition:none}
+.bk-ring-item:hover img{outline-color:#111}
+.bk-ring-item-label{opacity:calc(var(--fade,0)*var(--fade,0));
+ font-size:12.5px;color:#111;font-weight:600}
+.bk-ring-center{width:37%}
+.bk-ring-center-layer{position:absolute;inset:0;pointer-events:none;
+ will-change:opacity}
+.bk-ring-center-layer .blur-wrap{position:absolute;inset:0;
+ border-radius:50%;animation:none}
+.bk-ring-center:active{transform:translate(-50%,-50%)}
+.bk-ring-title{animation:none;pointer-events:none}
+@media (max-width:640px){
+ .bk-ring{--ring-size:min(96vw,460px)}
+ .bk-ring-item{width:20.5%}
+ .bk-ring-center{width:39%}
+ .bk-ring-item-label{font-size:11px}}
+@media (prefers-reduced-motion:reduce){
+ .bk-ring-item-inner,.bk-ring-item img{transition:none}}

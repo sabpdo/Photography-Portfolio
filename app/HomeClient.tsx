@@ -277,10 +277,13 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZ
  </div>;
 }
 
-/* Spinning chapter ring: chapter covers ride a circle — drag to spin
-   with inertia, settles snapped with one chapter at top, slow
-   auto-rotate when idle, center preview opens the chapter at top.
-   Transform-only rAF; reduced motion = no auto-spin, instant snap. */
+/* Spinning chapter ring: chapter covers ride a large circle — drag
+   to spin, release and it eases continuously (no bounce, no
+   overshoot) into a snap with one chapter at top. Very slow idle
+   drift. Items and the center preview fade by angular distance
+   from the top, so the center crossfades as the wheel turns and
+   only the nearest label(s) show. Transform/opacity-only rAF;
+   reduced motion = no auto-spin, instant snap. */
 function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  onOpen:(id:string)=>void}){
  const n=items.length,step=n?360/n:360;
@@ -289,24 +292,48 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  const drag=useRef<{a0:number;ang0:number;last:number;t:number;moved:number;captured:boolean;pointerId:number}|null>(null);
  const draggedAt=useRef(0);
  const hover=useRef(false);
+ const idleSince=useRef(0);
+ const itemRefs=useRef<(HTMLButtonElement|null)[]>([]);
+ const centerRefs=useRef<(HTMLSpanElement|null)[]>([]);
+ const titleRefs=useRef<(HTMLSpanElement|null)[]>([]);
  const [active,setActive]=useState(0);
  const activeRef=useRef(0);
  const idxOf=(a:number)=>n?((Math.round(-a/step)%n)+n)%n:0;
  useEffect(()=>{if(!n)return;let raf=0,last=performance.now();
+  idleSince.current=performance.now();
   const frame=(now:number)=>{raf=requestAnimationFrame(frame);
    const dt=Math.min(50,now-last)/1000;last=now;
-   if(drag.current){/* angle set by pointer */}
+   if(drag.current){/* angle set by pointer; holding still bleeds
+      velocity so a slow release snaps instead of flicking */
+     if(now-drag.current.t>70)vel.current*=Math.exp(-dt*9)}
    else if(target.current!==null){
+     /* Continuous exponential ease: fast enough to feel responsive,
+        slow enough to read, and it can never overshoot or bounce. */
      const d=target.current-angle.current;
-     if(Math.abs(d)<.08){angle.current=target.current;target.current=null}
-     else angle.current+=d*(reduced()?1:Math.min(1,dt*7))}
-   else if(Math.abs(vel.current)>2){
-     angle.current+=vel.current*dt;vel.current*=Math.pow(.12,dt);
-     if(Math.abs(vel.current)<=14){vel.current=0;
+     if(Math.abs(d)<.12){angle.current=target.current;target.current=null;
+       idleSince.current=now}
+     else angle.current+=d*(reduced()?1:1-Math.exp(-dt*3.1))}
+   else if(Math.abs(vel.current)>1.5){
+     angle.current+=vel.current*dt;
+     vel.current*=Math.exp(-dt*1.9);
+     if(Math.abs(vel.current)<=10){vel.current=0;
        target.current=Math.round(angle.current/step)*step}}
-   else if(!reduced()&&!hover.current)angle.current+=4.5*dt;
+   else if(!reduced()&&!hover.current&&now-idleSince.current>4500)
+     angle.current+=1.5*dt;
    const el=wrapRef.current;
    if(el)el.style.setProperty("--ring-angle",`${angle.current}deg`);
+   /* Distance fade: 1 at the top, 0 one step away. Adjacent fades
+      sum to 1, so the center is a true continuous crossfade. */
+   for(let k=0;k<n;k++){
+     const pos=((angle.current+k*step)%360+540)%360-180;
+     const fade=Math.max(0,1-Math.abs(pos)/step);
+     const f=fade.toFixed(3);
+     itemRefs.current[k]?.style.setProperty("--fade",f);
+     const layer=centerRefs.current[k];
+     if(layer)layer.style.opacity=f;
+     const title=titleRefs.current[k];
+     if(title)title.style.opacity=f;
+   }
    const i=idxOf(angle.current);
    if(i!==activeRef.current){activeRef.current=i;setActive(i)}};
   raf=requestAnimationFrame(frame);
@@ -317,6 +344,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
    return Math.atan2(e.clientY-(r.top+r.height/2),
      e.clientX-(r.left+r.width/2))*180/Math.PI};
  const spinTo=(i:number)=>{vel.current=0;
+   idleSince.current=performance.now();
    let t=-i*step;const cur=angle.current;
    t=cur+(((t-cur)%360)+540)%360-180;target.current=t};
  const onDown=(e:React.PointerEvent)=>{
@@ -333,13 +361,19 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
      (e.currentTarget as HTMLElement).setPointerCapture?.(d.pointerId)}
    let stepDa=a-d.last;if(stepDa>180)stepDa-=360;if(stepDa<-180)stepDa+=360;
    const now=performance.now(),dt=Math.max(1,now-d.t);
-   vel.current=vel.current*.6+(stepDa/dt*1000)*.4;d.last=a;d.t=now;
+   const inst=Math.max(-220,Math.min(220,stepDa/dt*1000));
+   vel.current=vel.current*.65+inst*.35;d.last=a;d.t=now;
    angle.current=d.ang0+da};
  const onUp=()=>{const d=drag.current;drag.current=null;if(!d)return;
+   idleSince.current=performance.now();
    if(d.moved>4)draggedAt.current=Date.now();
    if(d.moved<3){vel.current=0;return}
-   if(Math.abs(vel.current)<=14){vel.current=0;
-     target.current=Math.round(angle.current/step)*step}};
+   /* Always settle snapped: a slow release eases to the nearest
+      chapter, a flick carries with inertia first, then snaps. */
+   if(Math.abs(vel.current)<=26){
+     const projected=angle.current+vel.current*.18;
+     vel.current=0;
+     target.current=Math.round(projected/step)*step}};
  const cur=items[active];
  return <div ref={wrapRef} className="bk-ring" role="group"
    aria-label="Chapters" tabIndex={0}
@@ -357,6 +391,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
   <div className="bk-ring-rotor">
    {items.map(({sec,photo},i)=>(
     <button key={sec.id} type="button"
+      ref={el=>{itemRefs.current[i]=el}}
       className={`bk-ring-item${i===active?" on":""}`}
       style={{"--a":`${i*step}deg`} as React.CSSProperties}
       aria-label={i===active?`Open ${sec.title}`:`Spin to ${sec.title}`}
@@ -371,9 +406,19 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
   <button type="button" className="bk-ring-center"
     aria-label={`Open ${cur.sec.title} chapter`}
     onClick={()=>onOpen(cur.sec.id)}>
-    <Img key={cur.photo.id} src={sized(cur.photo.url,560)} srcSet={srcSet(cur.photo.url,[400,560,800])} sizes="(max-width:640px) 56vw, 360px" alt="" loading="eager"/>
+    {items.map(({sec,photo},i)=>(
+     <span key={sec.id} aria-hidden="true" className="bk-ring-center-layer"
+       ref={el=>{centerRefs.current[i]=el}}
+       style={{opacity:i===0?1:0}}>
+      <Img src={sized(photo.url,640)} srcSet={srcSet(photo.url,[400,560,800])}
+        sizes="(max-width:640px) 56vw, 420px" alt=""
+        loading={i===0?"eager":"lazy"}/>
+     </span>))}
     <span className="bk-ring-veil" aria-hidden="true"/>
-    <span className="bk-ring-title">{cur.sec.title}</span>
+    {items.map(({sec},i)=>(
+     <span key={sec.id} aria-hidden="true" className="bk-ring-title"
+       ref={el=>{titleRefs.current[i]=el}}
+       style={{opacity:i===0?1:0}}>{sec.title}</span>))}
   </button>
  </div>;
 }
@@ -668,7 +713,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    gsap.fromTo(".bk-cover-img",{yPercent:-6,scale:1.12},{yPercent:6,scale:1.12,
      ease:"none",scrollTrigger:{trigger:".bk-cover",start:"top top",
        end:"bottom top",scrub:true}});
-   gsap.from(".bk-ring",{scale:.92,opacity:0,duration:1.2,ease:"power3.out",
+   gsap.from(".bk-ring",{opacity:0,duration:1.4,ease:"power2.out",
      scrollTrigger:{trigger:".bk-contents",start:"top 75%",once:true}});
   });
   return ()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy();lenisRef.current=null}},

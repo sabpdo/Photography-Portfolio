@@ -1061,3 +1061,8 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .bk-showcase.is-hovering .bk-showcase-bg,
  .bk-showcase.is-hovering .bk-showcase-titles button,
  .bk-showcase.is-hovering .bk-showcase-progress span{transition:none}}
+
+/* Dec 28, 2026: the active chapter title is bold only — no underline —
+   and the bottom location caption is gone; just the progress line. */
+.bk-showcase-titles button.on .bk-showcase-name{
+ font-weight:600;text-decoration:none}

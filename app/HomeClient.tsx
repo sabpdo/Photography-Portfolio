@@ -498,7 +498,6 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
    setSettling(true);paint(posRef.current);
    settleTimer.current=setTimeout(()=>setSettling(false),650)}};
  if(!n)return null;
- const cur=items[shown];
  return <section ref={outerRef}
    className={`bk-showcase${hover!==null||settling?" is-hovering":""}`}
    style={{height:`calc(100svh + ${(n-1)*58}vh)`}}
@@ -532,8 +531,6 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
      </li>))}
    </ul>
    <div className="bk-showcase-foot">
-     <span key={cur.sec.id} className="bk-showcase-caption">
-       {[displayTitle(cur.photo),displayLocation(cur.photo)].filter(Boolean).join(", ")}</span>
      <span className="bk-showcase-progress" aria-hidden="true">
        <span ref={progressRef}
          style={{transform:`scaleX(${(shown+1)/n})`}}/></span>

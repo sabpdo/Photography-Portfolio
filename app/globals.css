@@ -2510,3 +2510,94 @@ body.is-dragging .photo-grid figure *,body.is-dragging .sec-card{transition:none
 @media (prefers-reduced-motion:reduce){
  .pick-badge::before,.import-check::before{transition:none}
  .pick-badge:hover::before,.import-check:hover:not(:disabled)::before{transform:none}}
+
+/* Hidden sections (admin) */
+.sec-card.is-hidden-sec img{opacity:.45;filter:grayscale(.6)}
+.sec-card.is-hidden-sec .sec-meta b{color:var(--muted)}
+.sec-hidden-badge{display:inline-flex;align-items:center;gap:4px;
+ margin-left:8px;padding:2px 8px;border-radius:999px;vertical-align:2px;
+ background:rgba(43,38,32,.85);color:#fff;font-size:10px;font-weight:600;
+ letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.sec-hidden-badge .ico{width:11px;height:11px}
+.sec-row-btn{display:inline-flex;align-items:center;justify-content:center;
+ flex:0 0 auto;width:36px;height:36px;border-radius:999px;color:var(--muted);
+ border:1px solid var(--line-soft);background:transparent}
+.sec-row-btn:hover,.sec-row-btn:focus-visible{color:var(--ink,#2B2620);
+ border-color:#C9A86A;outline:none}
+.sec-context-item{display:flex;align-items:center;gap:9px;width:100%;
+ min-height:44px;padding:10px;border-radius:9px;text-align:left;
+ font-size:14px;color:inherit;text-decoration:none;background:none;border:0;
+ cursor:pointer;font:inherit}
+.sec-context-item:hover,.sec-context-item:focus-visible{
+ background:#FAF6EF;outline:none}
+
+/* Section edit list: horizontal rows, three-bar drag handle */
+.sec-list{display:flex;flex-direction:column}
+.sec-card{flex-direction:row;align-items:center;width:100%;
+ box-sizing:border-box}
+.sec-card .sec-meta{min-width:0;flex:1}
+.sec-card .sec-meta b{overflow-wrap:anywhere}
+.sec-drag-handle{display:inline-flex;align-items:center;justify-content:center;
+ flex:0 0 auto;width:34px;height:44px;margin:-6px 0 -6px -4px;
+ color:#B3A284;cursor:grab;touch-action:none;border-radius:8px}
+.sec-drag-handle .ico{width:20px;height:20px}
+.sec-drag-handle:hover{color:var(--ink,#2B2620);background:#F3EAD8}
+.sec-drag-handle:active{cursor:grabbing}
+body.is-dragging .sec-drag-handle{cursor:grabbing}
+.sec-row-btn{background:transparent;cursor:pointer;font:inherit;padding:0}
+.sec-row-btn:disabled{opacity:.45;cursor:default}
+@media (max-width:760px){
+ /* Rows stack vertically at phone width too (no sideways chip scroll),
+    so vertical drag-reorder works the same as desktop. */
+ .sec-list{flex-direction:column;overflow:visible;gap:0;padding:0;
+  scroll-snap-type:none}
+ .sec-card{flex:0 1 auto;width:100%;margin-top:6px;padding-right:9px;
+  scroll-snap-align:none}
+ .sec-card img,.sec-card .sec-empty{width:46px;height:46px;flex:0 0 auto}
+ .sec-drag-handle{width:36px}
+ .sec-row-btn{width:38px;height:38px}
+}
+
+/* Section rows fit the sidebar: title gets real width, words never
+   break mid-word, selected row reads from its border/background. */
+.admin-layout{grid-template-columns:332px 1fr}
+.sec-card{gap:8px;padding:9px}
+.sec-card img,.sec-card .sec-empty{width:44px;height:44px;flex:0 0 auto;
+ background:#EFE6D6}
+.sec-drag-handle{width:30px;margin-left:-2px}
+.sec-row-btn{width:34px;height:34px;flex:0 0 auto}
+.sec-card .sec-meta b{display:block;font-size:15px;line-height:1.25;
+ overflow-wrap:normal;word-break:normal}
+.sec-hidden-badge{margin:4px 0 2px}
+@media (max-width:900px){.admin-layout{grid-template-columns:1fr}}
+@media (max-width:760px){
+ .sec-card img,.sec-card .sec-empty{width:44px;height:44px}
+ .sec-drag-handle{width:32px}
+ .sec-row-btn{width:36px;height:36px}}
+
+/* Admin previews never crop: full image, correct aspect, matte behind
+   letterbox bars (grid, modal/loupe, import grid + loupe, pending). */
+.photo-grid figure img{width:100%;height:auto;aspect-ratio:4/3;
+ object-fit:contain;background:#F3EAD8;border-radius:8px}
+.import-thumb img{object-fit:contain;background:#F3EAD8}
+.import-loupe>img{height:auto;max-height:min(56vh,480px);
+ object-fit:contain}
+.modal-img{object-fit:contain;background:#2B2620}
+.pending-row img{object-fit:contain;background:#F3EAD8}
+.dupe-row img{object-fit:contain;background:#F3EAD8}
+.drag-ghost img{object-fit:contain;background:#F3EAD8}
+@media (max-width:760px){
+ .photo-grid figure img{height:auto;aspect-ratio:4/3}
+ .modal-img{max-height:52vh}
+ .import-loupe>img{max-height:min(48vh,380px)}}
+
+/* Clearer drag affordances: section rows hint as drop targets while a
+   photo drags, hovered target is unmistakable, insertion slot visible. */
+body.is-dragging .sec-card{outline:1.5px dashed #D8CDBB;outline-offset:2px}
+body.is-dragging .sec-card.drop-hover{outline:3px solid var(--gold,#C9A86A);
+ outline-offset:2px;background:#FBF3E2;transform:scale(1.015)}
+.sec-card.drop-hover .sec-meta small{font-weight:700;color:#8A6D2F}
+.drag-slot .tile-img{outline:3px dashed var(--gold,#C9A86A);
+ outline-offset:3px;background:#FBF3E2}
+.drag-ghost{outline:2px solid rgba(201,168,106,.85);outline-offset:2px}
+.sec-drag-handle{min-height:48px}

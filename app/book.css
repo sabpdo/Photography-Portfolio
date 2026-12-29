@@ -1078,3 +1078,14 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 /* About copy is three paragraphs; space them, links keep their gap. */
 .bk-about p+p{margin-top:1em}
 .bk-about p.bk-about-links{margin-top:24px}
+
+/* Admin section preview bar (app/admin/preview) */
+.bk-preview-bar{position:fixed;left:50%;transform:translateX(-50%);
+ bottom:66px;z-index:40;display:flex;align-items:center;gap:16px;
+ max-width:min(92vw,720px);padding:10px 18px;border-radius:999px;
+ background:rgba(10,10,10,.88);color:#fff;font-size:13px;line-height:1.35;
+ box-shadow:0 8px 30px rgba(0,0,0,.35);backdrop-filter:blur(8px)}
+.bk-preview-bar a{color:#fff;font-weight:600;white-space:nowrap;
+ text-underline-offset:3px}
+@media (max-width:640px){.bk-preview-bar{bottom:64px;padding:9px 14px;
+ font-size:12px;gap:10px}}

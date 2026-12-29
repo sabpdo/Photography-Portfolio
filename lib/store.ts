@@ -3,7 +3,7 @@ import {neon} from "@neondatabase/serverless";
 import seedJson from "./seed.json";
 import {ensureSchema,getContentWith,mutateWith} from "./content";
 import type {Seed,Sql} from "./content";
-import {filterPublicPhotos,toSectionId} from "./pool";
+import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 export type {Photo,Section} from "./pool";
 
 const seed=seedJson as Seed;
@@ -21,11 +21,12 @@ function sql():Promise<Sql|null>{ if(!dbUrl()) return Promise.resolve(null);
 export async function getContent(includePrivate=false){
  const s=await sql();
  if(!s){
-   const sections=seed.sections.map(x=>({...x,
+   const allSections=seed.sections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
+   const sections=includePrivate?allSections:publicSections(allSections);
    const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
    return {configured:false,sections,
-     photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
+     photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  }
  return getContentWith(s,seed,includePrivate);
 }

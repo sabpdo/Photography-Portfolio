@@ -5,7 +5,7 @@
 // Pool rule: section_id IS NULL = unassigned/private pool. Public reads
 // (includePrivate=false) exclude pool photos, hidden photos, and orphans
 // whose section no longer exists.
-import {filterPublicPhotos,toSectionId} from "./pool";
+import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 import type {Photo,Section} from "./pool";
 import {THEME_SECTIONS,THEME_ASSIGN,PLACE_OVERRIDES} from "./themes";
 
@@ -28,6 +28,7 @@ export async function ensureSchema(s:Sql){
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_x double precision DEFAULT 50`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_y double precision DEFAULT 50`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_zoom double precision DEFAULT 1`;
+ await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
  await s`CREATE TABLE IF NOT EXISTS sabrina_photo_inquiries(id text primary key,kind text,name text,email text,topic text,message text,photo_id text,photo_caption text,print_size text,created_at timestamptz DEFAULT now())`;
 }
 
@@ -35,7 +36,8 @@ const mapPhoto=(p:any):Photo=>({id:p.id,sectionId:toSectionId(p.section_id),url:
  caption:p.caption,location:p.location,date:p.date,sort:p.sort,
  favorite:!!p.favorite,hidden:!!p.hidden});
 const mapSection=(x:any):Section=>({id:x.id,title:x.title,subtitle:x.subtitle,sort:x.sort,
- coverX:x.cover_x??50,coverY:x.cover_y??50,coverZoom:x.cover_zoom??1});
+ coverX:x.cover_x??50,coverY:x.cover_y??50,coverZoom:x.cover_zoom??1,
+ hidden:!!x.hidden});
 
 export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promise<Content>{
  let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
@@ -86,11 +88,12 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    const seedPhotos=seed.photos.map(p=>({...p,caption:renamed(p.caption)}));
    for(const x of seedSections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
    for(const p of seedPhotos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
-   const sections=seedSections.map(x=>({...x,
+   const allSections=seedSections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
+   const sections=includePrivate?allSections:publicSections(allSections);
    const photos=seedPhotos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
    return {configured:true,sections,
-     photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
+     photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  }
  // Sabrina's Dec 28, 2026 metadata corrections. Exact-id, idempotent:
  // each update runs only while the old value is still present, and the
@@ -150,10 +153,12 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
      row.caption=to;
    }
  }
- const sections=secs.map(mapSection).map(x=>includePrivate?x:{...x,subtitle:""});
+ const allSections=secs.map(mapSection)
+   .map(x=>includePrivate?x:{...x,subtitle:""});
+ const sections=includePrivate?allSections:publicSections(allSections);
  const photos=ph.map(mapPhoto);
  return {configured:true,sections,
-   photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
+   photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
 }
 
 // Resolve a client-supplied section reference: pool sentinel/empty -> null,
@@ -188,6 +193,8 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
    await s`UPDATE sabrina_photo_photos SET section_id=NULL,sort=sort+${offset}
      WHERE section_id=${p.id}`;
    await s`DELETE FROM sabrina_photo_sections WHERE id=${p.id}`; }
+ if(action==="setSectionHidden")
+   await s`UPDATE sabrina_photo_sections SET hidden=${!!p.hidden} WHERE id=${p.id}`;
  if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${x.sort} WHERE id=${x.id}`;
  if(action==="addPhoto"){
    const sid=await validSectionId(s,p.sectionId);

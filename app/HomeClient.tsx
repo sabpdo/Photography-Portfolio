@@ -16,7 +16,7 @@ import photoRatios from "../lib/photo-dimensions.json";
    Kept: SSR initial content + server cache, responsive sizes, the
    spinning ring, deep links, lightbox zoom. Admin untouched. */
 type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string};
-type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number};
+type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number;hidden?:boolean};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")
  ?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`).replace(/q_\d+/g,"q_82"):u;
 // Responsive variants: phones download a phone-sized photo, not the
@@ -594,12 +594,20 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
 }
 
 export type InitialContent={sections:S[];photos:P[]}|null;
+// Admin preview (app/admin/preview): the target section is included as
+// if shown — its hidden flag is stripped server-side — and the page
+// opens straight into that chapter. Public reads never set this.
+export type PreviewInfo={sectionId:string;title:string;hidden:boolean};
 const publicOnly=(d:InitialContent)=>{
  if(!d)return{secs:[] as S[],photos:[] as P[]};
- const ids=new Set(d.sections.map(x=>x.id));
+ // Hidden sections never render publicly, even if a payload leaked one:
+ // excluding them here also keeps their deep links from resolving.
+ const visible=d.sections.filter(x=>!x.hidden);
+ const ids=new Set(visible.map(x=>x.id));
  const pub=d.photos.filter(x=>!x.hidden&&!!x.sectionId&&ids.has(x.sectionId));
- return{secs:d.sections.filter(x=>pub.some(y=>y.sectionId===x.id)),photos:pub}};
-export default function Home({initial=null}:{initial?:InitialContent}){
+ return{secs:visible.filter(x=>pub.some(y=>y.sectionId===x.id)),photos:pub}};
+export default function Home({initial=null,preview=null}:
+ {initial?:InitialContent;preview?:PreviewInfo|null}){
  const [seeded]=useState(()=>publicOnly(initial));
  const [secs,setSecs]=useState<S[]>(seeded.secs);
  const [photos,setPhotos]=useState<P[]>(seeded.photos);
@@ -637,9 +645,11 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  useEffect(()=>{openRef.current=openId},[openId]);
  const load=useCallback(()=>{setLoadError(false);
    fetch("/api/content").then(r=>{if(!r.ok)throw new Error(String(r.status));return r.json()})
-   .then(d=>{const all:S[]=d.sections||[];const ids=new Set(all.map(s=>s.id));
+   .then(d=>{const all:S[]=(d.sections||[]).filter((s:S)=>!s.hidden);
+     const ids=new Set(all.map(s=>s.id));
      // Defense in depth: the public API already excludes the private
-     // unassigned pool and hidden photos; never render them here either.
+     // unassigned pool, hidden photos and hidden sections; never
+     // render them here either.
      const pub=(d.photos||[]).filter((p:P)=>!p.hidden&&!!p.sectionId&&ids.has(p.sectionId));
      // A chapter with no public photos stays off the public site and
      // appears on its own once photos are moved into it.
@@ -774,7 +784,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
      removeEventListener("hashchange",onHash)}},
   [applyRoute]);
  useEffect(()=>{if(!loaded||routeReady.current)return;routeReady.current=true;
-   applyRoute(location.hash,true)},[loaded,applyRoute]);
+   if(preview&&!location.hash.startsWith("#/")){
+     const sec=secsRef.current.find(s=>s.id===preview.sectionId);
+     if(sec){applyRoute(chapterHash(sec,secsRef.current),true);return}}
+   applyRoute(location.hash,true)},[loaded,applyRoute,preview]);
  useEffect(()=>{document.documentElement.style.overflow=(openId||light||chaptersOpen)?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId,light,chaptersOpen]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
@@ -1014,6 +1027,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       <CaptionBar photo={lightPhoto} idx={light.idx} total={light.list.length}
         zoomPct={zoomPct} direction={lightDir} controlsRef={zoomControls}/>
     </div>
+  </div>}
+  {preview&&<div className="bk-preview-bar" role="status">
+    <span>Preview · {preview.title}
+      {preview.hidden?" · hidden from the public site":" · as shown publicly"}
+      {" "}· only you can see this</span>
+    <a href="/admin">Back to admin</a>
   </div>}
  </main>;
 }

@@ -26,8 +26,9 @@ const CheckIco=()=><Ico d="m4.5 12.5 5 5 10-11"/>;
 const ArrowLeftIco=()=><Ico d="M19 12H5m6-7-7 7 7 7"/>;
 const SearchIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>);
-const GripIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
- {[8,16].map(x=>[5,12,19].map(y=><circle key={`${x}-${y}`} cx={x} cy={y} r="1.7"/>))}</svg>);
+const BarsIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+ <path d="M4 6h16M4 12h16M4 18h16"/></svg>);
 const SelectIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 5-5.5"/></svg>);
@@ -367,9 +368,11 @@ export default function Admin(){
    draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal");
    if(changed){offerMoveUndo(snap,`Moved photo to ${listTitle(target)}`);
      say(`Moved to ${listTitle(target)}`)}}
- function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent){
+ function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent,
+   opts?:{handle?:boolean;rectEl?:HTMLElement|null}){
    if(e.pointerType==="mouse"&&e.button!==0)return;
-   const el=e.currentTarget as HTMLElement;const r=el.getBoundingClientRect();
+   const el=opts?.rectEl||(e.currentTarget as HTMLElement);
+   const r=el.getBoundingClientRect();
    const grabX=e.clientX-r.left,grabY=e.clientY-r.top;
    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
    // Dragging a selected photo drags the whole selection with it.
@@ -383,6 +386,8 @@ export default function Admin(){
      tx:e.clientX-grabX,ty:e.clientY-grabY,cx:e.clientX-grabX,cy:e.clientY-grabY,
      lx:e.clientX,ly:e.clientY,
      rects:new Map<string,DOMRect>(),secRects:new Map<string,DOMRect>(),
+     secCenters:new Map<string,number>(),
+     secBounds:null as null|{left:number;right:number;top:number;bottom:number},
      rectsDirty:true,lastSwap:0,hoverTarget:null as string|null,hoverTimer:0 as any};
    const layoutRect=(node:HTMLElement)=>{
      const r=node.getBoundingClientRect();
@@ -403,6 +408,17 @@ export default function Admin(){
      }else{
        secEls.current.forEach((node,tid)=>{if(tid!==POOL_ID)
          st.rects.set(tid,layoutRect(node))});
+       // Document-coordinate reference frame for section rows: entering
+       // rearrange mode shrinks the page and the browser clamps scroll,
+       // so viewport rects shift mid-drag and swaps oscillated. Doc
+       // centers are immune to scroll and to the rows reordering.
+       st.secCenters.clear();
+       let top=Infinity,bottom=-Infinity,left=Infinity,right=-Infinity;
+       st.rects.forEach((b,tid)=>{
+         st.secCenters.set(tid,b.top+scrollY+b.height/2);
+         top=Math.min(top,b.top+scrollY);bottom=Math.max(bottom,b.bottom+scrollY);
+         left=Math.min(left,b.left+scrollX);right=Math.max(right,b.right+scrollX)});
+       if(st.rects.size)st.secBounds={left,right,top,bottom};
      }
      st.rectsDirty=false};
    let lastTick=0,tiltNow=1.5;
@@ -442,7 +458,7 @@ export default function Admin(){
        h:kind==="photo"?r.width*0.82:r.height,img,
        title:ids.length>1?`${ids.length} photos`:title});
      lastTick=0;tiltNow=1.5;st.raf=requestAnimationFrame(tick)};
-   if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),220);
+   if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),160);
    const revert=()=>{
      draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
      setDraftSecs(snap.secs);setDraftPhotos(snap.photos);
@@ -453,33 +469,52 @@ export default function Admin(){
      const pvx=st.lx,pvy=st.ly;
      st.lx=ev.clientX;st.ly=ev.clientY;
      if(!st.active){
-       if(e.pointerType==="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>7)activate(ev.clientX,ev.clientY);
-       else if(e.pointerType!=="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>12){clearTimeout(st.timer);cleanup();return}
+       // Dragging by the three-bar handle starts at once (touch too —
+       // the handle has touch-action:none, so it never scrolls instead).
+       if(opts?.handle&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>5)activate(ev.clientX,ev.clientY);
+       else if(e.pointerType==="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>7)activate(ev.clientX,ev.clientY);
+       else if(e.pointerType!=="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>18){clearTimeout(st.timer);cleanup();return}
        else return}
      ev.preventDefault();
      st.tx=ev.clientX-grabX;st.ty=ev.clientY-grabY;
-     if(st.rectsDirty)captureRects();
+     if(st.rectsDirty&&kind!=="section")captureRects();
      if(kind==="photo"){
        let hover:string|null=null;
        st.secRects.forEach((b,tid)=>{if(tid!==selRef.current&&
-         ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom)hover=tid});
+         ev.clientX>b.left-16&&ev.clientX<b.right+16&&
+         ev.clientY>b.top-10&&ev.clientY<b.bottom+10)hover=tid});
        if(hover!==st.hoverTarget){
          clearTimeout(st.hoverTimer);st.hoverTarget=hover;setDropTarget(hover);
          if(hover){const target=hover;
            st.hoverTimer=setTimeout(()=>{if(st.active&&st.hoverTarget===target){
              st.hoverTarget=null;transferDraft(id,target,ids);st.rectsDirty=true;
-             st.lastSwap=performance.now()}},450)}}
+             st.lastSwap=performance.now()}},350)}}
        if(hover)return;
      }
      const list=kind==="photo"?(draftPhotosRef.current?.[selRef.current]||[]):(draftSecsRef.current||[]);
+     if(kind==="section"){
+       // Vertical rows: target slot = how many other rows' centers the
+       // pointer has passed. Stable with unequal row heights (a hidden
+       // row is taller), where hover-swap oscillated back and forth.
+       if(!st.secCenters.size)captureRects();
+       const pointerDocY=ev.clientY+scrollY;
+       const others=[...st.secCenters.entries()].filter(([tid])=>tid!==id)
+         .sort((a,b)=>a[1]-b[1]);
+       const toIndex=others.filter(([,cy])=>pointerDocY>cy).length;
+       if(toIndex!==list.indexOf(id)){
+         const now=performance.now();
+         if(now-st.lastSwap<90)return;
+         st.lastSwap=now;moveDraft(kind,id,toIndex,ids)}
+       return}
      st.rects.forEach((b,tid)=>{if(ids.includes(tid))return;
-       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom){
+       if(ev.clientX>b.left-12&&ev.clientX<b.right+12&&
+          ev.clientY>b.top-12&&ev.clientY<b.bottom+12){
          const cx=b.left+b.width/2,cy=b.top+b.height/2;
          const past=(ev.clientX>pvx&&ev.clientX>cx)||(ev.clientX<pvx&&ev.clientX<cx)||
            (ev.clientY>pvy&&ev.clientY>cy)||(ev.clientY<pvy&&ev.clientY<cy);
          if(!past)return;
          const now=performance.now();
-         if(now-st.lastSwap<110)return;
+         if(now-st.lastSwap<70)return;
          st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid),ids);
          st.rectsDirty=true}})};
    const finish=async()=>{
@@ -489,13 +524,18 @@ export default function Admin(){
      suppressClick.current=Date.now();setDrag(null);
      // Dropped outside the grid and section list (or Esc): cancel the drag.
      let inside=false;
-     st.secRects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
-     st.rects.forEach(b=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)inside=true});
+     // Forgiving drop: releasing near (not just exactly on) the grid or
+     // section list still counts; only a drop well away cancels.
+     st.secRects.forEach(b=>{if(st.lx>b.left-56&&st.lx<b.right+56&&st.ly>b.top-56&&st.ly<b.bottom+56)inside=true});
+     st.rects.forEach(b=>{if(st.lx>b.left-56&&st.lx<b.right+56&&st.ly>b.top-56&&st.ly<b.bottom+56)inside=true});
+     if(kind==="section"&&st.secBounds){
+       const px=st.lx+scrollX,py=st.ly+scrollY,b=st.secBounds;
+       inside=px>b.left-64&&px<b.right+64&&py>b.top-72&&py<b.bottom+72}
      // Released over a section card before the hover timer fired:
     // that is still a drop — transfer now, don't discard the move.
     if(kind==="photo"&&!st.cancelled){
       let dropSec:string|null=null;
-      st.secRects.forEach((b,tid)=>{if(st.lx>b.left&&st.lx<b.right&&st.ly>b.top&&st.ly<b.bottom)dropSec=tid});
+      st.secRects.forEach((b,tid)=>{if(st.lx>b.left-16&&st.lx<b.right+16&&st.ly>b.top-10&&st.ly<b.bottom+10)dropSec=tid});
       if(dropSec&&dropSec!==selRef.current)transferDraft(id,dropSec,ids)}
     if(st.cancelled||!inside){
        revert();
@@ -748,11 +788,17 @@ export default function Admin(){
          ?`Section deleted — ${list.length} photo${list.length===1?"":"s"} moved to the ${POOL_TITLE}`
          :"Section deleted");
        if(d)setSel(list.length?POOL_ID:(d.sections[0]?.id||""))})()}})}
+ const previewUrl=(sec:Sec)=>`/admin/preview?section=${encodeURIComponent(sec.id)}`;
+ async function toggleSectionHidden(sec:Sec){
+   setSecMenu(null);
+   await act("setSectionHidden",{id:sec.id,hidden:!sec.hidden},
+     sec.hidden?`“${sec.title}” is shown on the site again`
+       :`“${sec.title}” hidden — its photos stay here, off the public site`)}
  function openSecMenu(sec:Sec,x:number,y:number){
    setSel(sec.id);
    setSecMenu({id:sec.id,
      x:Math.max(8,Math.min(x,innerWidth-228)),
-     y:Math.max(8,Math.min(y,innerHeight-92))})}
+     y:Math.max(8,Math.min(y,innerHeight-196))})}
 
  /* ---------- command palette / batch rename / duplicates ---------- */
  const renameTargets:Photo[]=renameScope==="selected"&&selected.size
@@ -842,6 +888,14 @@ export default function Admin(){
    if(current&&mode!=="edit"){
      list.push({label:`Rename section ${current.title}`,hint:"Section",
        run:()=>{setRenameVal(current.title);setRenameOpen(true)}});
+     list.push({label:`Preview section ${current.title}`,
+       hint:current.hidden?"As it would look publicly, stays hidden":"As shown publicly",
+       run:()=>{window.open(previewUrl(current),"_blank","noopener")}});
+     list.push({label:current.hidden
+         ?`Show section ${current.title} on site`
+         :`Hide section ${current.title} from site`,
+       hint:"Photos stay in the section",
+       run:()=>{void toggleSectionHidden(current)}});
      list.push({label:`Delete section ${current.title}`,
        hint:"Photos move to private pool",
        run:()=>confirmDeleteSection(current)})}
@@ -927,7 +981,8 @@ export default function Admin(){
   </header>
 
   {mode==="edit"&&<div className="edit-bar">
-    <b>Rearranging</b><span>Drag photos to reorder, or hold a photo over a
+    <b>Rearranging</b><span>Drag section rows by their three-bar handle
+      to change the public chapter order. Drag photos to reorder, or hold a photo over a
       section or the {POOL_TITLE} in the list to move it there
       {typeof window!=="undefined"&&matchMedia("(pointer:coarse)").matches?" — press and hold a photo, then drag":""}.
       Selected photos drag together. Dropping saves right away, with
@@ -936,7 +991,7 @@ export default function Admin(){
   <div className="admin-layout">
    <aside className="admin-side">
     <div className="side-head"><h2>Sections</h2>
-      <span>{mode==="edit"?"drag to reorder":secs.length+" albums"}</span></div>
+      <span>{mode==="edit"?"drag rows to reorder":secs.length+" albums · drag to reorder"}</span></div>
     <div className="sec-list" role="listbox" aria-label="Sections and private pool">
     <div
         ref={el=>{el?secEls.current.set(POOL_ID,el):secEls.current.delete(POOL_ID)}}
@@ -956,7 +1011,7 @@ export default function Admin(){
       <div key={s.id}
         ref={el=>{el?secEls.current.set(s.id,el):secEls.current.delete(s.id)}}
         tabIndex={0} role="button" aria-pressed={s.id===sel}
-        aria-label={`${s.title}, ${ps.length} photos. Right-click or long-press for section options`}
+        aria-label={`${s.title}, ${ps.length} photos${s.hidden?", hidden from the public site":""}. Drag the three-bar handle to reorder. Right-click or long-press for section options`}
         onContextMenu={e=>{e.preventDefault();openSecMenu(s,e.clientX,e.clientY)}}
         onPointerDown={e=>{startDrag("section",s.id,cover?.url||"",s.title,e);
           if(mode!=="edit"&&e.pointerType!=="mouse"){
@@ -973,12 +1028,31 @@ export default function Admin(){
           if(!draftSecs)return;const i=draftSecs.indexOf(s.id);
           if(e.key==="ArrowUp"&&i>0){e.preventDefault();moveDraft("section",s.id,i-1)}
           if(e.key==="ArrowDown"&&i<draftSecs.length-1){e.preventDefault();moveDraft("section",s.id,i+1)}}}
-        className={"sec-card"+(s.id===sel?" on":"")+(drag?.id===s.id?" drag-slot":"")+(dropTarget===s.id?" drop-hover":"")}
+        className={"sec-card"+(s.id===sel?" on":"")+(s.hidden?" is-hidden-sec":"")+(drag?.id===s.id?" drag-slot":"")+(dropTarget===s.id?" drop-hover":"")}
         onClick={()=>{if(Date.now()-suppressClick.current<250)return;setSel(s.id)}}>
+        <span className="sec-drag-handle" aria-hidden="true"
+          title="Drag to reorder"
+          onPointerDown={e=>{e.stopPropagation();
+            startDrag("section",s.id,cover?.url||"",s.title,e,
+              {handle:true,rectEl:(e.currentTarget as HTMLElement)
+                .closest(".sec-card") as HTMLElement|null})}}><BarsIco/></span>
         {cover?<img src={cover.url} alt="" draggable={false} style={{objectPosition:`${s.coverX??50}% ${s.coverY??50}%`,transform:`scale(${s.coverZoom??1})`,transformOrigin:`${s.coverX??50}% ${s.coverY??50}%`}}/>:<span className="sec-empty"><CoverIco/></span>}
-        <span className="sec-meta"><b>{s.title}</b><small>{dropTarget===s.id&&drag?`Drop to move ${drag.ids.length} here · ${ps.length} → ${ps.length+drag.ids.length}`:`${ps.length} photos`}</small></span>
-        {s.id===sel&&mode!=="edit"&&<span className="sec-current" aria-hidden="true"><CheckIco/></span>}
-        {mode==="edit"&&<span className="drag-handle" aria-hidden="true"><GripIco/></span>}
+        <span className="sec-meta"><b>{s.title}
+          {s.hidden&&<span className="sec-hidden-badge"><EyeOffIco/> Hidden</span>}</b>
+          <small>{dropTarget===s.id&&drag?`Drop to move ${drag.ids.length} here · ${ps.length} → ${ps.length+drag.ids.length}`:`${ps.length} photos${s.hidden?" · off site":""}`}</small></span>
+        <a className="sec-row-btn" href={previewUrl(s)}
+          target="_blank" rel="noopener noreferrer"
+          aria-label={`Preview ${s.title} as it looks publicly${s.hidden?" (stays hidden)":""}`}
+          title={s.hidden?"Preview as it would look publicly — stays hidden":"Preview as shown publicly"}
+          onPointerDown={e=>e.stopPropagation()}
+          onClick={e=>e.stopPropagation()}><ExternalIco/></a>
+        <button type="button" className="sec-row-btn" disabled={busy}
+          aria-pressed={!!s.hidden}
+          aria-label={s.hidden?`Show section ${s.title} on the public site`:`Hide section ${s.title} from the public site`}
+          title={s.hidden?"Show on public site":"Hide from public site"}
+          onPointerDown={e=>e.stopPropagation()}
+          onClick={e=>{e.stopPropagation();void toggleSectionHidden(s)}}>
+          {s.hidden?<EyeIco/>:<EyeOffIco/>}</button>
       </div>)})}
     </div>
     {mode!=="edit"&&<div className="new-sec">
@@ -995,10 +1069,22 @@ export default function Admin(){
     <div className="main-head">
       <h2>{currentTitle}</h2>
       {mode!=="edit"&&current&&<div className="main-actions">
+        <a className="btn-ghost" href={previewUrl(current)} target="_blank"
+          rel="noopener noreferrer"><ExternalIco/> Preview</a>
+        <button className="btn-ghost" disabled={busy}
+          aria-pressed={!!current.hidden}
+          onClick={()=>toggleSectionHidden(current)}>
+          {current.hidden?<><EyeIco/> Show section</>:<><EyeOffIco/> Hide section</>}</button>
         <button className="btn-ghost" onClick={()=>{setRenameVal(current.title);setRenameOpen(true)}}><PencilIco/> Rename</button>
         <button className="btn-danger" onClick={()=>confirmDeleteSection(current)}><TrashIco/> Delete section</button>
       </div>}
     </div>
+    {mode!=="edit"&&current?.hidden&&<p className="pool-note"><EyeOffIco/>
+      <span>This section is <b>hidden from the public site</b> — it and
+      its photos are out of the homepage, ring, chapter lists and deep
+      links. Photos stay right here, untouched. Use <b>Preview</b> to see
+      it as it would look publicly, or <b>Show section</b> to bring it
+      back.</span></p>}
     {isPool&&mode!=="edit"&&<p className="pool-note"><LockIco/>
       <span>Unassigned photos live here. They are <b>not shown anywhere on
       the public site</b> — not in chapters, Selected, or search. Drag them
@@ -1400,7 +1486,7 @@ export default function Admin(){
                 if(await act("bulkMove",{ids:[...selected],sectionId:sec.id},
                   `Moved ${selected.size} to ${sec.title}`))clearSel()}}>
               {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
-              <span className="move-name">{sec.title}</span>
+              <span className="move-name">{sec.title}{sec.hidden?" (hidden)":""}</span>
               <span className="move-count">{ps.length}</span>
               {sec.id===sel&&<CheckIco/>}
             </button>)})}
@@ -1464,7 +1550,7 @@ export default function Admin(){
             <button key={sec.id} role="radio" aria-checked={mSec===sec.id}
               className={"sec-chip"+(mSec===sec.id?" on":"")} onClick={()=>setMSec(sec.id)}>
               {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
-              <span>{sec.title}</span><small>{ps.length}</small>
+              <span>{sec.title}{sec.hidden?" (hidden)":""}</span><small>{ps.length}</small>
               {mSec===sec.id&&<CheckIco/>}
             </button>)})}
         </div>
@@ -1517,8 +1603,15 @@ export default function Admin(){
       onContextMenu={e=>{e.preventDefault();setSecMenu(null)}}/>
     <div className="sec-context-menu" role="menu" aria-label={`Options for ${sec.title}`}
       style={{left:secMenu.x,top:secMenu.y}}>
-      <span className="sec-context-title">{sec.title}</span>
-      <button role="menuitem" autoFocus className="sec-context-delete"
+      <span className="sec-context-title">{sec.title}{sec.hidden?" · Hidden":""}</span>
+      <a role="menuitem" autoFocus className="sec-context-item"
+        href={previewUrl(sec)} target="_blank" rel="noopener noreferrer"
+        onClick={()=>setSecMenu(null)}>
+        <EyeIco/> Preview section</a>
+      <button role="menuitem" className="sec-context-item"
+        onClick={()=>toggleSectionHidden(sec)}>
+        {sec.hidden?<><EyeIco/> Show section</>:<><EyeOffIco/> Hide section</>}</button>
+      <button role="menuitem" className="sec-context-delete"
         onClick={()=>confirmDeleteSection(sec)}>
         <TrashIco/> Delete section</button>
     </div></>})()}

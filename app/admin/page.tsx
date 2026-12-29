@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useLayoutEffect,useRef,useState} from "react";
+import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
 import "../globals.css";
 import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
 import type {Photo,Section as Sec} from "../../lib/pool";
@@ -55,6 +55,67 @@ const PasteIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" 
  <rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5A1.5 1.5 0 0 1 10.5 3h3A1.5 1.5 0 0 1 15 4.5V6H9z"/></svg>);
 const StarIco=({filled}:{filled?:boolean})=>(<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/></svg>);
 const heart=(filled:boolean)=>(<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><path d="M12 20.5C6 16.5 3 13.2 3 9.6 3 6.8 5.1 5 7.6 5c1.7 0 3.4 1 4.4 2.5C13 6 14.7 5 16.4 5 18.9 5 21 6.8 21 9.6c0 3.6-3 6.9-9 10.9z" fill={filled?"currentColor":"none"} stroke="currentColor" strokeWidth="1.8"/></svg>);
+
+export type LocationOption={name:string;count:number};
+const foldLoc=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+ .trim().toLowerCase();
+/* Location field with a typeahead of places already used on photos.
+   Free text stays allowed, so a brand-new place can just be typed. */
+function LocationInput({value,onChange,options,disabled,onEnter}:{
+ value:string;onChange:(v:string)=>void;options:LocationOption[];
+ disabled?:boolean;onEnter?:()=>void}){
+ const [open,setOpen]=useState(false); const [active,setActive]=useState(-1);
+ const listId=useId().replace(/:/g,"");
+ const q=foldLoc(value);
+ const matches=options
+  .filter(o=>!q||foldLoc(o.name).includes(q))
+  .sort((a,b)=>{
+    const as=q&&foldLoc(a.name).startsWith(q)?0:1;
+    const bs=q&&foldLoc(b.name).startsWith(q)?0:1;
+    return as-bs||b.count-a.count||a.name.localeCompare(b.name)})
+  .slice(0,8);
+ const show=open&&!disabled&&matches.length>0&&
+  !(matches.length===1&&foldLoc(matches[0].name)===q);
+ const pick=(name:string)=>{onChange(name);setOpen(false);setActive(-1)};
+ return (
+  <span className="loc-field">
+   <input value={value} disabled={disabled} autoComplete="off"
+    role="combobox" aria-expanded={show} aria-controls={listId}
+    aria-autocomplete="list"
+    aria-activedescendant={show&&active>=0?`${listId}-${active}`:undefined}
+    placeholder="Start typing a place"
+    onFocus={()=>{setOpen(true);setActive(-1)}}
+    onBlur={()=>setTimeout(()=>{setOpen(false);setActive(-1)},120)}
+    onChange={e=>{onChange(e.target.value);setOpen(true);setActive(-1)}}
+    onKeyDown={e=>{
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){
+        e.preventDefault();
+        if(!show){setOpen(true);setActive(e.key==="ArrowDown"?0:matches.length-1);return}
+        setActive(i=>{
+          const n=matches.length;if(!n)return -1;
+          return e.key==="ArrowDown"?(i+1)%n:(i-1+n)%n})}
+      else if(e.key==="Enter"){
+        if(show&&active>=0&&matches[active]){e.preventDefault();pick(matches[active].name)}
+        else if(onEnter)onEnter()}
+      else if(e.key==="Escape"&&show){e.stopPropagation();setOpen(false);setActive(-1)}
+      else if(e.key==="Tab"){setOpen(false);setActive(-1)}}}/>
+   <button type="button" className="loc-chev" disabled={disabled}
+    aria-label="Show existing locations" tabIndex={-1}
+    onMouseDown={e=>{e.preventDefault();setOpen(o=>!o);setActive(-1)}}>
+    <ChevDownIco/></button>
+   {show&&<span className="loc-menu" id={listId} role="listbox"
+     aria-label="Existing locations">
+    {matches.map((o,i)=>(
+     <button type="button" key={o.name} id={`${listId}-${i}`} role="option"
+      aria-selected={i===active}
+      className={"loc-option"+(i===active?" on":"")}
+      onMouseDown={e=>{e.preventDefault();pick(o.name)}}
+      onMouseEnter={()=>setActive(i)}>
+      <span>{o.name}</span>
+      <small>{o.count} photo{o.count===1?"":"s"}</small>
+     </button>))}
+   </span>}
+  </span>)}
 
 export default function Admin(){
  const [pw,setPw]=useState(""); const [authed,setAuthed]=useState(false);
@@ -167,6 +228,15 @@ export default function Admin(){
  // Sabrina to fill in. Public site hides missing/generic titles.
  const metaIssues=metadataIssues(photos);
  const flagged=photos.filter(p=>metaIssues.has(p.id));
+ // Existing places for the location typeahead: every location already on
+ // a photo (plus ones typed in the upload queue), deduped ignoring case.
+ const locationOptions:LocationOption[]=(()=>{
+   const byKey=new Map<string,LocationOption>();
+   for(const raw of [...photos.map(p=>p.location),...pending.map(p=>p.location)]){
+     const name=(raw||"").trim();if(!name)continue;
+     const key=foldLoc(name);const hit=byKey.get(key);
+     if(hit)hit.count++;else byKey.set(key,{name,count:1})}
+   return [...byKey.values()]})();
 
  /* ---------- edit (rearrange) mode ---------- */
  function draftSnapshot(){
@@ -944,8 +1014,9 @@ export default function Admin(){
           <img src={p.url} alt=""/>
           <label>Caption<input value={p.caption} disabled={active||p.status==="done"}
             onChange={e=>patchPending(p.id,{caption:e.target.value})}/></label>
-          <label>Location<input value={p.location} disabled={active||p.status==="done"}
-            onChange={e=>patchPending(p.id,{location:e.target.value})}/></label>
+          <label>Location<LocationInput value={p.location} options={locationOptions}
+            disabled={active||p.status==="done"}
+            onChange={v=>patchPending(p.id,{location:v})}/></label>
           <span className="pending-side">
             {statusText&&<span className={"pending-status "+p.status} role="status">{statusText}</span>}
             {p.status==="uploading"&&<span className="pending-bar" aria-hidden="true">
@@ -1175,8 +1246,8 @@ export default function Admin(){
       <div className="modal-fields">
         <label>Caption<input autoFocus value={mCap} onChange={e=>setMCap(e.target.value)}
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
-        <label>Location<input value={mLoc} onChange={e=>setMLoc(e.target.value)}
-          onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
+        <label>Location<LocationInput value={mLoc} options={locationOptions}
+          onChange={setMLoc} onEnter={saveModal}/></label>
         <div className="field-label" id="modal-section-label">Section</div>
         <div className="sec-chips" role="radiogroup" aria-labelledby="modal-section-label">
           <button role="radio" aria-checked={mSec===POOL_ID}
@@ -1224,7 +1295,8 @@ export default function Admin(){
         <label>Caption<input value={bCap} disabled={!bUseCap} onChange={e=>setBCap(e.target.value)}/></label>
         <label className="check"><input type="checkbox" checked={bUseLoc}
           onChange={e=>setBUseLoc(e.target.checked)}/> Set location for all</label>
-        <label>Location<input value={bLoc} disabled={!bUseLoc} onChange={e=>setBLoc(e.target.value)}/></label>
+        <label>Location<LocationInput value={bLoc} options={locationOptions}
+          disabled={!bUseLoc} onChange={setBLoc}/></label>
         <div className="modal-actions">
           <button className="btn-primary" disabled={busy||(!bUseCap&&!bUseLoc)} onClick={async()=>{
             if(bUseCap&&!await act("bulkCaption",{ids:[...selected],caption:bCap},""))return;

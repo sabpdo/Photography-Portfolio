@@ -8,6 +8,7 @@
 // snapshot for the admin preview. Empty = current automatic choice
 // (About background photo / /headshot.svg).
 import type {Crop} from "./pool";
+import {PROFILE_PHOTO} from "./profile-photo";
 
 export type Profile={
  name:string;title:string;bio:string;
@@ -24,7 +25,7 @@ export const DEFAULT_PROFILE:Profile={
   "I studied computer science at MIT and now work as a software engineer in New York. Outside of photography, I enjoy science, running, baking, research, and social activism.",
  ].join("\n\n"),
  aboutImageUrl:"",aboutImagePhotoId:"",aboutCrop:{x:50,y:50,zoom:1},
- profileImageUrl:"",profileImagePhotoId:"",profileCrop:{x:50,y:50,zoom:1},
+ profileImageUrl:PROFILE_PHOTO,profileImagePhotoId:"",profileCrop:{x:55,y:36,zoom:1},
  instagramUrl:"https://www.instagram.com/sabrinaa.do",
  email:"sabpdo@gmail.com"};
 
@@ -37,6 +38,12 @@ const crop=(v:any):Crop=>{
 const safeUrl=(v:unknown)=>{
  const u=str(v,600).trim();
  return /^(https?:\/\/|\/)/.test(u)?u:""};
+// Profile/about images may also be embedded data URIs (uploaded
+// photos set as defaults); cap keeps a settings row sane.
+const safeImageUrl=(v:unknown)=>{
+ const u=typeof v==="string"?v.trim():"";
+ if(/^data:image\/(jpeg|png|webp);base64,/.test(u))return u.slice(0,600000);
+ return safeUrl(u)};
 
 export function normalizeProfile(raw:any):Profile{
  const d=DEFAULT_PROFILE;
@@ -47,10 +54,10 @@ export function normalizeProfile(raw:any):Profile{
   name:str(raw.name,80).trim()||d.name,
   title:str(raw.title,120).trim(),
   bio:bio.trim()?bio:d.bio,
-  aboutImageUrl:safeUrl(raw.aboutImageUrl),
+  aboutImageUrl:safeImageUrl(raw.aboutImageUrl),
   aboutImagePhotoId:str(raw.aboutImagePhotoId,120).trim(),
   aboutCrop:crop(raw.aboutCrop),
-  profileImageUrl:safeUrl(raw.profileImageUrl),
+  profileImageUrl:safeImageUrl(raw.profileImageUrl)||d.profileImageUrl,
   profileImagePhotoId:str(raw.profileImagePhotoId,120).trim(),
   profileCrop:crop(raw.profileCrop),
   instagramUrl:safeUrl(raw.instagramUrl)||d.instagramUrl,

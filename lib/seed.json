@@ -20,7 +20,7 @@
   },
   {
    "id": "golden-hour",
-   "title": "Golden Hour",
+   "title": "Golden Hour & Night",
    "subtitle": "",
    "sort": 3
   },
@@ -439,7 +439,7 @@
    "sectionId": "cities",
    "url": "https://static.wixstatic.com/media/5add34_4c9af70426c240eb9e25a8fc1d527dac~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_4c9af70426c240eb9e25a8fc1d527dac~mv2.jpg",
    "caption": "In Lucca",
-   "location": "Lucca, Italy",
+   "location": "Italy",
    "date": "",
    "sort": 5
   },
@@ -646,7 +646,7 @@
    "sectionId": "cities",
    "url": "https://static.wixstatic.com/media/5add34_3124ab74f41544fba28d2f5a0e4dbc55~mv2.jpeg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_3124ab74f41544fba28d2f5a0e4dbc55~mv2.jpeg",
    "caption": "Traveler's Time",
-   "location": "France",
+   "location": "Antwerp, Belgium",
    "date": "",
    "sort": 28
   },
@@ -1032,7 +1032,7 @@
    "id": "wix-machu-picchu-6",
    "sectionId": "details",
    "url": "https://static.wixstatic.com/media/5add34_e452564cac684f30a5b47f0b76507398~mv2.jpg/v1/fit/w_1800,h_1800,q_88,enc_avif,quality_auto/5add34_e452564cac684f30a5b47f0b76507398~mv2.jpg",
-   "caption": "Up and Close",
+   "caption": "Up Close",
    "location": "Machu Picchu",
    "date": "",
    "sort": 8

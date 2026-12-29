@@ -6,7 +6,7 @@ export const THEME_SECTIONS=[
  {id:"coastlines",title:"Coastlines",subtitle:"",sort:0},
  {id:"mountains-altitude",title:"Mountains & Altitude",subtitle:"",sort:1},
  {id:"cities",title:"Cities",subtitle:"",sort:2},
- {id:"golden-hour",title:"Golden Hour",subtitle:"",sort:3},
+ {id:"golden-hour",title:"Golden Hour & Night",subtitle:"",sort:3},
  {id:"people-moments",title:"People & Moments",subtitle:"",sort:4},
  {id:"details",title:"Details",subtitle:"",sort:5},
 ];

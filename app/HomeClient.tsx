@@ -560,6 +560,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const [singleDir,setSingleDir]=useState(0);
  const [lightDir,setLightDir]=useState(0);
  const [chapterView,setChapterView]=useState<"single"|"grid">("single");
+ const [chapterClearing,setChapterClearing]=useState(false);
+ const chapterSwitchTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [zoomPct,setZoomPct]=useState(100);
  const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
  const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
@@ -593,10 +595,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const openSec=secs.find(s=>s.id===openId)||null;
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const openCategory=useCallback((id:string)=>{
+   if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
+   setChapterClearing(false);
    pushRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(0);
-   setChapterView("single");
    setChaptersOpen(false);setLight(null)},[pushRoute]);
  const closeCategory=useCallback(()=>{
+   if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
+   setChapterClearing(false);
    if(sdRef.current>0){history.back();return}
    replaceRoute(location.pathname);setOpenId(null)},[replaceRoute]);
  const goHome=useCallback(()=>{setChaptersOpen(false);setLight(null);
@@ -605,10 +610,18 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    requestAnimationFrame(()=>window.scrollTo({top:0,
      behavior:reduced()?"auto":"smooth"}))},[pushRoute]);
  const switchChapter=(id:string)=>{setChaptersOpen(false);setLight(null);
-   // Replace, not push: switching chapters is one visit, so Close
-   // exits to home in one click.
-   replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(1);
-   setChapterView("single")};
+   if(id===openRef.current)return;
+   // Clear the old chapter's photo(s) first, while its title is still
+   // showing; only then swap in the new chapter title and photo. The
+   // selected Single/Grid view is intentionally left untouched.
+   if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
+   setChapterClearing(true);
+   chapterSwitchTimer.current=setTimeout(()=>{
+     // Replace, not push: switching chapters is one visit, so Close
+     // exits to home in one click.
+     replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(1);
+     setChapterClearing(false);chapterSwitchTimer.current=null;
+   },reduced()?0:220)};
  const lightHash=useCallback((l:{origin:"chapter"|"selected";chapterId?:string},pid:string)=>
    l.origin==="selected"?`#/selected/photo/${encodeURIComponent(pid)}`
    :`#/chapter/${encodeURIComponent(l.chapterId||"")}/photo/${encodeURIComponent(pid)}`,[]);
@@ -641,7 +654,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    const allSecs=secsRef.current,allPhotos=photosRef.current;
    if(route.kind==="chapter"&&route.chapterId&&allSecs.some(x=>x.id===route.chapterId)){
      const list=allPhotos.filter(x=>x.sectionId===route.chapterId);
-     setOpenId(route.chapterId);setChapterView("single");
+     setOpenId(route.chapterId);
      const idx=route.photoId?list.findIndex(x=>x.id===route.photoId):-1;
      setCurrentIdx(idx>=0?idx:0);setSingleDir(0);setLight(null);
      return}
@@ -812,7 +825,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
         </span>
       </div>
     </div>
-    {chapterView==="single"
+    {chapterClearing?<div className="bk-single" aria-hidden="true"/>
+    :chapterView==="single"
     ?(previewPhoto
       ?<div className="bk-single">
         <div className="bk-single-stage">
@@ -826,7 +840,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
                 Next: {nextSec.title}<ChevRight/></button>
              :<button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
                 onClick={()=>stepChapterPhoto(1)}><ChevRight/></button>}</>}
-          <ZoomStage direction={singleDir}
+          <ZoomStage key={openSec.id} direction={singleDir}
             src={sized(previewPhoto.url,1400)}
             srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
             sizes="100vw" thumb={sized(previewPhoto.url,200)}

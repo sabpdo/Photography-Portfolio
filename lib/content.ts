@@ -83,6 +83,30 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    return {configured:true,sections,
      photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
  }
+ // Sabrina's Dec 28, 2026 metadata corrections. Exact-id, idempotent:
+ // each update runs only while the old value is still present, and the
+ // in-memory row is updated too so this response already reflects it.
+ const fixes=[
+   {id:"wix-france-6",field:"location",from:"France",to:"Antwerp, Belgium"},
+   {id:"wix-machu-picchu-6",field:"caption",from:"Up and Close",to:"Up Close"},
+   {id:"wix-italy-15",field:"location",from:"Lucca, Italy",to:"Italy"},
+ ] as const;
+ for(const f of fixes){
+   const row=ph.find((x:any)=>x.id===f.id);
+   if(row&&row[f.field]===f.from){
+     if(f.field==="caption")
+       await s`UPDATE sabrina_photo_photos SET caption=${f.to} WHERE id=${f.id}`;
+     else
+       await s`UPDATE sabrina_photo_photos SET location=${f.to} WHERE id=${f.id}`;
+     row[f.field]=f.to;
+   }
+ }
+ const golden=secs.find((x:any)=>x.id==="golden-hour");
+ if(golden&&golden.title==="Golden Hour"){
+   await s`UPDATE sabrina_photo_sections SET title='Golden Hour & Night'
+     WHERE id='golden-hour'`;
+   golden.title="Golden Hour & Night";
+ }
  const sections=secs.map(mapSection).map(x=>includePrivate?x:{...x,subtitle:""});
  const photos=ph.map(mapPhoto);
  return {configured:true,sections,

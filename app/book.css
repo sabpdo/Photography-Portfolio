@@ -63,7 +63,7 @@ button{font:inherit;color:inherit}
 .bk-ring-item.on .bk-ring-item-label{color:#111}
 .bk-ring-center{position:absolute;left:50%;top:50%;width:46%;aspect-ratio:1;
  transform:translate(-50%,-50%);border-radius:50%;overflow:hidden;border:0;
- padding:0;cursor:pointer;color:#fff;background:#111}
+ padding:0;cursor:pointer;color:#fff;background:#111;text-decoration:none}
 .bk-ring-center img{position:absolute;inset:0;width:100%;height:100%;
  object-fit:cover}
 .bk-ring-veil{position:absolute;inset:0;
@@ -164,11 +164,12 @@ button{font:inherit;color:inherit}
  font-size:13px;padding:8px 0}
 .bk-chapters-close:hover{text-decoration:underline;text-underline-offset:4px}
 .bk-chapters ul{list-style:none;margin:10vh 0 0;padding:0}
-.bk-chapters li button{background:none;border:0;color:#fff;cursor:pointer;
+.bk-chapters li a{display:inline-block;background:none;border:0;color:#fff;
+ cursor:pointer;text-decoration:none;
  font-family:Georgia,"Times New Roman",serif;font-size:clamp(28px,4.5vw,44px);
  line-height:1.25;padding:8px 0;text-align:left}
-.bk-chapters li button:hover{text-decoration:underline;text-underline-offset:6px}
-.bk-chapters li button.on{color:rgba(255,255,255,.45)}
+.bk-chapters li a:hover{text-decoration:underline;text-underline-offset:6px}
+.bk-chapters li a.on{color:rgba(255,255,255,.45)}
 
 /* Lightbox: the plate alone on its own tinted ground. */
 .bk-lightbox{position:fixed;inset:0;z-index:12;color:#fff;background:#0a0a0a;
@@ -347,8 +348,8 @@ body:has(.talk-page){background:#fff}
 .bk-film-thumb.on{transform:translateY(-3px)}
 .bk-chapters{animation:bk-chapter-in .4s ease}
 .bk-chapters li{animation:bk-fade-up .55s cubic-bezier(.22,1,.36,1) both}
-.bk-chapters li button{transition:transform .35s ease,color .35s ease}
-.bk-chapters li button:hover{transform:translateX(10px)}
+.bk-chapters li a{transition:transform .35s ease,color .35s ease}
+.bk-chapters li a:hover{transform:translateX(10px)}
 .bk-lightbox{animation:bk-chapter-in .4s ease}
 .bk-cover figcaption{animation:bk-fade-up .9s .3s ease both}
 @media (prefers-reduced-motion:reduce){
@@ -420,7 +421,7 @@ body:has(.talk-page){background:#fff}
 .bk-showcase-bg{position:absolute;inset:var(--pt) var(--pr) var(--pb) var(--pl);
  opacity:0;transition:opacity .9s ease;pointer-events:none;
  overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.45)}
-.bk-showcase-bg.on{opacity:1}
+.bk-showcase-bg.on{opacity:1;pointer-events:auto;cursor:pointer}
 .bk-showcase-bg .blur-wrap{position:absolute;inset:0;background:#1a1a1a}
 .bk-showcase-bg .blur-main{transform:scale(1.06);
  transition:opacity .7s ease,transform 6s cubic-bezier(.22,1,.36,1)}
@@ -433,14 +434,15 @@ body:has(.talk-page){background:#fff}
 .bk-showcase-titles{position:absolute;z-index:2;left:4vw;right:auto;
  max-width:min(620px,58vw);bottom:10.5vh;list-style:none;margin:0;padding:0}
 .bk-showcase-titles li{line-height:1.02}
-.bk-showcase-titles button{display:flex;align-items:baseline;gap:18px;
+.bk-showcase-titles a{display:flex;align-items:baseline;gap:18px;
  background:none;border:0;padding:2px 0;cursor:pointer;color:#fff;
+ text-decoration:none;
  text-align:left;opacity:.42;transition:opacity .45s ease,transform .45s cubic-bezier(.22,1,.36,1)}
-.bk-showcase-titles button.on{opacity:1;transform:translateX(14px)}
+.bk-showcase-titles a.on{opacity:1;transform:translateX(14px)}
 .bk-showcase-name{font-family:Georgia,"Times New Roman",serif;font-weight:400;
  font-size:clamp(28px,3.6vw,48px);letter-spacing:-.01em;
  text-shadow:0 2px 24px rgba(0,0,0,.45)}
-.bk-showcase-titles button.on .bk-showcase-name{text-decoration:underline;
+.bk-showcase-titles a.on .bk-showcase-name{text-decoration:underline;
  text-underline-offset:8px;text-decoration-thickness:1px}
 .bk-showcase-foot{position:absolute;z-index:2;left:4vw;right:4vw;bottom:4.5vh;
  display:flex;align-items:center;gap:26px;font-size:11px}
@@ -458,7 +460,7 @@ body:has(.talk-page){background:#fff}
  .bk-showcase-foot{left:16px;right:16px}}
 @media (prefers-reduced-motion:reduce){
  .bk-showcase-bg,.bk-showcase-bg .blur-main,
- .bk-showcase-titles button,.bk-showcase-progress span{transition:none}}
+ .bk-showcase-titles a,.bk-showcase-progress span{transition:none}}
 
 /* Spinning circle opening: center circle expands into the chapter */
 .bk-expand{position:fixed;inset:0;z-index:9;overflow:hidden;color:#fff;
@@ -491,10 +493,10 @@ body:has(.talk-page){background:#fff}
 .bk-showcase-top{padding-left:var(--edge);padding-right:var(--edge)}
 .bk-showcase-titles{left:var(--edge)}
 .bk-showcase-foot{left:var(--edge);right:var(--edge)}
-.bk-showcase-titles button{opacity:.78}
-.bk-showcase-titles button.on{opacity:1}
-.bk-chapters li button{color:#fff}
-.bk-chapters li button.on{color:#fff;text-decoration:underline;text-underline-offset:6px}
+.bk-showcase-titles a{opacity:.78}
+.bk-showcase-titles a.on{opacity:1}
+.bk-chapters li a{color:#fff}
+.bk-chapters li a.on{color:#fff;text-decoration:underline;text-underline-offset:6px}
 .bk-close-x{display:inline-flex;align-items:center;justify-content:center;
  width:44px;height:44px;background:none;border:0;color:inherit;cursor:pointer;
  padding:0}
@@ -539,7 +541,7 @@ body:has(.talk-page){background:#fff}
 .bk-grid{columns:4;column-gap:18px;padding:1vh var(--edge) 4vh}
 .bk-grid-item{display:block;width:100%;margin:0 0 26px;padding:0;border:0;
  background:none;cursor:pointer;text-align:left;color:#fff;
- break-inside:avoid}
+ text-decoration:none;break-inside:avoid}
 .bk-grid-item .blur-wrap{background:rgba(255,255,255,.07)}
 .bk-grid-item .blur-main{height:auto;object-fit:contain}
 .bk-grid-item .blur-thumb{object-fit:contain}
@@ -569,7 +571,7 @@ body:has(.talk-page){background:#fff}
 .bk-grid-item .blur-wrap{min-height:170px}
 .bk-showcase-foot{bottom:calc(46px + 16px)}
 .bk-showcase-titles{bottom:calc(46px + 52px)}
-.bk-showcase-titles button.on{transform:none}
+.bk-showcase-titles a.on{transform:none}
 .bk-single-stage .bk-lb-prev{left:calc(var(--edge) + 2px)}
 .bk-single-stage .bk-lb-next{right:calc(var(--edge) + 2px)}
 @media (max-width:640px){
@@ -589,8 +591,8 @@ body:has(.talk-page){background:#fff}
  linear-gradient(90deg,rgba(0,0,0,.78) 0%,rgba(0,0,0,.55) 34%,rgba(0,0,0,.12) 62%,transparent 78%),
  linear-gradient(transparent 46%,rgba(0,0,0,.72) 100%),
  linear-gradient(rgba(0,0,0,.45),transparent 22%)}
-.bk-showcase-titles button{opacity:.86}
-.bk-showcase-titles button.on{opacity:1}
+.bk-showcase-titles a{opacity:.86}
+.bk-showcase-titles a.on{opacity:1}
 .bk-showcase-name{text-shadow:0 1px 14px rgba(0,0,0,.65)}
 .bk-showcase-caption{text-shadow:0 1px 10px rgba(0,0,0,.8)}
 .bk-showcase-top{text-shadow:0 1px 10px rgba(0,0,0,.65)}
@@ -615,11 +617,11 @@ body:has(.talk-page){background:#fff}
 
 /* Showcase: no scrim/veil darkening the photo. */
 .bk-showcase-veil{display:none;background:none}
-.bk-showcase-titles button{opacity:.92}
+.bk-showcase-titles a{opacity:.92}
 .bk-showcase-name{
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 10px rgba(0,0,0,.85),
   0 4px 28px rgba(0,0,0,.75),0 0 64px rgba(0,0,0,.55)}
-.bk-showcase-titles button.on .bk-showcase-name{
+.bk-showcase-titles a.on .bk-showcase-name{
  text-decoration-color:rgba(255,255,255,.95)}
 .bk-showcase-top,.bk-showcase-caption{
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
@@ -865,9 +867,9 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
    offset at 1.02 line-height landed on the next title's letter tops,
    reading as a line through that title on phones. */
 .bk-showcase-titles li{line-height:1.16}
-.bk-showcase-titles button{opacity:.58;padding:3px 0}
-.bk-showcase-titles button.on{opacity:1}
-.bk-showcase-titles button.on .bk-showcase-name{font-weight:600;
+.bk-showcase-titles a{opacity:.58;padding:3px 0}
+.bk-showcase-titles a.on{opacity:1}
+.bk-showcase-titles a.on .bk-showcase-name{font-weight:600;
  text-underline-offset:.19em;text-decoration-thickness:1.5px}
 
 /* Dec 28, 2026: smoother side-by-side stepping + nicer shimmer.
@@ -1042,12 +1044,12 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-showcase.is-hovering .bk-showcase-bg{transition:opacity .55s ease}
 .bk-showcase-bg .blur-main{transition:opacity .7s ease}
 .bk-showcase-titles li{line-height:1.24}
-.bk-showcase-titles button{padding:4px 0;transition:transform .45s cubic-bezier(.22,1,.36,1)}
-.bk-showcase.is-hovering .bk-showcase-titles button{
+.bk-showcase-titles a{padding:4px 0;transition:transform .45s cubic-bezier(.22,1,.36,1)}
+.bk-showcase.is-hovering .bk-showcase-titles a{
  transition:opacity .35s ease,transform .45s cubic-bezier(.22,1,.36,1)}
 .bk-showcase-name{display:block;line-height:1.24;
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.8)}
-.bk-showcase-titles button.on .bk-showcase-name{text-underline-offset:.16em}
+.bk-showcase-titles a.on .bk-showcase-name{text-underline-offset:.16em}
 .bk-showcase-progress span{transition:none}
 .bk-showcase.is-hovering .bk-showcase-progress span{
  transition:transform .5s cubic-bezier(.22,1,.36,1)}
@@ -1057,12 +1059,22 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .bk-showcase-name{font-size:clamp(24px,5.4vh,40px)}
  .bk-showcase-titles{bottom:76px}}
 @media (prefers-reduced-motion:reduce){
- .bk-showcase-titles button,
+ .bk-showcase-titles a,
  .bk-showcase.is-hovering .bk-showcase-bg,
- .bk-showcase.is-hovering .bk-showcase-titles button,
+ .bk-showcase.is-hovering .bk-showcase-titles a,
  .bk-showcase.is-hovering .bk-showcase-progress span{transition:none}}
 
 /* Dec 28, 2026: the active chapter title is bold only — no underline —
    and the bottom location caption is gone; just the progress line. */
-.bk-showcase-titles button.on .bk-showcase-name{
+.bk-showcase-titles a.on .bk-showcase-name{
  font-weight:600;text-decoration:none}
+
+/* Dec 29, 2026 spacing: tablet showcase titles were stuck at the
+   phone size (28px floor) with the whole right side empty; scale
+   them with the viewport between phone and desktop. */
+@media (min-width:641px) and (max-width:1024px){
+ .bk-showcase-name{font-size:clamp(34px,4.6vw,42px)}}
+
+/* About copy is three paragraphs; space them, links keep their gap. */
+.bk-about p+p{margin-top:1em}
+.bk-about p.bk-about-links{margin-top:24px}

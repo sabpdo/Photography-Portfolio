@@ -13,6 +13,13 @@ export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
 export type Seed={sections:Section[];photos:Photo[]};
 export type Content={configured:boolean;sections:Section[];photos:Photo[]};
 
+// Name renames (Dec 29, 2026), applied to chapter titles and photo
+// captions wherever they are seeded or stored. Ids never change, so
+// existing links keep resolving (the router also aliases old names).
+const NAME_RENAMES:Record<string,string>={"B&W":"Black & White",
+ "In Lucca":"Lucca"};
+const renamed=(v:string)=>NAME_RENAMES[String(v||"").trim()]||v;
+
 export async function ensureSchema(s:Sql){
  await s`CREATE TABLE IF NOT EXISTS sabrina_photo_sections(id text primary key,title text,subtitle text,sort int)`;
  await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
@@ -75,11 +82,13 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY section_id NULLS LAST,sort`;
  }
  if(!secs.length){
-   for(const x of seed.sections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
-   for(const p of seed.photos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
-   const sections=seed.sections.map(x=>({...x,
+   const seedSections=seed.sections.map(x=>({...x,title:renamed(x.title)}));
+   const seedPhotos=seed.photos.map(p=>({...p,caption:renamed(p.caption)}));
+   for(const x of seedSections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
+   for(const p of seedPhotos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
+   const sections=seedSections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
-   const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
+   const photos=seedPhotos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
    return {configured:true,sections,
      photos:includePrivate?photos:filterPublicPhotos(photos,sections)};
  }
@@ -122,6 +131,24 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    await s`UPDATE sabrina_photo_sections SET title='Golden Hour & Night'
      WHERE id='golden-hour'`;
    golden.title="Golden Hour & Night";
+ }
+ // NAME_RENAMES against stored rows: exact old value only, so each
+ // update runs once and then never again. A chapter is renamed only
+ // when no other chapter already carries the new name, so this can
+ // never leave two chapters sharing one name (name links would be
+ // ambiguous). In-memory rows are updated too, so this response
+ // already shows the new names.
+ for(const [from,to] of Object.entries(NAME_RENAMES)){
+   const sec=secs.find((x:any)=>String(x.title||"").trim()===from);
+   if(sec&&!secs.some((x:any)=>x.id!==sec.id&&
+       String(x.title||"").trim().toLowerCase()===to.toLowerCase())){
+     await s`UPDATE sabrina_photo_sections SET title=${to} WHERE id=${sec.id}`;
+     sec.title=to;
+   }
+   for(const row of ph.filter((x:any)=>String(x.caption||"").trim()===from)){
+     await s`UPDATE sabrina_photo_photos SET caption=${to} WHERE id=${row.id}`;
+     row.caption=to;
+   }
  }
  const sections=secs.map(mapSection).map(x=>includePrivate?x:{...x,subtitle:""});
  const photos=ph.map(mapPhoto);

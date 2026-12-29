@@ -2423,3 +2423,90 @@ body.is-dragging .photo-grid figure *,body.is-dragging .sec-card{transition:none
 @media (max-width:820px){.admin-layout{grid-template-columns:minmax(0,1fr)}}
 .import-loupe-fields,.import-head,.import-tools{min-width:0;max-width:100%}
 .import-loupe-fields input{max-width:100%}
+
+/* Needs title/location: arrow toggle instead of a Hide button */
+.meta-flags-arrow{flex:0 0 auto;width:44px;height:44px;border-radius:50%;
+ border:1px solid #d8c9a8;background:transparent;color:#6b5f45;cursor:pointer;
+ display:inline-flex;align-items:center;justify-content:center}
+.meta-flags-arrow .ico{width:20px;height:20px;transition:transform .25s ease}
+.meta-flags-arrow.closed .ico{transform:rotate(-90deg)}
+.meta-flags-arrow:hover{background:rgba(201,168,106,.15)}
+.meta-flags-arrow:focus-visible{outline:2px solid #C9A86A;outline-offset:2px}
+/* Drag-to-multiselect: checkbox drag paints across tiles, no page scroll */
+.pick-badge{touch-action:none;cursor:pointer}
+
+/* ===== Dec 29, 2026 final admin fixes ===== */
+/* Preview thumbnails show the fuller image instead of a heavy crop.
+   The tile box stays fixed, so the grid stays tidy; the photo
+   letterboxes on the cream mat colour. Cover-crop previews (section
+   cards, cover editor) keep cover, since cropping is their point. */
+.photo-grid figure img{object-fit:contain;background:#EFE6D6}
+.import-thumb img{object-fit:contain;background:#EFE6D6}
+.meta-flags li img,.dupe-row img,.move-item img{
+ object-fit:contain;background:#EFE6D6}
+.drag-ghost img{object-fit:contain;background:#EFE6D6}
+
+/* Side panel scrolls on its own: it is sticky, so without a height
+   cap a section list taller than the viewport pinned at the top and
+   its bottom (new-section box included) was unreachable. Wheel and
+   touch over the side now scroll the side first, then chain to the
+   page at its ends instead of trapping. The in-page import grid
+   chains the same way; menus/dialogs keep overscroll containment. */
+.admin-side{max-height:calc(100dvh - 40px);overflow-y:auto;overflow-x:hidden;
+ overscroll-behavior-y:auto;touch-action:pan-y;
+ -webkit-overflow-scrolling:touch;scrollbar-gutter:stable;scrollbar-width:thin}
+.sec-list,.admin-main,.photo-grid{touch-action:pan-y}
+.import-grid{overscroll-behavior-y:auto;touch-action:pan-y;
+ -webkit-overflow-scrolling:touch}
+@media (max-width:820px){
+ .admin-side{max-height:none;overflow:visible}}
+@media (max-width:760px){
+ /* Section row scrolls sideways; vertical swipes still scroll page. */
+ .sec-list{touch-action:pan-x pan-y;overscroll-behavior-x:contain;
+  overscroll-behavior-y:auto;-webkit-overflow-scrolling:touch}}
+
+/* Selecting: 60px checkbox hit area (44px visual circle in the
+   corner), whole tile is the target in Select mode, and every tile
+   action is at least 44px. Drag paint from the checkbox is kept
+   (touch-action:none on the badge only, so scrolling from anywhere
+   else on the tile still works). */
+.pick-badge{width:60px;height:60px;top:0;right:0;background:transparent;
+ border:0;box-shadow:none;align-items:flex-start;justify-content:flex-end;
+ padding:20px 20px 0 0}
+.pick-badge::before{content:"";position:absolute;top:8px;right:8px;
+ width:44px;height:44px;border-radius:50%;
+ border:2px solid rgba(255,253,248,.95);background:rgba(43,38,32,.38);
+ box-shadow:0 8px 20px -10px rgba(40,32,20,.6);
+ transition:background .18s,transform .18s}
+.pick-badge:hover{transform:none;background:transparent}
+.pick-badge:hover::before{transform:scale(1.06);background:rgba(43,38,32,.55)}
+.pick-badge.on{background:transparent;border-color:transparent}
+.pick-badge.on::before{background:var(--gold);border-color:var(--gold)}
+.pick-badge .ico{position:relative;z-index:1}
+.pick-badge:focus-visible{border-radius:14px}
+.import-check{width:60px;height:60px;top:0;left:0;background:transparent;
+ border:0;box-shadow:none;align-items:flex-start;justify-content:flex-start;
+ padding:20px 0 0 20px}
+.import-check::before{content:"";position:absolute;top:8px;left:8px;
+ width:44px;height:44px;border-radius:50%;
+ border:2px solid rgba(255,253,248,.95);background:rgba(43,38,32,.42);
+ box-shadow:0 8px 20px -10px rgba(40,32,20,.6);
+ transition:background .15s,transform .15s}
+.import-check:hover:not(:disabled){transform:none}
+.import-check:hover:not(:disabled)::before{transform:scale(1.06)}
+.import-check.on{background:transparent;border-color:transparent}
+.import-check.on::before{background:#C9A86A;border-color:#C9A86A}
+.import-check .ico{position:relative;z-index:1}
+.import-check:focus-visible{border-radius:14px}
+.tile-delete,.tile-copy{top:68px;width:44px;height:44px}
+.tile-copy{right:60px}
+.tile-bar button,.tile-bar .tile-move{min-height:44px;padding:10px 14px}
+.admin2 .seg-btn{min-height:44px}
+.loc-chev{width:44px;height:44px}
+.select-mode .photo-grid figure{cursor:pointer}
+.select-mode .photo-grid figure:hover{outline:2px solid rgba(201,168,106,.65);
+ outline-offset:3px}
+.select-mode .photo-grid figure.picked:hover{outline:3px solid var(--gold)}
+@media (prefers-reduced-motion:reduce){
+ .pick-badge::before,.import-check::before{transition:none}
+ .pick-badge:hover::before,.import-check:hover:not(:disabled)::before{transform:none}}

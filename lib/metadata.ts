@@ -6,9 +6,18 @@ export type MetaPhoto={id:string;caption?:string|null;location?:string|null};
 const norm=(v?:string|null)=>(v||"").trim().replace(/\s+/g," ").toLowerCase();
 export const cleanTitle=(v?:string|null)=>(v||"").trim().replace(/\s+/g," ");
 export function isGenericTitle(caption?:string|null,location?:string|null){
- const c=norm(caption),loc=norm(location);
- if(!c)return true;
+ const raw=norm(caption),loc=norm(location);
+ if(!raw)return true;
+ // Camera filenames are not titles, with or without their extension:
+ // "039A1868" (Canon), "img20250425…"/"IMG 20250425 123456" (phone
+ // date names; import turns "_" into spaces), "DSC_1234", "PXL_…".
+ const c=raw.replace(/\.(jpe?g|png|heic|heif|webp|tiff?|raw|cr[23]|nef|arw|dng)$/,"");
  if(/^(untitled|no title|photo|photograph|image|picture|miscellaneous|copy|img|dsc|pxl|screenshot)( \d+)?$/.test(c))return true;
+ if(/^\d{3}[a-z]\d{4}$/.test(c))return true;
+ if(/^img[-_ ]?\d{8}([ -_].*)?$/.test(c))return true;
+ if(/^(img|dsc|dscf|dscn|pxl|mvi|mov|vid|gopr|dji|screenshot)[-_ ]?\d{4,}([ -_]\d+)*$/.test(c))return true;
+ if(/^[a-z]{2,3}\d{5,}$/.test(c))return true;
+ if(/^\d{8,}([ -_]\d+)*$/.test(c))return true;
  if(/^(img|dsc|pxl)[-_ ]?\d+$/.test(c))return true;
  if(loc&&c===loc)return true;
  // "Florida 13", "SoCal 18": place name plus a number is a placeholder.
@@ -26,7 +35,12 @@ export const displayLocation=(p:MetaPhoto)=>{
  // not a bare location that reads like a title.
  if(cleanTitle(p.caption)&&isGenericTitle(p.caption,p.location))return "";
  // Don't repeat the title as its own location.
- return norm(loc)===norm(displayTitle(p))?"":loc;
+ const title=displayTitle(p);
+ if(norm(loc)===norm(title))return "";
+ // "Paris" + "Paris, France" reads twice; keep only the remainder.
+ if(title&&norm(loc).startsWith(norm(title)+","))
+   return loc.slice(title.length+1).trim();
+ return loc;
 };
 export type MetaIssue="Missing title"|"Generic title"|"Duplicate title"|"Missing location";
 export function metadataIssues(photos:MetaPhoto[]):Map<string,MetaIssue[]>{

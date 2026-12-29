@@ -5,6 +5,7 @@ import {ScrollTrigger} from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import "./book.css";
 import {displayTitle,displayLocation} from "../lib/metadata";
+import {parseRoute,resolveChapter,chapterHash} from "../lib/chapter-route";
 import {SiteHeader,SiteFooter} from "./SiteChrome";
 import photoRatios from "../lib/photo-dimensions.json";
 /* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
@@ -23,6 +24,11 @@ const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")
 const srcSet=(u:string,ws:number[])=>u.includes("static.wixstatic.com")
  ?ws.map(w=>`${sized(u,w)} ${w}w`).join(", "):undefined;
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Chapter/photo links are real anchors (correct hash to copy or open
+// in a new tab); a plain click is handled in-page for the managed
+// history/expand animation, modified clicks keep browser behavior.
+const plainClick=(e:React.MouseEvent)=>
+ e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -115,18 +121,6 @@ const tinted=(rgb:RGB|null,keep:number)=>{
  if(!rgb)return "#0a0a0a";
  const [r,g,b]=rgb.map(v=>Math.round(10+(v-10)*keep));
  return `rgb(${r},${g},${b})`};
-
-// Deep links: #/chapter/<id> · #/chapter/<id>/photo/<id>
-//             #/selected/photo/<id>  (opened from favorites)
-type Route={kind:"home"|"chapter"|"selected";chapterId?:string;photoId?:string};
-const parseRoute=(hash:string):Route=>{
- const dec=(v:string)=>{try{return decodeURIComponent(v)}catch{return v}};
- let m=hash.match(/^#\/chapter\/([^/?]+)(?:\/photo\/([^/?]+))?(?:\?view=(?:grid|stream))?$/);
- if(m)return{kind:"chapter",chapterId:dec(m[1]),photoId:m[2]?dec(m[2]):undefined};
- m=hash.match(/^#\/selected\/photo\/([^/?]+)$/);
- if(m)return{kind:"selected",photoId:dec(m[1])};
- return{kind:"home"}};
-const chapterHash=(id:string)=>`#/chapter/${encodeURIComponent(id)}`;
 
 /* Lightbox zoom stage: pinch, double-tap/click, wheel, drag-pan when
    zoomed, swipe to step when not. Stepping to a neighbouring photo
@@ -413,9 +407,10 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
       </span>
     </button>))}
   </div>
-  <button type="button" className="bk-ring-center"
+  <a className="bk-ring-center"
+    href={chapterHash(cur.sec,items.map(i=>i.sec))}
     aria-label={`Open ${cur.sec.title} chapter`}
-    onClick={()=>onOpen(cur.sec.id)}>
+    onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(cur.sec.id)}}}>
     {items.map(({sec,photo},i)=>(
      <span key={sec.id} aria-hidden="true" className="bk-ring-center-layer"
        ref={el=>{centerRefs.current[i]=el}}
@@ -429,7 +424,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
      <span key={sec.id} aria-hidden="true" className="bk-ring-title"
        ref={el=>{titleRefs.current[i]=el}}
        style={{opacity:i===0?1:0}}>{sec.title}</span>))}
-  </button>
+  </a>
  </div>;
 }
 
@@ -445,9 +440,9 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
   onAbout:()=>void;onHome:()=>void;onChapters:()=>void}){
  const n=items.length;
  const outerRef=useRef<HTMLElement>(null);
- const bgRefs=useRef<(HTMLDivElement|null)[]>([]);
+ const bgRefs=useRef<(HTMLAnchorElement|null)[]>([]);
  const imgRefs=useRef<(HTMLImageElement|null)[]>([]);
- const titleRefs=useRef<(HTMLButtonElement|null)[]>([]);
+ const titleRefs=useRef<(HTMLAnchorElement|null)[]>([]);
  const progressRef=useRef<HTMLSpanElement>(null);
  const posRef=useRef(0);
  const activeRef=useRef(0);
@@ -504,7 +499,11 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
    aria-label="Chapters">
   <div className="bk-showcase-sticky">
    {items.map(({sec,photo},i)=>(
-    <div key={sec.id} aria-hidden={i!==shown}
+    <a key={sec.id} aria-hidden={i!==shown}
+      href={chapterHash(sec,items.map(x=>x.sec))}
+      tabIndex={i===shown?0:-1}
+      aria-label={`Open ${sec.title} chapter`}
+      onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(sec.id)}}}
       ref={el=>{bgRefs.current[i]=el}}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
       <Img src={sized(photo.url,1000)}
@@ -512,7 +511,7 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
         sizes="(max-width:640px) calc(100vw - 32px), 55vw"
         alt="" loading={i===0?"eager":"lazy"}
         fetchPriority={i===0?"high":"low"}/>
-    </div>))}
+    </a>))}
    <div className="bk-showcase-veil" aria-hidden="true"/>
    <div className="bk-showcase-top">
      <SiteHeader dark onHome={onHome} onAbout={onAbout} onChapters={onChapters}/>
@@ -520,14 +519,15 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
    <ul className="bk-showcase-titles">
     {items.map(({sec},i)=>(
      <li key={sec.id}>
-      <button className={i===shown?"on":""}
+      <a className={i===shown?"on":""}
+        href={chapterHash(sec,items.map(x=>x.sec))}
         ref={el=>{titleRefs.current[i]=el}}
         aria-current={i===shown?"true":undefined}
         onMouseEnter={()=>setHoverBoth(i)} onMouseLeave={()=>setHoverBoth(null)}
         onFocus={()=>setHoverBoth(i)} onBlur={()=>setHoverBoth(null)}
-        onClick={()=>onOpen(sec.id)}>
+        onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(sec.id)}}}>
         <span className="bk-showcase-name">{sec.title}</span>
-      </button>
+      </a>
      </li>))}
    </ul>
    <div className="bk-showcase-foot">
@@ -541,16 +541,18 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
 
 /* Grid view: many uncropped photos at once, natural shapes in
    columns. Click one to see it single. */
-function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
+function GridView({photos:ps,onPick,photoHref}:
+ {photos:P[];onPick:(i:number)=>void;photoHref:(ph:P)=>string}){
  if(!ps.length)return <p className="bk-empty">No photos in this chapter yet.</p>;
  return <div className="bk-grid">
   {ps.map((ph,i)=>{const title=displayTitle(ph),loc=displayLocation(ph);
    const warm=()=>warmImage(sized(ph.url,1400),
      srcSet(ph.url,[640,960,1280,1800,2400]),"100vw");
-   return <button key={ph.id} data-photo-id={ph.id} className="bk-grid-item"
+   return <a key={ph.id} data-photo-id={ph.id} className="bk-grid-item"
+     href={photoHref(ph)}
      aria-label={title?`View ${title}`:"View photograph"}
      onMouseEnter={warm} onFocus={warm} onTouchStart={warm}
-     onClick={()=>onPick(i)}>
+     onClick={e=>{if(plainClick(e)){e.preventDefault();onPick(i)}}}>
      <Img src={sized(ph.url,640)}
        srcSet={srcSet(ph.url,[400,640,960,1280])}
        sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw"
@@ -559,7 +561,7 @@ function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
        fetchPriority={i===0?"high":"low"}/>
      {(title||loc)&&<span className="bk-grid-cap">{title}
        {loc&&<span className="bk-where">{title?" — ":""}{loc}</span>}</span>}
-   </button>})}
+   </a>})}
  </div>;
 }
 
@@ -623,6 +625,10 @@ export default function Home({initial=null}:{initial?:InitialContent}){
      lenisRef.current.scrollTo(el,{duration:1.15});
    else el.scrollIntoView({behavior:reduced()?"auto":"smooth"})},[]);
  const sdRef=useRef(0); const routeReady=useRef(false);
+ // Last hash the UI already reflects (set by applyRoute and by every
+ // push/replace below): back/forward fires popstate AND hashchange for
+ // one navigation, and the second event must not re-apply the route.
+ const lastRouteRef=useRef<string|null>(null);
  const secsRef=useRef<S[]>([]); const photosRef=useRef<P[]>([]);
  const lightRef=useRef<typeof light>(null); const openRef=useRef<string|null>(null);
  useEffect(()=>{secsRef.current=secs},[secs]);
@@ -644,17 +650,25 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  useEffect(()=>{if(!seeded.secs.length)load()},[load,seeded.secs.length]);
  const bySec=useCallback((id:string)=>photos.filter(p=>p.sectionId===id),[photos]);
  const pushRoute=useCallback((hash:string)=>{
+   lastRouteRef.current=hash.startsWith("#")?hash:"";
    if(location.hash===hash)return;
    sdRef.current+=1;history.pushState({sd:sdRef.current},"",hash)},[]);
  const replaceRoute=useCallback((hash:string)=>{
+   lastRouteRef.current=hash.startsWith("#")?hash:"";
    history.replaceState({sd:sdRef.current},"",hash)},[]);
+ const hashForChapter=useCallback((id:string)=>{
+   const all=secsRef.current,sec=all.find(s=>s.id===id);
+   return chapterHash(sec||{id,title:""} as S,all)},[]);
+ const hashForPhoto=useCallback((chapterId:string,photoId:string)=>
+   `${hashForChapter(chapterId)}/photo/${encodeURIComponent(photoId)}`,
+  [hashForChapter]);
  const openSec=secs.find(s=>s.id===openId)||null;
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const openCategory=useCallback((id:string)=>{
    if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
    setChapterClearing(false);
-   pushRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(0);
-   setChaptersOpen(false);setLight(null)},[pushRoute]);
+   pushRoute(hashForChapter(id));setOpenId(id);setCurrentIdx(0);setSingleDir(0);
+   setChaptersOpen(false);setLight(null)},[pushRoute,hashForChapter]);
  const closeCategory=useCallback(()=>{
    if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
    setChapterClearing(false);
@@ -677,12 +691,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    chapterSwitchTimer.current=setTimeout(()=>{
      // Replace, not push: switching chapters is one visit, so Close
      // exits to home in one click.
-     replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(1);
+     replaceRoute(hashForChapter(id));setOpenId(id);setCurrentIdx(0);setSingleDir(1);
      setChapterClearing(false);chapterSwitchTimer.current=null;
    },reduced()?0:220)};
  const lightHash=useCallback((l:{origin:"chapter"|"selected";chapterId?:string},pid:string)=>
    l.origin==="selected"?`#/selected/photo/${encodeURIComponent(pid)}`
-   :`#/chapter/${encodeURIComponent(l.chapterId||"")}/photo/${encodeURIComponent(pid)}`,[]);
+   :`${hashForChapter(l.chapterId||"")}/photo/${encodeURIComponent(pid)}`,
+  [hashForChapter]);
  const openLight=useCallback((list:P[],p:P,origin:"chapter"|"selected"="chapter")=>{
    const chapterId=origin==="chapter"?(openRef.current||p.sectionId):undefined;
    pushRoute(lightHash({origin,chapterId},p.id));
@@ -700,19 +715,29 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    if(sdRef.current>0){history.back();return}
    const l=lightRef.current;
    replaceRoute(l&&l.origin==="chapter"&&l.chapterId
-     ?chapterHash(l.chapterId):location.pathname);
-   setLight(null)},[replaceRoute]);
+     ?hashForChapter(l.chapterId):location.pathname);
+   setLight(null)},[replaceRoute,hashForChapter]);
  const lightPhoto=light?light.list[light.idx]:null;
  // Neighbours at stage size, decoded ahead so swiping lands ready.
  useEffect(()=>{if(!light||light.list.length<2)return;
    [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
      if(n)warmImage(sized(n.url,1400),srcSet(n.url,[640,960,1280,1800,2400]),"100vw")})},[light]);
  const applyRoute=useCallback((hash:string,initial=false)=>{
+   if(!initial&&hash===lastRouteRef.current)return;
+   lastRouteRef.current=hash;
    const route=parseRoute(hash);setChaptersOpen(false);
    const allSecs=secsRef.current,allPhotos=photosRef.current;
-   if(route.kind==="chapter"&&route.chapterId&&allSecs.some(x=>x.id===route.chapterId)){
-     const list=allPhotos.filter(x=>x.sectionId===route.chapterId);
-     setOpenId(route.chapterId);
+   const sec=route.kind==="chapter"&&route.chapterRef
+     ?resolveChapter(route.chapterRef,allSecs):null;
+   if(sec){
+     // Canonicalize id/slug/old-name links to the encoded current
+     // name in place (no new history entry, Back still exits).
+     const canonical=chapterHash(sec,allSecs)+
+       (route.photoId?`/photo/${encodeURIComponent(route.photoId)}`:"")+
+       (route.view==="grid"?"?view=grid":"");
+     if(canonical!==hash)replaceRoute(canonical);
+     const list=allPhotos.filter(x=>x.sectionId===sec.id);
+     setOpenId(sec.id);if(route.view)setChapterView(route.view);
      const idx=route.photoId?list.findIndex(x=>x.id===route.photoId):-1;
      setCurrentIdx(idx>=0?idx:0);setSingleDir(0);setLight(null);
      return}
@@ -731,14 +756,22 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    const anchor=hash.replace("#","");
    if(["work","about"].includes(anchor))
      setTimeout(()=>scrollSection(anchor),initial?350:60);
- },[scrollSection]);
+ },[scrollSection,replaceRoute]);
  useEffect(()=>{const sd=(history.state as any)?.sd;
    if(typeof sd==="number")sdRef.current=sd;
    else history.replaceState({sd:0},"",location.href)},[]);
+ // popstate covers back/forward; hashchange covers a pasted/edited
+ // hash or a #/chapter/<name> link clicked while already on the page
+ // (pushState/replaceState fire neither). Before content loads both
+ // stand down — the initial apply below reads the then-current hash.
  useEffect(()=>{const onPop=(e:PopStateEvent)=>{
      sdRef.current=typeof (e.state as any)?.sd==="number"?(e.state as any).sd:0;
      if(routeReady.current)applyRoute(location.hash)};
-   addEventListener("popstate",onPop);return ()=>removeEventListener("popstate",onPop)},
+   const onHash=()=>{if(routeReady.current)applyRoute(location.hash)};
+   addEventListener("popstate",onPop);
+   addEventListener("hashchange",onHash);
+   return ()=>{removeEventListener("popstate",onPop);
+     removeEventListener("hashchange",onHash)}},
   [applyRoute]);
  useEffect(()=>{if(!loaded||routeReady.current)return;routeReady.current=true;
    applyRoute(location.hash,true)},[loaded,applyRoute]);
@@ -751,17 +784,20 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
    if(!light&&!chaptersOpen&&openId&&chapterView==="single"){
-     if(e.key==="ArrowLeft"){setSingleDir(-1);setCurrentIdx(i=>Math.max(0,i-1))}
-     if(e.key==="ArrowRight"){setSingleDir(1);setCurrentIdx(i=>{
-       const list=photosRef.current.filter(x=>x.sectionId===openId);
-       if(i>=list.length-1){
+     const list=photosRef.current.filter(x=>x.sectionId===openId);
+     const go=(idx:number)=>{setCurrentIdx(idx);
+       if(list[idx])replaceRoute(hashForPhoto(openId,list[idx].id))};
+     if(e.key==="ArrowLeft"){setSingleDir(-1);
+       go(Math.max(0,currentIdx-1))}
+     if(e.key==="ArrowRight"){setSingleDir(1);
+       if(currentIdx>=list.length-1){
          const all=secsRef.current;const at=all.findIndex(x=>x.id===openId);
          const nx=all[(at+1)%all.length];
-         if(nx&&nx.id!==openId)setTimeout(()=>switchChapter(nx.id),0);
-         return i}
-       return i+1})}}};
+         if(nx&&nx.id!==openId)setTimeout(()=>switchChapter(nx.id),0)}
+       else go(currentIdx+1)}}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
-  [light,openId,chaptersOpen,chapterView,closeCategory,closeLight,stepLight]);
+  [light,openId,chaptersOpen,chapterView,currentIdx,closeCategory,
+   closeLight,stepLight,replaceRoute,hashForPhoto]);
  const previewIdx=openPhotos.length
    ?((currentIdx%openPhotos.length)+openPhotos.length)%openPhotos.length:0;
  const previewPhoto=openPhotos[previewIdx]||null;
@@ -804,7 +840,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const stepChapterPhoto=(d:number)=>{
    if(d>0&&atLast&&nextSec&&nextSec.id!==openSec?.id){switchChapter(nextSec.id);return}
    setSingleDir(d>0?1:-1);
-   setCurrentIdx(Math.min(openPhotos.length-1,Math.max(0,previewIdx+d)))};
+   const idx=Math.min(openPhotos.length-1,Math.max(0,previewIdx+d));
+   setCurrentIdx(idx);
+   // Keep the URL on the photo being viewed (replace, not push, so
+   // Close/Back still exits the chapter in one step).
+   if(openSec&&openPhotos[idx])
+     replaceRoute(hashForPhoto(openSec.id,openPhotos[idx].id))};
 
  return <main className="bk" aria-busy={!loaded}>
   <h1 className="bk-sr">Sabrina Do Photography</h1>
@@ -841,9 +882,9 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     <div className="bk-about-grid">
       <div>
         <h2>About</h2>
-        <p>I&rsquo;m Sabrina, a software engineer and photographer in
-          New York. I&rsquo;ve been photographing for as long as I can
-          remember, and I specialize in landscape photography.</p>
+        <p>Hi, I'm Sabrina, a landscape and wildlife photographer. I also shoot portraits, street, and still life.</p>
+        <p>Photography is how I show my appreciation for the beauty around me. I love that it's both technical and creative: a camera is methodical and scientific, but what I make with it is entirely my own. There's always a new technique or composition to learn.</p>
+        <p>I studied computer science at MIT and now work as a software engineer in New York. Outside of photography, I enjoy science, running, baking, research, and social activism.</p>
         <p className="bk-about-links"><a href="/contact">Contact</a>
           <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       </div>
@@ -879,7 +920,12 @@ export default function Home({initial=null}:{initial?:InitialContent}){
           {(["single","grid"] as const).map(v=>
             <button key={v} className={chapterView===v?"on":""}
               aria-pressed={chapterView===v}
-              onClick={()=>setChapterView(v)}>
+              onClick={()=>{setChapterView(v);
+                replaceRoute(v==="grid"
+                  ?`${hashForChapter(openSec.id)}?view=grid`
+                  :previewPhoto
+                    ?hashForPhoto(openSec.id,previewPhoto.id)
+                    :hashForChapter(openSec.id))}}>
               {v==="single"?"Single":"Grid"}</button>)}
         </span>
       </div>
@@ -915,8 +961,11 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       :<p className="bk-empty">No photos in this chapter yet.</p>)
     :<>
       <GridView photos={openPhotos}
+        photoHref={ph=>hashForPhoto(openSec.id,ph.id)}
         onPick={i=>{setSingleDir(i>previewIdx?1:i<previewIdx?-1:0);
-          setCurrentIdx(i);setChapterView("single")}}/>
+          setCurrentIdx(i);setChapterView("single");
+          if(openPhotos[i])
+            replaceRoute(hashForPhoto(openSec.id,openPhotos[i].id))}}/>
       {nextSec&&nextSec.id!==openSec.id&&<div className="bk-chapter-end">
         <button onClick={()=>switchChapter(nextSec.id)}>
           <span className="bk-next-label">Next chapter</span>
@@ -933,11 +982,13 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       onClick={()=>setChaptersOpen(false)}><Ico d="M6 6l12 12M18 6L6 18"/></button>
     <ul>{secs.map(sec=>(
       <li key={sec.id} style={{animationDelay:`${secs.indexOf(sec)*60}ms`}}>
-        <button className={sec.id===openId?"on":""}
+        <a className={sec.id===openId?"on":""}
+          href={hashForChapter(sec.id)}
           aria-current={sec.id===openId?"true":undefined}
-          onClick={()=>{if(openId)switchChapter(sec.id);
+          onClick={e=>{if(!plainClick(e))return;e.preventDefault();
+            if(openId)switchChapter(sec.id);
             else{setChaptersOpen(false);openCategory(sec.id)}}}>
-          {sec.title}</button></li>))}
+          {sec.title}</a></li>))}
     </ul>
   </div>}
 

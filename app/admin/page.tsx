@@ -174,6 +174,10 @@ export default function Admin(){
  const photoEls=useRef(new Map<string,HTMLElement>()); const secEls=useRef(new Map<string,HTMLElement>());
  const flipRef=useRef<{kind:string;rects:Map<string,DOMRect>}|null>(null);
  const suppressClick=useRef(0); const lastPick=useRef<string|null>(null);
+ // Was this tile already selected when the pointer went down? A plain
+ // click on a selected tile in Select mode deselects it (dragging it
+ // still moves the selection; a real drag suppresses the click).
+ const pickDown=useRef<{id:string;wasSelected:boolean}|null>(null);
  const paint=useRef<{on:boolean;add:boolean}|null>(null);
  const undoTimer=useRef<any>(null); const longPress=useRef<any>(null);
  const moveUndoTimer=useRef<any>(null);
@@ -537,6 +541,29 @@ export default function Admin(){
    if(!paint.current?.on)return;
    setSelected(prev=>{const n=new Set(prev);
      paint.current!.add?n.add(p.id):n.delete(p.id);return n})}
+ // Drag to multiselect: press a checkbox (or an unselected tile in Select
+ // mode) and drag across tiles. Works for mouse, touch and pen - tiles
+ // under the pointer are found with elementFromPoint, since pointerenter
+ // never fires for touch. Dragging a selected photo itself still moves
+ // the whole selection (startDrag), so select-then-drop is one flow.
+ function startPaint(p:Photo,e:React.PointerEvent){
+   if(e.pointerType==="mouse"&&e.button!==0)return;
+   const add=!selected.has(p.id);paint.current={on:true,add};
+   togglePick(p,e as any);if(mode==="normal")setMode("select");
+   const move=(ev:PointerEvent)=>{
+     if(!paint.current?.on)return;ev.preventDefault();
+     const el=document.elementFromPoint(ev.clientX,ev.clientY)
+       ?.closest("[data-photo-id]") as HTMLElement|null;
+     const id=el?.dataset.photoId;if(!id)return;
+     setSelected(prev=>{if(add===prev.has(id))return prev;
+       const n=new Set(prev);add?n.add(id):n.delete(id);return n})};
+   const up=()=>{paint.current=null;
+     window.removeEventListener("pointermove",move);
+     window.removeEventListener("pointerup",up);
+     window.removeEventListener("pointercancel",up)};
+   window.addEventListener("pointermove",move,{passive:false});
+   window.addEventListener("pointerup",up);
+   window.addEventListener("pointercancel",up)}
  // Clear means everything: selection in every section, the shift-click
  // anchor, and any in-progress paint-select (releasing the pointer
  // outside the grid used to leave painting on, so moving the mouse back
@@ -880,14 +907,10 @@ export default function Admin(){
    {toast&&<div className="toast" role="status">{toast}</div>}
  </div>;
 
- return <div className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"&&selected.size?" selecting":"")}>
+ return <div data-lenis-prevent className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"?" select-mode":"")+(mode==="select"&&selected.size?" selecting":"")}>
   <header className="admin-head">
     <div><p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
-      <h1>Photo admin</h1>
-      <p className="admin-sub">{photos.length} photos · {secs.length} sections
-        {poolPhotos.length?` · ${poolPhotos.length} in ${POOL_TITLE.toLowerCase()}`:""}
-        {photos.some(p=>p.hidden)?` · ${photos.filter(p=>p.hidden).length} hidden`:""}
-        {photos.some(p=>p.favorite)?` · ${photos.filter(p=>p.favorite).length} favorites`:""}</p></div>
+      <h1>Photo admin</h1></div>
     <div className="main-actions">
       {mode==="normal"&&<>
         <button className="btn-ghost" onClick={()=>setMode("select")}><SelectIco/> Select</button>
@@ -1043,8 +1066,10 @@ export default function Admin(){
       aria-label="Photos needing a title or location">
       <div className="meta-flags-head">
         <h3>Needs title or location ({flagged.length})</h3>
-        <button type="button" className="btn-ghost" aria-expanded={!metaFlagsHidden}
-          onClick={toggleMetaFlags}>{metaFlagsHidden?"Show":"Hide"}</button>
+        <button type="button" className={"meta-flags-arrow"+(metaFlagsHidden?" closed":"")}
+          aria-expanded={!metaFlagsHidden}
+          aria-label={metaFlagsHidden?"Show photos needing a title or location":"Hide photos needing a title or location"}
+          onClick={toggleMetaFlags}><ChevDownIco/></button>
       </div>
       {!metaFlagsHidden&&<>
       <p>Missing and generic titles are hidden on the public site.
@@ -1202,7 +1227,7 @@ export default function Admin(){
     </div>)})()}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to select more · drag onto a section to move · Move / Edit / Cover on the tile"}</span></h3>
+      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" drag across photos to select many · shift-click for a range · drag selected photos to move them together":" drag a checkbox across photos to select many · drag selected photos onto a section to move them · Move / Edit / Cover on the tile"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
       ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
@@ -1211,7 +1236,7 @@ export default function Admin(){
       {visible.map((p,idx)=>{
         const isSel=selected.has(p.id);
         return (
-        <figure key={p.id}
+        <figure key={p.id} data-photo-id={p.id}
           ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
           tabIndex={0} role="button"
           aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
@@ -1219,11 +1244,9 @@ export default function Admin(){
           className={(isSel?"picked ":"")+(drag?.ids.includes(p.id)?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}
           onFocus={()=>setFocusId(p.id)}
           onPointerDown={e=>{
+            pickDown.current={id:p.id,wasSelected:isSel};
             if(mode!=="select"||isSel)startDrag("photo",p.id,p.url,p.caption,e);
-            else if(mode==="select"&&e.pointerType==="mouse"){
-              paint.current={on:true,add:!isSel};togglePick(p,e as any);
-              const up=()=>{paint.current=null;window.removeEventListener("pointerup",up)};
-              window.addEventListener("pointerup",up)}}}
+            else startPaint(p,e)}}
           onPointerEnter={()=>{if(mode==="select")paintPick(p)}}
           onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();
               togglePick(p);if(mode==="normal")setMode("select")}return}
@@ -1234,7 +1257,13 @@ export default function Admin(){
           onClick={e=>{
             if(Date.now()-suppressClick.current<250)return;
             if(mode==="normal"){togglePick(p,e);setMode("select")}
-            else if(mode==="select"&&(e as any).pointerType!=="mouse")togglePick(p,e)}}
+            // Select mode: the whole tile is the target. An unselected
+            // tile already toggled on pointer-down (drag paint), so
+            // only a tile that was selected at pointer-down toggles
+            // here — a plain click deselects, a drag moves instead.
+            else if(mode==="select"&&pickDown.current?.id===p.id&&
+              pickDown.current.wasSelected)togglePick(p,e);
+            pickDown.current=null}}
           onDoubleClick={()=>{if(mode!=="edit")openModal(p)}}>
           <span className="tile-img">
             <img src={p.url} alt={p.caption} loading="lazy" decoding="async" draggable={false}/>
@@ -1243,9 +1272,10 @@ export default function Admin(){
               className={"pick-badge"+(isSel?" on":"")}
               aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
               aria-pressed={isSel}
-              onPointerDown={e=>e.stopPropagation()}
-              onClick={e=>{e.stopPropagation();togglePick(p,e);
-                if(mode==="normal")setMode("select")}}>{isSel?<CheckIco/>:""}</button>}
+              onPointerDown={e=>{e.stopPropagation();startPaint(p,e)}}
+              onClick={e=>{e.stopPropagation();
+                if((e as any).detail===0){togglePick(p,e);
+                  if(mode==="normal")setMode("select")}}}>{isSel?<CheckIco/>:""}</button>}
             <span className="tile-badges">
             {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
             {p.id===coverId&&mode!=="edit"&&<span className="cover-badge"><StarIco filled/> Cover</span>}

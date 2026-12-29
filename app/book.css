@@ -1012,3 +1012,19 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .bk-ring-item-label{font-size:11px}}
 @media (prefers-reduced-motion:reduce){
  .bk-ring-item-inner,.bk-ring-item img{transition:none}}
+
+/* Dec 28, 2026: chapter names sit on a darker left side so they
+   read on every cover photo, bright or busy; the right of the
+   photo stays clear. About links get their 24px above (the
+   .bk-about p margin reset was overriding the links' margin). */
+.bk-showcase-veil{display:block;inset:56px 0 0;background:
+ linear-gradient(90deg,rgba(0,0,0,.74) 0%,rgba(0,0,0,.58) 34%,
+  rgba(0,0,0,.26) 58%,transparent 82%),
+ linear-gradient(transparent 52%,rgba(0,0,0,.38) 100%)}
+@media (max-width:640px){
+ .bk-showcase-veil{background:
+  linear-gradient(90deg,rgba(0,0,0,.72) 0%,rgba(0,0,0,.52) 55%,
+   rgba(0,0,0,.22) 85%,transparent 100%),
+  linear-gradient(transparent 38%,rgba(0,0,0,.62) 82%,
+   rgba(0,0,0,.72) 100%)}}
+.bk-about p.bk-about-links{margin-top:24px}

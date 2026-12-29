@@ -65,7 +65,7 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
  return <span ref={wrapRef}
    style={naturalAspect?{aspectRatio:String(ratio||aspectRatio||1.5)}:undefined}
    className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
-   {!on&&<span className="blur-shimmer" aria-hidden="true"/>}
+   <span className="blur-shimmer" aria-hidden="true"/>
    {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
      decoding="async" draggable={false} loading={loading}/>}
    <img ref={refCb} className={`blur-main${className?" "+className:""}`}
@@ -131,11 +131,44 @@ const parseRoute=(hash:string):Route=>{
 const chapterHash=(id:string)=>`#/chapter/${encodeURIComponent(id)}`;
 
 /* Lightbox zoom stage: pinch, double-tap/click, wheel, drag-pan when
-   zoomed, swipe to step when not. Remounted per photo (key) so zoom
-   always resets on navigation. */
-function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controlsRef}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;onSwipe:(d:number)=>void;onZoom?:(s:number)=>void;controlsRef?:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
- const [imgOn,setImgOn]=useState(false);
+   zoomed, swipe to step when not. Stepping to a neighbouring photo
+   keeps the outgoing photo on stage until the incoming one has
+   decoded, then the two crossfade with a short directional drift —
+   no blank flash, no shimmer replacing a photo that was already
+   showing. Zoom resets on every photo change. */
+type StagePhoto={src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string};
+function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZoom,controlsRef}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;direction?:number;onSwipe:(d:number)=>void;onZoom?:(s:number)=>void;controlsRef?:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
+ const [loadedSrc,setLoadedSrc]=useState<string|null>(null);
+ const imgOn=loadedSrc===src;
+ const [enteredSrc,setEnteredSrc]=useState<string|null>(null);
+ const entered=enteredSrc===src;
+ /* Two persistent layers at most: the outgoing layer's <img> element
+    itself stays mounted (never re-requested) until the incoming
+    photo has decoded and crossfaded in. */
+ const [layers,setLayers]=useState<StagePhoto[]>([
+   {src,srcSet:imgSrcSet,sizes,thumb,alt}]);
  const [retry,setRetry]=useState(0);
+ /* Derived during render so the very first frame after a click
+    already has both layers and no stale "entered" state. */
+ const effectiveLayers=layers[layers.length-1]?.src===src?layers
+   :[...layers.filter(l=>l.src!==src).slice(-1),
+     {src,srcSet:imgSrcSet,sizes,thumb,alt}];
+ useEffect(()=>{
+   setLayers(prev=>prev[prev.length-1]?.src===src?prev
+     :[...prev.filter(l=>l.src!==src).slice(-1),
+       {src,srcSet:imgSrcSet,sizes,thumb,alt}]);
+   setRetry(0);setAnim(false);setT({s:1,x:0,y:0});
+   // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[src]);
+ const outgoing=effectiveLayers.length>1?effectiveLayers[0]:null;
+ useEffect(()=>{if(!imgOn)return;
+   const raf=requestAnimationFrame(()=>requestAnimationFrame(
+     ()=>setEnteredSrc(src)));
+   return ()=>cancelAnimationFrame(raf)},[imgOn,src]);
+ useEffect(()=>{if(!entered||!outgoing)return;
+   const id=setTimeout(()=>setLayers(prev=>prev.filter(l=>l.src===src)),
+     reduced()?0:620);
+   return ()=>clearTimeout(id)},[entered,outgoing,src]);
  const [t,setT]=useState({s:1,x:0,y:0}); const [anim,setAnim]=useState(false);
  const stageRef=useRef<HTMLDivElement>(null); const imgRef=useRef<HTMLImageElement>(null);
  const tRef=useRef(t); tRef.current=t;
@@ -172,6 +205,13 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controls
    if(e.key==="-"||e.key==="_")zoomStep(1/1.4);
    if(e.key==="0"){setAnim(!reduced());setT({s:1,x:0,y:0})}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},[zoomStep]);
+ const revealMain=useCallback((el:HTMLImageElement)=>{
+   const forSrc=src;
+   if(el.decode)el.decode().then(()=>setLoadedSrc(forSrc)).catch(()=>setLoadedSrc(forSrc));
+   else setLoadedSrc(forSrc)},[src]);
+ const mainRefCb=useCallback((el:HTMLImageElement|null)=>{
+   imgRef.current=el;
+   if(el&&el.complete&&el.naturalWidth>0)revealMain(el)},[revealMain]);
  const onDown=(e:React.PointerEvent)=>{
    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
    pointers.current.set(e.pointerId,{x:e.clientX,y:e.clientY});setAnim(false);
@@ -209,22 +249,31 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,onSwipe,onZoom,controls
        if(tRef.current.s>1){setAnim(!reduced());setT({s:1,x:0,y:0})}
        else zoomAt(e.clientX,e.clientY,2.5)}
      else lastTap.current={t:now,x:e.clientX,y:e.clientY}}};
+ const dirClass=direction>0?" dir-next":direction<0?" dir-prev":" dir-none";
  return <div ref={stageRef}
-   className={`bk-lb-stage${t.s>1?" zoomed":""}${imgOn?"":" lb-loading"}`}
+   className={`bk-lb-stage${t.s>1?" zoomed":""}${imgOn?"":" lb-loading"}${entered?" entered":""}`}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
-  {!imgOn&&<span className="lb-shimmer" aria-hidden="true"/>}
-  {thumb&&<img className="bk-lb-blur" src={thumb} alt="" aria-hidden="true" draggable={false}/>}
-  <img ref={imgRef} alt={alt} draggable={false}
-    src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
-    srcSet={retry?undefined:imgSrcSet} sizes={sizes}
-    onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
-    className={imgOn?"bk-lb-main on":"bk-lb-main"}
-    onLoad={e=>{const el=e.currentTarget;
-      if(el.decode)el.decode().then(()=>setImgOn(true)).catch(()=>setImgOn(true));
-      else setImgOn(true)}}
-    style={{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
-      transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}}/>
+  {outgoing?.thumb&&<img className="bk-lb-blur bk-lb-blur-out" src={outgoing.thumb}
+    alt="" aria-hidden="true" draggable={false}/>}
+  {thumb&&<img className="bk-lb-blur bk-lb-blur-in" src={thumb} alt=""
+    aria-hidden="true" draggable={false}/>}
+  <span className="lb-shimmer" aria-hidden="true"/>
+  {effectiveLayers.map(layer=>{const isCurrent=layer.src===src;
+   return <span key={layer.src} aria-hidden={!isCurrent}
+    className={isCurrent
+      ?`bk-lb-enter${dirClass}${entered?" in":""}`
+      :`bk-lb-outgoing${direction>0?" dir-next":direction<0?" dir-prev":" dir-none"}${entered?" leaving":""}`}>
+   <img ref={isCurrent?mainRefCb:undefined}
+    alt={isCurrent?alt:""} draggable={false}
+    src={isCurrent&&retry?`${layer.src}${layer.src.includes("?")?"&":"?"}retry=${retry}`:layer.src}
+    srcSet={isCurrent&&retry?undefined:layer.srcSet} sizes={layer.sizes}
+    onError={isCurrent?()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}:undefined}
+    className={isCurrent?(imgOn?"bk-lb-main on":"bk-lb-main"):"bk-lb-main on"}
+    onLoad={isCurrent?e=>revealMain(e.currentTarget):undefined}
+    style={isCurrent?{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
+      transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}:undefined}/>
+  </span>})}
  </div>;
 }
 
@@ -401,8 +450,11 @@ function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
  if(!ps.length)return <p className="bk-empty">No photos in this chapter yet.</p>;
  return <div className="bk-grid">
   {ps.map((ph,i)=>{const title=displayTitle(ph),loc=displayLocation(ph);
+   const warm=()=>warmImage(sized(ph.url,1400),
+     srcSet(ph.url,[640,960,1280,1800,2400]),"100vw");
    return <button key={ph.id} data-photo-id={ph.id} className="bk-grid-item"
      aria-label={title?`View ${title}`:"View photograph"}
+     onMouseEnter={warm} onFocus={warm} onTouchStart={warm}
      onClick={()=>onPick(i)}>
      <Img src={sized(ph.url,640)}
        srcSet={srcSet(ph.url,[400,640,960,1280])}
@@ -419,17 +471,19 @@ function GridView({photos:ps,onPick}:{photos:P[];onPick:(i:number)=>void}){
 /* Caption row under a single photo: title/location on the shared left
    edge, counter and zoom controls beside the caption. Missing or
    generic titles/locations render nothing. */
-function CaptionBar({photo,idx,total,zoomPct,controlsRef}:
- {photo:P;idx:number;total:number;zoomPct:number;
+function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
+ {photo:P;idx:number;total:number;zoomPct:number;direction?:number;
   controlsRef:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
  const title=displayTitle(photo),loc=displayLocation(photo);
  const bits=loc;
  return <div className="bk-caption-bar">
-  <div className="bk-caption-text">
+  <div key={photo.id}
+    className={`bk-caption-text bk-caption-in${direction>0?" dir-next":direction<0?" dir-prev":""}`}>
    {title&&<p className="bk-lb-caption">{title}</p>}
    {bits&&<p className="bk-lb-exif">{bits}</p>}
   </div>
-  <span className="bk-counter" aria-label={`Photo ${idx+1} of ${total}`}>
+  <span key={`c-${photo.id}`} className="bk-counter bk-caption-in"
+    aria-label={`Photo ${idx+1} of ${total}`}>
     {idx+1} / {total}</span>
   <span className="bk-zoom" role="group" aria-label="Zoom controls">
    <button aria-label="Zoom out" disabled={zoomPct<=50}
@@ -458,6 +512,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const [chaptersOpen,setChaptersOpen]=useState(false);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [currentIdx,setCurrentIdx]=useState(0);
+ const [singleDir,setSingleDir]=useState(0);
+ const [lightDir,setLightDir]=useState(0);
  const [chapterView,setChapterView]=useState<"single"|"grid">("single");
  const [zoomPct,setZoomPct]=useState(100);
  const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
@@ -492,7 +548,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const openSec=secs.find(s=>s.id===openId)||null;
  const openPhotos=useMemo(()=>openId?bySec(openId):[],[openId,bySec]);
  const openCategory=useCallback((id:string)=>{
-   pushRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);
+   pushRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(0);
    setChapterView("single");
    setChaptersOpen(false);setLight(null)},[pushRoute]);
  const closeCategory=useCallback(()=>{
@@ -506,7 +562,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const switchChapter=(id:string)=>{setChaptersOpen(false);setLight(null);
    // Replace, not push: switching chapters is one visit, so Close
    // exits to home in one click.
-   replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);
+   replaceRoute(chapterHash(id));setOpenId(id);setCurrentIdx(0);setSingleDir(1);
    setChapterView("single")};
  const lightHash=useCallback((l:{origin:"chapter"|"selected";chapterId?:string},pid:string)=>
    l.origin==="selected"?`#/selected/photo/${encodeURIComponent(pid)}`
@@ -514,9 +570,11 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const openLight=useCallback((list:P[],p:P,origin:"chapter"|"selected"="chapter")=>{
    const chapterId=origin==="chapter"?(openRef.current||p.sectionId):undefined;
    pushRoute(lightHash({origin,chapterId},p.id));
+   setLightDir(0);
    setLight({list,idx:Math.max(0,list.findIndex(x=>x.id===p.id)),origin,chapterId})},
   [pushRoute,lightHash]);
  const jumpLight=useCallback((idx:number)=>{const l=lightRef.current;if(!l||!l.list.length)return;
+   setLightDir(idx>l.idx?1:idx<l.idx?-1:0);
    const next={...l,idx:((idx%l.list.length)+l.list.length)%l.list.length};
    replaceRoute(lightHash(next,next.list[next.idx].id));setLight(next)},
   [replaceRoute,lightHash]);
@@ -540,7 +598,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
      const list=allPhotos.filter(x=>x.sectionId===route.chapterId);
      setOpenId(route.chapterId);setChapterView("single");
      const idx=route.photoId?list.findIndex(x=>x.id===route.photoId):-1;
-     setCurrentIdx(idx>=0?idx:0);setLight(null);
+     setCurrentIdx(idx>=0?idx:0);setSingleDir(0);setLight(null);
      return}
    if(route.kind==="selected"&&route.photoId){
      const photo=allPhotos.find(x=>x.id===route.photoId);
@@ -577,15 +635,15 @@ export default function Home({initial=null}:{initial?:InitialContent}){
    if(light&&e.key==="ArrowLeft")stepLight(-1);
    if(light&&e.key==="ArrowRight")stepLight(1);
    if(!light&&!chaptersOpen&&openId&&chapterView==="single"){
-     if(e.key==="ArrowLeft")setCurrentIdx(i=>Math.max(0,i-1));
-     if(e.key==="ArrowRight")setCurrentIdx(i=>{
+     if(e.key==="ArrowLeft"){setSingleDir(-1);setCurrentIdx(i=>Math.max(0,i-1))}
+     if(e.key==="ArrowRight"){setSingleDir(1);setCurrentIdx(i=>{
        const list=photosRef.current.filter(x=>x.sectionId===openId);
        if(i>=list.length-1){
          const all=secsRef.current;const at=all.findIndex(x=>x.id===openId);
          const nx=all[(at+1)%all.length];
          if(nx&&nx.id!==openId)setTimeout(()=>switchChapter(nx.id),0);
          return i}
-       return i+1})}};
+       return i+1})}}};
   addEventListener("keydown",key);return ()=>removeEventListener("keydown",key)},
   [light,openId,chaptersOpen,chapterView,closeCategory,closeLight,stepLight]);
  const previewIdx=openPhotos.length
@@ -628,6 +686,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
  const atLast=openPhotos.length>0&&previewIdx===openPhotos.length-1;
  const stepChapterPhoto=(d:number)=>{
    if(d>0&&atLast&&nextSec&&nextSec.id!==openSec?.id){switchChapter(nextSec.id);return}
+   setSingleDir(d>0?1:-1);
    setCurrentIdx(Math.min(openPhotos.length-1,Math.max(0,previewIdx+d)))};
 
  return <main className="bk" aria-busy={!loaded}>
@@ -722,7 +781,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
                 Next: {nextSec.title}<ChevRight/></button>
              :<button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
                 onClick={()=>stepChapterPhoto(1)}><ChevRight/></button>}</>}
-          <ZoomStage key={`single-${previewPhoto.id}`}
+          <ZoomStage direction={singleDir}
             src={sized(previewPhoto.url,1400)}
             srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
             sizes="100vw" thumb={sized(previewPhoto.url,200)}
@@ -732,13 +791,14 @@ export default function Home({initial=null}:{initial?:InitialContent}){
             controlsRef={zoomControls}/>
         </div>
         <CaptionBar photo={previewPhoto} idx={previewIdx}
-          total={openPhotos.length} zoomPct={zoomPct}
+          total={openPhotos.length} zoomPct={zoomPct} direction={singleDir}
           controlsRef={zoomControls}/>
       </div>
       :<p className="bk-empty">No photos in this chapter yet.</p>)
     :<>
       <GridView photos={openPhotos}
-        onPick={i=>{setCurrentIdx(i);setChapterView("single")}}/>
+        onPick={i=>{setSingleDir(i>previewIdx?1:i<previewIdx?-1:0);
+          setCurrentIdx(i);setChapterView("single")}}/>
       {nextSec&&nextSec.id!==openSec.id&&<div className="bk-chapter-end">
         <button onClick={()=>switchChapter(nextSec.id)}>
           <span className="bk-next-label">Next chapter</span>
@@ -775,7 +835,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
           onClick={e=>{e.stopPropagation();stepLight(-1)}}><ChevLeft/></button>
         <button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
           onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
-      <ZoomStage key={`stage-${lightPhoto.id}`} src={sized(lightPhoto.url,1400)}
+      <ZoomStage direction={lightDir} src={sized(lightPhoto.url,1400)}
         srcSet={srcSet(lightPhoto.url,[640,960,1280,1800,2400])} sizes="100vw"
         thumb={sized(lightPhoto.url,200)} alt={displayTitle(lightPhoto)}
         onSwipe={stepLight} onZoom={z=>setZoomPct(Math.round(z*100))}
@@ -783,7 +843,7 @@ export default function Home({initial=null}:{initial?:InitialContent}){
     </div>
     <div onClick={e=>e.stopPropagation()}>
       <CaptionBar photo={lightPhoto} idx={light.idx} total={light.list.length}
-        zoomPct={zoomPct} controlsRef={zoomControls}/>
+        zoomPct={zoomPct} direction={lightDir} controlsRef={zoomControls}/>
     </div>
   </div>}
  </main>;

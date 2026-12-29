@@ -7,7 +7,7 @@
 [![Neon](https://img.shields.io/badge/Neon-Postgres-green?style=for-the-badge&logo=postgresql)](https://neon.tech/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5-blue?style=for-the-badge&logo=typescript)](https://www.typescriptlang.org/)
 
-![Sabrina Do Photography](https://sabrina-photography.vercel.app/opengraph-image)
+![Sabrina Do Photography](https://sabrina-photography.vercel.app/opengraph-image?v=2)
 
 ---
 

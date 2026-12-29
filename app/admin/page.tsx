@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useId,useLayoutEffect,useRef,useState} from "react";
+import {startTransition,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from "react";
 import "../globals.css";
 import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
 import type {Photo,Section as Sec} from "../../lib/pool";
@@ -8,7 +8,8 @@ import {prepareImageForUpload,uploadPhotoFile,readJsonSafe,friendlyHttpError}
  from "../../lib/upload-client";
 type PendingStatus="waiting"|"shrinking"|"uploading"|"adding"|"done"|"error";
 type Pending={id:string;file:File;url:string;caption:string;location:string;
- status:PendingStatus;progress:number;error:string;uploadedUrl:string;note:string};
+ status:PendingStatus;progress:number;error:string;uploadedUrl:string;note:string;
+ checked:boolean;duplicate:boolean};
 type Mode="normal"|"select"|"edit";
 type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
  photoId:string;photoCaption:string;printSize:string;createdAt:string};
@@ -122,6 +123,13 @@ export default function Admin(){
  const [data,setData]=useState<{configured:boolean;sections:Sec[];photos:Photo[]}|null>(null);
  const [sel,setSel]=useState(""); const [toast,setToast]=useState("");
  const [busy,setBusy]=useState(false); const [pending,setPending]=useState<Pending[]>([]);
+ const [importFocus,setImportFocus]=useState(""); const [importSize,setImportSize]=useState("m");
+ const [metaFlagsHidden,setMetaFlagsHidden]=useState(false);
+ useEffect(()=>{try{setMetaFlagsHidden(localStorage.getItem("metaFlagsHidden")==="1")}catch{}},[]);
+ const toggleMetaFlags=()=>setMetaFlagsHidden(h=>{
+   try{localStorage.setItem("metaFlagsHidden",h?"0":"1")}catch{}
+   return !h});
+ const importAnchor=useRef(-1);
  const [newTitle,setNewTitle]=useState(""); const [dragOver,setDragOver]=useState(false);
  const [mode,setMode]=useState<Mode>("normal");
  const [selected,setSelected]=useState<Set<string>>(new Set());
@@ -217,40 +225,48 @@ export default function Admin(){
    catch{setBusy(false);say("No connection — check your internet, then retry.");return null}}
 
  const secs=data?.sections||[]; const photos=data?.photos||[];
- const poolPhotos=photos.filter(p=>!p.sectionId);
+ // Derived lists are memoized: typing in rename/search/caption fields and
+ // dragging used to recompute metadata, locations and every section's
+ // photos on each keystroke/swap, which made the whole admin feel laggy.
+ const bySection=useMemo(()=>{
+   const m=new Map<string,Photo[]>();
+   for(const ph of photos){const k=ph.sectionId||POOL_ID;
+     const list=m.get(k); if(list)list.push(ph); else m.set(k,[ph])}
+   return m},[photos]);
+ const photoById=useMemo(()=>new Map(photos.map(ph=>[ph.id,ph])),[photos]);
+ const poolPhotos=bySection.get(POOL_ID)||[];
  const isPool=sel===POOL_ID;
- const secPhotos=(id:string)=>id===POOL_ID?poolPhotos:photos.filter(p=>p.sectionId===id);
+ const secPhotos=(id:string)=>bySection.get(id)||[];
  const listTitle=(id:string)=>id===POOL_ID?POOL_TITLE:(secs.find(s=>s.id===id)?.title||"section");
  const orderedSecs:Sec[]=mode==="edit"&&draftSecs
    ?draftSecs.map(id=>secs.find(s=>s.id===id)).filter(Boolean) as Sec[]:secs;
- const basePhotos:Photo[]=mode==="edit"&&draftPhotos&&draftPhotos[sel]
-   ?draftPhotos[sel].map(id=>photos.find(p=>p.id===id)).filter(Boolean) as Photo[]:secPhotos(sel);
+ const basePhotos:Photo[]=useMemo(()=>mode==="edit"&&draftPhotos&&draftPhotos[sel]
+   ?draftPhotos[sel].map(id=>photoById.get(id)).filter(Boolean) as Photo[]
+   :(bySection.get(sel)||[]),[mode,draftPhotos,sel,photoById,bySection]);
  const current=secs.find(s=>s.id===sel);
  const currentTitle=isPool?POOL_TITLE:(current?.title||"");
  const coverId=isPool?undefined:secPhotos(sel).find(p=>!p.hidden)?.id;
- let visible=basePhotos.filter(p=>{
-   if(filter==="favorites"&&!p.favorite)return false;
-   if(filter==="hidden"&&!p.hidden)return false;
-   if(filter==="visible"&&p.hidden)return false;
-   if(filter==="flagged"&&!metaIssues.has(p.id))return false;
+ const metaIssues=useMemo(()=>metadataIssues(photos),[photos]);
+ const flagged=useMemo(()=>photos.filter(p=>metaIssues.has(p.id)),[photos,metaIssues]);
+ const visible=useMemo(()=>{
    const q=query.trim().toLowerCase();
-   return !q||(p.caption+" "+p.location).toLowerCase().includes(q)});
- if(sortBy==="name")visible=[...visible].sort((a,b)=>(a.caption||"").localeCompare(b.caption||""));
- if(sortBy==="date")visible=[...visible].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
- const selPhotos=photos.filter(p=>selected.has(p.id));
- // Missing/generic/duplicate titles + missing locations, flagged for
- // Sabrina to fill in. Public site hides missing/generic titles.
- const metaIssues=metadataIssues(photos);
- const flagged=photos.filter(p=>metaIssues.has(p.id));
- // Existing places for the location typeahead: every location already on
- // a photo (plus ones typed in the upload queue), deduped ignoring case.
- const locationOptions:LocationOption[]=(()=>{
+   let list=basePhotos.filter(p=>{
+     if(filter==="favorites"&&!p.favorite)return false;
+     if(filter==="hidden"&&!p.hidden)return false;
+     if(filter==="visible"&&p.hidden)return false;
+     if(filter==="flagged"&&!metaIssues.has(p.id))return false;
+     return !q||(p.caption+" "+p.location).toLowerCase().includes(q)});
+   if(sortBy==="name")list=[...list].sort((a,b)=>(a.caption||"").localeCompare(b.caption||""));
+   if(sortBy==="date")list=[...list].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+   return list},[basePhotos,filter,query,sortBy,metaIssues]);
+ const selPhotos=useMemo(()=>photos.filter(p=>selected.has(p.id)),[photos,selected]);
+ const locationOptions:LocationOption[]=useMemo(()=>{
    const byKey=new Map<string,LocationOption>();
    for(const raw of [...photos.map(p=>p.location),...pending.map(p=>p.location)]){
      const name=(raw||"").trim();if(!name)continue;
      const key=foldLoc(name);const hit=byKey.get(key);
      if(hit)hit.count++;else byKey.set(key,{name,count:1})}
-   return [...byKey.values()]})();
+   return [...byKey.values()]},[photos,pending]);
 
  /* ---------- edit (rearrange) mode ---------- */
  function draftSnapshot(){
@@ -366,6 +382,9 @@ export default function Admin(){
      rectsDirty:true,lastSwap:0,hoverTarget:null as string|null,hoverTimer:0 as any};
    const layoutRect=(node:HTMLElement)=>{
      const r=node.getBoundingClientRect();
+     // Only animated tiles carry a transform; asking every tile for its
+     // computed style after each swap forced layout and made drags stutter.
+     if(!node.getAnimations().some(a=>a.playState==="running"))return r;
      const t=getComputedStyle(node).transform;
      if(!t||t==="none")return r;
      const m=t.match(/matrix\(([^)]+)\)/);if(!m)return r;
@@ -518,7 +537,16 @@ export default function Admin(){
    if(!paint.current?.on)return;
    setSelected(prev=>{const n=new Set(prev);
      paint.current!.add?n.add(p.id):n.delete(p.id);return n})}
- const clearSel=()=>{setSelected(new Set());lastPick.current=null};
+ // Clear means everything: selection in every section, the shift-click
+ // anchor, and any in-progress paint-select (releasing the pointer
+ // outside the grid used to leave painting on, so moving the mouse back
+ // across the grid silently re-selected photos after Clear).
+ const clearSel=()=>{setSelected(new Set());lastPick.current=null;paint.current=null};
+ useEffect(()=>{
+   const stop=()=>{paint.current=null};
+   addEventListener("pointerup",stop);addEventListener("pointercancel",stop);
+   return ()=>{removeEventListener("pointerup",stop);
+     removeEventListener("pointercancel",stop)}},[]);
 
  /* ---------- copy / paste ---------- */
  function copyPhotos(list:Photo[]){
@@ -584,12 +612,37 @@ export default function Admin(){
  function pickFiles(files:FileList|File[]){
    const imgs=Array.from(files).filter(f=>f.type.startsWith("image/"));
    if(!imgs.length){say("Those weren't image files");return}
-   setPending(p=>[...p,...imgs.map(f=>({id:crypto.randomUUID(),file:f,
-     url:URL.createObjectURL(f),
-     caption:f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "),
-     location:isPool?"":(current?.title||""),
-     status:"waiting" as PendingStatus,progress:0,error:"",uploadedUrl:"",note:""}))]);
-   say(imgs.length+" photo"+(imgs.length>1?"s":"")+" ready — check captions, then Save")}
+   // Lightroom-style import preview: nothing uploads until Import is
+   // pressed, and only checked photos go. A file already in the queue
+   // (same name, size and modified time) starts unchecked as a likely
+   // duplicate; she can still check it back on.
+   const key=(f:File)=>f.name+"|"+f.size+"|"+f.lastModified;
+   const seen=new Set(pending.map(x=>key(x.file)));
+   const added=imgs.map(f=>{
+     const duplicate=seen.has(key(f)); seen.add(key(f));
+     return {id:crypto.randomUUID(),file:f,url:URL.createObjectURL(f),
+       caption:f.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," "),
+       location:isPool?"":(current?.title||""),
+       status:"waiting" as PendingStatus,progress:0,error:"",uploadedUrl:"",
+       note:"",checked:!duplicate,duplicate}});
+   setPending(p=>[...p,...added]);
+   setImportFocus(cur=>cur||added[0]?.id||"");
+   const dupes=added.filter(x=>x.duplicate).length;
+   say(imgs.length+" photo"+(imgs.length>1?"s":"")+" in import preview — "+
+     "uncheck any you don't want, then Import"+
+     (dupes?` (${dupes} likely duplicate${dupes>1?"s":""} unchecked)`:""))}
+ const togglePending=(item:Pending,index:number,shift:boolean)=>{
+   const next=!item.checked;
+   setPending(q=>q.map((x,i)=>{
+     if(shift&&importAnchor.current>=0&&
+       i>=Math.min(importAnchor.current,index)&&
+       i<=Math.max(importAnchor.current,index)&&x.status!=="done")
+       return {...x,checked:next};
+     return x.id===item.id?{...x,checked:next}:x}));
+   importAnchor.current=index; setImportFocus(item.id)};
+ const clearPending=()=>{
+   pending.forEach(x=>URL.revokeObjectURL(x.url));
+   setPending([]);setImportFocus("");importAnchor.current=-1};
  // Uploads run one photo at a time: each is shrunk in the browser to
  // under the server body limit, sent straight to Blob storage, then
  // recorded. A failure marks that one photo and the rest keep going —
@@ -645,7 +698,10 @@ export default function Admin(){
    else if(failed)
      say("Upload failed — see the note under the photo, then retry");
  }
- const savePending=()=>runUploads(pending.filter(p=>p.status!=="done"));
+ const savePending=()=>{
+   const chosen=pending.filter(p=>p.checked&&p.status!=="done");
+   if(!chosen.length){say("No photos checked — check at least one to import");return}
+   runUploads(chosen)};
  const retryPending=(item:Pending)=>runUploads([item]);
  async function createSection(){
    const t=newTitle.trim();if(!t){say("Type a section name first");return}
@@ -683,8 +739,9 @@ export default function Admin(){
      .replace(/\{caption\}/gi,photo.caption||"Untitled")
      .replace(/\{location\}/gi,photo.location||"")
      .replace(/\s+/g," ").trim()};
- const renamePreview=renameTargets.map((photo,i)=>({photo,
-   next:renderPattern(renamePattern,photo,i)}));
+ const renamePreview=useMemo(()=>renameBatchOpen
+   ?renameTargets.map((photo,i)=>({photo,next:renderPattern(renamePattern,photo,i)}))
+   :[],[renameBatchOpen,renameTargets,renamePattern]);
  async function applyBatchRename(){
    const items=renamePreview.filter(x=>x.next&&x.next!==x.photo.caption)
      .map(x=>({id:x.photo.id,caption:x.next}));
@@ -823,7 +880,7 @@ export default function Admin(){
    {toast&&<div className="toast" role="status">{toast}</div>}
  </div>;
 
- return <div className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"?" selecting":"")}>
+ return <div className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"&&selected.size?" selecting":"")}>
   <header className="admin-head">
     <div><p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
       <h1>Photo admin</h1>
@@ -981,27 +1038,30 @@ export default function Admin(){
         </div>
       </div>})()}
 
-    {mode!=="edit"&&(()=>{const flaggedHere=flagged.filter(
-      ph=>(ph.sectionId||POOL_ID)===sel);
-      if(!flaggedHere.length)return null;
-      return <section className="meta-flags"
-      aria-label={`Photos in ${currentTitle} needing a title or location`}>
-      <h3>Needs title or location in {currentTitle} ({flaggedHere.length})</h3>
+    {mode!=="edit"&&isPool&&flagged.length>0&&(
+      <section className="meta-flags"
+      aria-label="Photos needing a title or location">
+      <div className="meta-flags-head">
+        <h3>Needs title or location ({flagged.length})</h3>
+        <button type="button" className="btn-ghost" aria-expanded={!metaFlagsHidden}
+          onClick={toggleMetaFlags}>{metaFlagsHidden?"Show":"Hide"}</button>
+      </div>
+      {!metaFlagsHidden&&<>
       <p>Missing and generic titles are hidden on the public site.
         Click a photo to fill it in.</p>
-      <ul>{flaggedHere.map(ph=>(
+      <ul>{flagged.map(ph=>(
         <li key={ph.id}><button type="button" onClick={()=>openModal(ph)}>
           <img src={ph.url} alt="" loading="lazy"/>
           <span><b>{ph.caption||"No title"}</b>
             <small>{listTitle(ph.sectionId||POOL_ID)} · {(metaIssues.get(ph.id)||[]).join(", ")}</small>
           </span></button></li>))}
-      </ul>
-    </section>})()}
+      </ul></>}
+    </section>)}
 
     {mode!=="edit"&&<div className="admin-toolbar">
       <span className="search-wrap"><SearchIco/>
         <input className="search" type="search" placeholder="Search caption or location" value={query}
-          onChange={e=>setQuery(e.target.value)} aria-label="Search photos"/></span>
+          onChange={e=>{const v=e.target.value;startTransition(()=>setQuery(v))}} aria-label="Search photos"/></span>
       <span className="segmented" role="radiogroup" aria-label="Filter photos">
         {[["all","All"],["favorites","Favorites"],["visible","Visible"],["hidden","Hidden"],["flagged","Needs title/location"]].map(([v,label])=>(
           <button key={v} role="radio" aria-checked={filter===v}
@@ -1042,52 +1102,104 @@ export default function Admin(){
         onChange={e=>{if(e.target.files)pickFiles(e.target.files);e.target.value=""}}/>
     </div>}
 
-    {mode==="normal"&&pending.length>0&&<div className="pending">
-      <h3>Ready to save ({pending.length})</h3>
+    {mode==="normal"&&pending.length>0&&(()=>{ 
+      const chosen=pending.filter(p=>p.checked&&p.status!=="done");
+      const focus=pending.find(p=>p.id===importFocus)||pending[0];
+      const focusActive=focus&&["shrinking","uploading","adding"].includes(focus.status);
+      const fmtSize=(n:number)=>n>=1e6?(n/1e6).toFixed(1)+" MB":Math.max(1,Math.round(n/1e3))+" KB";
+      return (
+    <div className="pending import-preview">
+      <div className="import-head">
+        <div>
+          <h3>Import preview</h3>
+          <p>{chosen.length} of {pending.length} checked · importing to {isPool?`the ${POOL_TITLE.toLowerCase()} (private)`:currentTitle}. Nothing uploads until you press Import.</p>
+        </div>
+        <div className="import-tools">
+          <button className="btn-ghost" disabled={uploading}
+            onClick={()=>setPending(q=>q.map(x=>x.status==="done"?x:{...x,checked:true}))}>Check all</button>
+          <button className="btn-ghost" disabled={uploading}
+            onClick={()=>setPending(q=>q.map(x=>({...x,checked:false})))}>Uncheck all</button>
+          <span className="segmented import-size" role="group" aria-label="Thumbnail size">
+            {[["s","S"],["m","M"],["l","L"]].map(([v,label])=>(
+              <button key={v} className={"seg-btn"+(importSize===v?" on":"")}
+                aria-pressed={importSize===v} onClick={()=>setImportSize(v)}>{label}</button>))}
+          </span>
+        </div>
+      </div>
+      {pending.some(p=>p.duplicate)&&<p className="import-dupe-note" role="status">
+        Likely duplicates start unchecked. Check one back on if you want it anyway.</p>}
       {uploading&&<p className="pending-overall" role="status">
-        Saving {pending.filter(p=>p.status==="done").length+
+        Importing {pending.filter(p=>p.status==="done").length+
           (pending.some(p=>["shrinking","uploading","adding"].includes(p.status))?1:0)}
-        {" "}of {pending.length} — large photos are shrunk automatically before upload</p>}
-      {pending.map(p=>{
+        {" "}of {chosen.length+pending.filter(p=>p.status==="done").length} checked — large photos are shrunk automatically</p>}
+      {focus&&<div className="import-loupe">
+        <img src={focus.url} alt={focus.caption||focus.file.name}/>
+        <div className="import-loupe-fields">
+          <b>{focus.file.name}</b>
+          <span>{fmtSize(focus.file.size)}{focus.duplicate?" · likely duplicate":""}{focus.checked?"":" · not importing"}</span>
+          <label>Caption<input value={focus.caption} disabled={!!focusActive||focus.status==="done"}
+            onChange={e=>patchPending(focus.id,{caption:e.target.value})}/></label>
+          <label>Location<LocationInput value={focus.location} options={locationOptions}
+            disabled={!!focusActive||focus.status==="done"}
+            onChange={v=>patchPending(focus.id,{location:v})}/></label>
+          {focus.note&&focus.status!=="error"&&<span className="pending-note">{focus.note}</span>}
+          {focus.status==="error"&&<span className="pending-error">{focus.error}</span>}
+          <span className="import-loupe-actions">
+            {focus.status==="error"&&<button className="btn-ghost" disabled={uploading}
+              onClick={()=>retryPending(focus)}>Retry</button>}
+            {!focusActive&&focus.status!=="done"&&
+              <button className="btn-ghost" disabled={uploading}
+                onClick={()=>{URL.revokeObjectURL(focus.url);
+                  setPending(q=>q.filter(x=>x.id!==focus.id));setImportFocus("")}}>Remove from import</button>}
+          </span>
+        </div>
+      </div>}
+      <div className={"import-grid size-"+importSize}>
+      {pending.map((p,index)=>{
         const active=["shrinking","uploading","adding"].includes(p.status);
-        const statusText=p.status==="shrinking"?"Shrinking for upload…"
-          :p.status==="uploading"?`Uploading… ${p.progress}%`
-          :p.status==="adding"?"Adding to "+currentTitle+"…"
-          :p.status==="done"?"Saved"
+        const statusText=p.status==="shrinking"?"Shrinking…"
+          :p.status==="uploading"?`Uploading ${p.progress}%`
+          :p.status==="adding"?"Adding…"
+          :p.status==="done"?"Imported"
           :p.status==="error"?"Failed":"";
         return (
-        <div className={"pending-row"+(p.status==="error"?" failed":"")} key={p.id}>
-          <img src={p.url} alt=""/>
-          <label>Caption<input value={p.caption} disabled={active||p.status==="done"}
-            onChange={e=>patchPending(p.id,{caption:e.target.value})}/></label>
-          <label>Location<LocationInput value={p.location} options={locationOptions}
-            disabled={active||p.status==="done"}
-            onChange={v=>patchPending(p.id,{location:v})}/></label>
-          <span className="pending-side">
-            {statusText&&<span className={"pending-status "+p.status} role="status">{statusText}</span>}
-            {p.status==="uploading"&&<span className="pending-bar" aria-hidden="true">
-              <span style={{width:p.progress+"%"}}/></span>}
-            {p.note&&p.status!=="error"&&<span className="pending-note">{p.note}</span>}
-            {p.status==="error"&&<>
-              <span className="pending-error">{p.error}</span>
-              <button className="btn-ghost" disabled={uploading}
-                onClick={()=>retryPending(p)}>Retry</button></>}
-            {!active&&p.status!=="done"&&
-              <button className="btn-ghost" disabled={uploading}
-                onClick={()=>setPending(q=>q.filter(x=>x.id!==p.id))}>Remove</button>}
-          </span>
-        </div>)})}
-      <div className="pending-actions">
-        <button className="btn-primary" onClick={savePending} disabled={uploading}>
-          {uploading?"Saving…":
-            pending.some(p=>p.status==="error")&&!pending.some(p=>p.status==="waiting")
-            ?"Retry failed photo"+(pending.filter(p=>p.status==="error").length>1?"s":"")
-            :"Save "+pending.filter(p=>p.status!=="done").length+" photo"+
-              (pending.filter(p=>p.status!=="done").length>1?"s":"")+" to "+currentTitle}</button>
-        <button className="btn-ghost" disabled={uploading}
-          onClick={()=>setPending([])}>Cancel</button>
+        <figure key={p.id}
+          className={"import-tile"+(p.checked?" checked":" unchecked")+
+            (focus?.id===p.id?" focused":"")+(p.status==="error"?" failed":"")}>
+          <button type="button" className="import-thumb" disabled={uploading&&!active}
+            aria-label={`Preview ${p.file.name}`}
+            onClick={()=>setImportFocus(p.id)}>
+            <img src={p.url} alt="" loading="lazy"/>
+          </button>
+          <button type="button" role="checkbox" aria-checked={p.checked}
+            aria-label={`${p.checked?"Uncheck":"Check"} ${p.file.name} for import`}
+            className={"import-check"+(p.checked?" on":"")}
+            disabled={uploading||active||p.status==="done"}
+            onClick={e=>togglePending(p,index,e.shiftKey)}>
+            {p.checked&&<CheckIco/>}
+          </button>
+          {p.duplicate&&<span className="import-dupe">Duplicate?</span>}
+          {statusText&&<span className={"import-status "+p.status} role="status">{statusText}</span>}
+          {p.status==="uploading"&&<span className="pending-bar import-bar" aria-hidden="true">
+            <span style={{width:p.progress+"%"}}/></span>}
+          <figcaption>
+            <b title={p.file.name}>{p.file.name}</b>
+            <span>{fmtSize(p.file.size)}{p.caption&&p.caption!==p.file.name.replace(/\.[^.]+$/,"").replace(/[-_]+/g," ")?" · "+p.caption:""}</span>
+          </figcaption>
+        </figure>)})}
       </div>
-    </div>}
+      <p className="import-hint">Click a photo to preview and edit its caption. Shift-click a checkbox to check a range.</p>
+      <div className="pending-actions">
+        <button className="btn-primary" onClick={savePending}
+          disabled={uploading||!chosen.length}>
+          {uploading?"Importing…":
+            "Import "+chosen.length+" photo"+(chosen.length===1?"":"s")+" to "+currentTitle}</button>
+        <button className="btn-ghost" disabled={uploading}
+          onClick={()=>fileRef.current?.click()}>Add more photos</button>
+        <button className="btn-ghost" disabled={uploading}
+          onClick={clearPending}>Cancel import</button>
+      </div>
+    </div>)})()}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
       <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to select more · drag onto a section to move · Move / Edit / Cover on the tile"}</span></h3>
@@ -1125,7 +1237,7 @@ export default function Admin(){
             else if(mode==="select"&&(e as any).pointerType!=="mouse")togglePick(p,e)}}
           onDoubleClick={()=>{if(mode!=="edit")openModal(p)}}>
           <span className="tile-img">
-            <img src={p.url} alt={p.caption} loading="lazy" draggable={false}/>
+            <img src={p.url} alt={p.caption} loading="lazy" decoding="async" draggable={false}/>
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
             {mode!=="edit"&&<button type="button"
               className={"pick-badge"+(isSel?" on":"")}
@@ -1226,7 +1338,7 @@ export default function Admin(){
     </ul>}
   </section>
 
-  {mode==="select"&&<div className="bulk-bar">
+  {mode==="select"&&selected.size>0&&<div className="bulk-bar">
     <b>{selected.size} selected</b>
     <button className="btn-ghost"
       disabled={visible.length>0&&visible.every(p=>selected.has(p.id))}
@@ -1481,12 +1593,14 @@ export default function Admin(){
         <div className="rename-preview" aria-label="Rename preview">
           {renamePreview.length===0&&
             <p className="tool-note">No photos in this scope.</p>}
-          {renamePreview.map(({photo,next})=>(
+          {renamePreview.slice(0,60).map(({photo,next})=>(
             <div className="rename-row" key={photo.id}>
               <span className="old">{photo.caption||"Untitled"}</span>
               <span aria-hidden="true">→</span>
               <span className="new">{next||"(blank — skipped)"}</span>
             </div>))}
+          {renamePreview.length>60&&<p className="tool-note">
+            Showing first 60 of {renamePreview.length} — all of them rename.</p>}
         </div>
         <div className="modal-actions">
           <button className="btn-primary" disabled={busy||!renamePreview.length}

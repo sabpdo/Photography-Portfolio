@@ -857,3 +857,15 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .talk-page .bk-bottom-bar{max-width:none;border-top:0;
  letter-spacing:0;text-transform:none;font-size:12px;color:#fff}
 .talk-page .bk-bottom-bar a{border-bottom:0}
+
+/* Dec 28, 2026: showcase chapter list — the active title (whose photo
+   is showing) is bold and full-strength, the rest dimmed, and the
+   underline sits clear below its title. Inactive opacity had crept
+   up to .92 so nothing looked active, and the fixed 8px underline
+   offset at 1.02 line-height landed on the next title's letter tops,
+   reading as a line through that title on phones. */
+.bk-showcase-titles li{line-height:1.16}
+.bk-showcase-titles button{opacity:.58;padding:3px 0}
+.bk-showcase-titles button.on{opacity:1}
+.bk-showcase-titles button.on .bk-showcase-name{font-weight:600;
+ text-underline-offset:.19em;text-decoration-thickness:1.5px}

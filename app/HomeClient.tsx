@@ -666,8 +666,8 @@ export default function Home({initial=null}:{initial?:InitialContent}){
       <div>
         <h2>About</h2>
         <p>I&rsquo;m Sabrina, a software engineer and photographer in
-          New York. Most of my photos happen near water, waiting for
-          the light to do something.</p>
+          New York. I&rsquo;ve been photographing for as long as I can
+          remember, and I specialize in landscape photography.</p>
         <p className="bk-about-links"><a href="/contact">Contact</a>
           <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
       </div>

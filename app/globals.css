@@ -2682,3 +2682,128 @@ body.is-dragging .sec-card.drop-hover{outline:3px solid var(--gold,#C9A86A);
 .profile-preview-auto{align-items:flex-end;padding-bottom:14px}
 .profile-fields>.modal-actions:last-child{position:sticky;bottom:-28px;
  background:#FFFDF8;padding:14px 0 28px;margin-top:auto;z-index:1}
+
+/* ===== Dec 29 admin fixes: move scrim, search icon, list view,
+   edit modal on phones, change-profile-photo ===== */
+/* Search icon overlapped the placeholder: the generic field rule
+   (.admin2 input:not(...), padding 11px 14px) out-specified
+   .search-wrap .search. Stronger selector + icon above the field. */
+.admin2 .search-wrap>input.search:not([type="checkbox"]):not([type="radio"]):not([type="range"]){padding-left:42px}
+.admin2 .search-wrap>.ico{left:14px;z-index:1;width:17px;height:17px}
+/* Tile Move menu: tap anywhere outside to close (scrim sits under the
+   menu, over everything else, incl. the bulk bar). */
+.tile-move-scrim{position:fixed;inset:0;z-index:89;cursor:default;
+ background:transparent}
+.tile-move-menu{z-index:90}
+/* Grid/List toggle beside the photo count */
+.photos-head-row{display:flex;align-items:flex-start;justify-content:space-between;
+ gap:14px;flex-wrap:wrap;margin:0 0 14px}
+.photos-head-row .photos-head{margin:0;flex:1 1 280px;min-width:0}
+.view-mode-toggle{flex:0 0 auto}
+.view-mode-toggle .seg-btn{display:inline-flex;align-items:center;gap:7px}
+/* List view: sidebar-style rows, drag by the three-bar handle */
+.photo-list{display:flex;flex-direction:column;gap:8px;touch-action:pan-y}
+.photo-row{position:relative;display:flex;align-items:center;gap:12px;
+ padding:9px 12px 9px 6px;background:var(--paper);border:1px solid var(--line-soft);
+ border-radius:14px;cursor:grab;user-select:none;-webkit-user-select:none;
+ touch-action:pan-y;min-height:76px;box-sizing:border-box}
+.photo-row:hover{border-color:#C9B99B}
+.photo-row:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.photo-row.picked{outline:3px solid var(--gold);outline-offset:1px}
+.photo-row.is-hidden .row-thumb{opacity:.45;filter:grayscale(.6)}
+.photo-row.drag-slot{opacity:.35}
+.row-drag-handle{display:inline-flex;align-items:center;justify-content:center;
+ flex:0 0 auto;width:36px;min-height:52px;color:#B3A284;cursor:grab;
+ touch-action:none;border-radius:8px}
+.row-drag-handle .ico{width:20px;height:20px}
+.row-drag-handle:hover{color:var(--ink);background:#F3EAD8}
+.row-drag-handle:active{cursor:grabbing}
+.row-drag-handle.disabled{opacity:.35;cursor:not-allowed}
+body.is-dragging .row-drag-handle{cursor:grabbing}
+.row-order{flex:0 0 auto;min-width:26px;height:26px;padding:0 7px;border-radius:999px;
+ background:rgba(43,38,32,.85);color:#FAF6EF;font-size:13px;font-weight:600;
+ display:flex;align-items:center;justify-content:center}
+.row-thumb{flex:0 0 auto;width:84px;height:60px;object-fit:contain;
+ background:#F3EAD8;border-radius:8px;pointer-events:none}
+.row-meta{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:3px}
+.row-meta .cap-text{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-meta .cap-loc,.row-meta .cap-flag{white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.row-badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.row-badges:empty{display:none}
+.row-badges .row-badge{position:static}
+.row-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+ justify-content:flex-end;flex:0 1 auto}
+.row-actions button{display:inline-flex;align-items:center;gap:5px;
+ background:var(--cream);border:1px solid var(--line-soft);border-radius:999px;
+ padding:10px 14px;font:inherit;font-size:12.5px;font-weight:600;
+ color:var(--ink-soft);cursor:pointer;min-height:44px;white-space:nowrap}
+.row-actions button:hover{color:var(--ink);border-color:var(--ink)}
+.row-actions .tile-move{position:static;box-shadow:none}
+.photo-row .row-pick{position:relative;top:auto;right:auto;flex:0 0 auto;
+ width:44px;height:44px}
+.photo-row .row-pick::before{top:0;right:0}
+.select-mode .photo-row{cursor:pointer}
+@media (max-width:760px){
+ .photo-row{gap:8px;padding:8px 8px 8px 2px;flex-wrap:wrap}
+ .row-thumb{width:64px;height:48px}
+ .row-order{display:none}
+ .row-actions{order:5;flex:1 1 100%;justify-content:flex-start;
+  padding-left:44px}
+ .row-actions button{padding:9px 12px}
+}
+/* Edit modal: crop near the top (JSX order), Save always reachable.
+   On phones the photo shrinks so caption + crop are on screen first. */
+.edit-photo-modal .edit-save-bar{position:sticky;bottom:-28px;z-index:2;
+ background:#FFFDF8;padding:14px 0 28px;margin-top:4px}
+@media (max-width:760px){
+ .edit-photo-modal{max-height:94dvh}
+ .edit-photo-modal .modal-img{max-height:26dvh;width:100%}
+ .edit-photo-modal .modal-fields{padding:18px 18px 0;overflow:visible}
+ .edit-photo-modal .edit-save-bar{bottom:0;padding:12px 0 calc(14px + env(safe-area-inset-bottom))}
+ .edit-photo-modal .photo-crop-preview{max-height:210px}
+}
+/* Change profile photo: the photo itself is the control */
+.profile-photo-block{border-top:0;padding-top:0}
+.profile-change-row{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.profile-change-copy{flex:1 1 260px;min-width:0;display:flex;
+ flex-direction:column;gap:10px}
+.profile-change-target{position:relative;display:block;overflow:hidden;
+ padding:0;border:0;background:#EFE6D6;cursor:pointer;text-align:left}
+.profile-change-thumb{flex:0 0 auto;width:132px;height:132px;border-radius:12px}
+.profile-change-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+.profile-preview-figure.profile-change-target{width:100%;border-radius:6px}
+.profile-change-pill{position:absolute;left:8px;bottom:8px;z-index:1;
+ display:inline-flex;align-items:center;gap:6px;padding:7px 11px;
+ border-radius:999px;background:rgba(43,38,32,.85);color:#FAF6EF;
+ font-size:12px;font-weight:600;white-space:nowrap}
+.profile-change-pill .ico{width:13px;height:13px}
+.profile-change-target:hover .profile-change-pill,
+.profile-change-target:focus-visible .profile-change-pill{background:var(--ink)}
+.profile-change-target:focus-visible{outline:2px solid var(--gold);
+ outline-offset:2px}
+.profile-change-target.drop-over{outline:3px dashed var(--gold);
+ outline-offset:3px}
+@media (max-width:760px){
+ .profile-change-thumb{width:112px;height:112px}
+}
+/* Row checkbox: undo the tile badge's 60px corner hit-area padding */
+.photo-row .row-pick{width:44px;height:44px;padding:0;box-sizing:border-box;
+ align-items:center;justify-content:center}
+.photo-row .row-pick::before{top:0;right:0;width:44px;height:44px;
+ box-sizing:border-box}
+/* Change-photo pill must fit the small preview figure */
+.profile-change-pill{max-width:calc(100% - 12px);font-size:11.5px;
+ padding:6px 9px;left:6px;bottom:6px}
+@media (max-width:760px){
+ .edit-photo-modal .modal-img{max-height:21dvh}
+ .edit-photo-modal .photo-crop-preview{max-height:185px}
+}
+/* Row checkbox on cream: light circle, sits before the action row */
+.photo-row .row-pick::before{background:var(--paper);
+ border:1.5px solid var(--line);box-shadow:none}
+.photo-row .row-pick:hover::before{background:#F3EAD8}
+.photo-row .row-pick.on::before{background:var(--gold);border-color:var(--gold)}
+@media (max-width:760px){
+ .photo-row .row-pick{order:4;margin-left:auto}
+}

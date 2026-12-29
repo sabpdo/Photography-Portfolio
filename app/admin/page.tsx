@@ -54,6 +54,16 @@ const CropIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
  aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg>);
 const ChevDownIco=()=><Ico d="m6 9 6 6 6-6"/>;
 const MoveIco=()=><Ico d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>;
+const GridIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+ <rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/>
+ <rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>);
+const ListIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+ <path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.15" fill="currentColor" stroke="none"/>
+ <circle cx="4.5" cy="12" r="1.15" fill="currentColor" stroke="none"/>
+ <circle cx="4.5" cy="18" r="1.15" fill="currentColor" stroke="none"/></svg>);
+const UploadIco=()=><Ico d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M4 20h16"/>;
 const ExternalIco=()=><Ico d="M14 4h6v6M20 4l-9 9M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/>;
 const LockIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor"
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -223,6 +233,11 @@ export default function Admin(){
  const [mode,setMode]=useState<Mode>("normal");
  const [selected,setSelected]=useState<Set<string>>(new Set());
  const [query,setQuery]=useState(""); const [filter,setFilter]=useState("all"); const [sortBy,setSortBy]=useState("manual");
+ const [viewMode,setViewMode]=useState<"grid"|"list">("grid");
+ useEffect(()=>{try{if(localStorage.getItem("photoViewMode")==="list")setViewMode("list")}catch{}},[]);
+ const changeViewMode=(v:"grid"|"list")=>{setViewMode(v);
+   try{localStorage.setItem("photoViewMode",v)}catch{}};
+ const [profileDrop,setProfileDrop]=useState<"about"|"profile"|null>(null);
  const [draftSecs,setDraftSecs]=useState<string[]|null>(null);
  const [draftPhotos,setDraftPhotos]=useState<Record<string,string[]>|null>(null);
  const [drag,setDrag]=useState<{kind:string;id:string;ids:string[];x:number;y:number;w:number;h:number;img:string;title:string}|null>(null);
@@ -262,7 +277,16 @@ export default function Admin(){
  const [dupeSizes,setDupeSizes]=useState<Record<string,string>>({});
  const [dupeChecking,setDupeChecking]=useState(false);
  const [dropTarget,setDropTarget]=useState<string|null>(null);
- const [moveMenu,setMoveMenu]=useState<{id:string;caption:string;x:number;y:number}|null>(null);
+ const [moveMenu,setMoveMenu]=useState<{id:string;caption:string;x:number;y:number;anchorTop:number}|null>(null);
+ const moveMenuOpenedAt=useRef(0);
+ // Toggle so tapping Move again closes it; the scrim below also closes
+ // on any outside tap, which is the obvious way out Sabrina asked for.
+ const toggleMoveMenu=(photo:Photo,el:HTMLElement)=>{
+   if(moveMenu?.id===photo.id){setMoveMenu(null);return}
+   const r=el.getBoundingClientRect();
+   moveMenuOpenedAt.current=Date.now();
+   setMoveMenu({id:photo.id,caption:photo.caption||"Untitled",
+     x:r.left,y:r.bottom+6,anchorTop:r.top})};
  const [focusId,setFocusId]=useState<string|null>(null);
  const selRef=useRef(sel); selRef.current=sel;
  const ghostRef=useRef<HTMLDivElement>(null);
@@ -296,6 +320,7 @@ export default function Admin(){
  // under it (scrolling inside the menu itself stays), on resize, Esc.
  useEffect(()=>{if(!moveMenu)return;
    const onScroll=(e:Event)=>{
+     if(Date.now()-moveMenuOpenedAt.current<450)return;
      if((e.target as HTMLElement)?.closest?.(".tile-move-menu"))return;
      setMoveMenu(null)};
    const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoveMenu(null)};
@@ -481,11 +506,12 @@ export default function Admin(){
    if(changed){offerMoveUndo(snap,`Moved photo to ${listTitle(target)}`);
      say(`Moved to ${listTitle(target)}`)}}
  function startDrag(kind:string,id:string,img:string,title:string,e:React.PointerEvent,
-   opts?:{handle?:boolean;rectEl?:HTMLElement|null}){
+   opts?:{handle?:boolean;rectEl?:HTMLElement|null;ghostW?:number;ghostH?:number}){
    if(e.pointerType==="mouse"&&e.button!==0)return;
    const el=opts?.rectEl||(e.currentTarget as HTMLElement);
    const r=el.getBoundingClientRect();
-   const grabX=e.clientX-r.left,grabY=e.clientY-r.top;
+   const ghostW=opts?.ghostW??r.width;
+   const grabX=Math.min(e.clientX-r.left,Math.max(24,ghostW-24)),grabY=e.clientY-r.top;
    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
    // Dragging a selected photo drags the whole selection with it.
    const ids=kind==="photo"&&selected.has(id)&&selected.size>1
@@ -566,8 +592,8 @@ export default function Admin(){
      requestAnimationFrame(()=>requestAnimationFrame(()=>{
        if(st.active)captureRects()}));
      document.body.classList.add("is-dragging");
-     setDrag({kind,id,ids,x:st.cx,y:st.cy,w:r.width,
-       h:kind==="photo"?r.width*0.82:r.height,img,
+     setDrag({kind,id,ids,x:st.cx,y:st.cy,w:ghostW,
+       h:opts?.ghostH??(kind==="photo"?r.width*0.82:r.height),img,
        title:ids.length>1?`${ids.length} photos`:title});
      lastTick=0;tiltNow=1.5;st.raf=requestAnimationFrame(tick)};
    if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),160);
@@ -622,8 +648,11 @@ export default function Admin(){
        if(ev.clientX>b.left-12&&ev.clientX<b.right+12&&
           ev.clientY>b.top-12&&ev.clientY<b.bottom+12){
          const cx=b.left+b.width/2,cy=b.top+b.height/2;
-         const past=(ev.clientX>pvx&&ev.clientX>cx)||(ev.clientX<pvx&&ev.clientX<cx)||
-           (ev.clientY>pvy&&ev.clientY>cy)||(ev.clientY<pvy&&ev.clientY<cy);
+         const wide=b.width>b.height*3; // list row: vertical crossing only
+         const past=wide
+           ?((ev.clientY>pvy&&ev.clientY>cy)||(ev.clientY<pvy&&ev.clientY<cy))
+           :((ev.clientX>pvx&&ev.clientX>cx)||(ev.clientX<pvx&&ev.clientX<cx)||
+             (ev.clientY>pvy&&ev.clientY>cy)||(ev.clientY<pvy&&ev.clientY<cy));
          if(!past)return;
          const now=performance.now();
          if(now-st.lastSwap<70)return;
@@ -1074,6 +1103,33 @@ export default function Admin(){
      mSec===POOL_ID&&modal.sectionId?`Moved to the ${POOL_TITLE} — off the site`:"Caption saved");
    if(d)setModal(null)}
 
+ /* Move / Edit / Crop / Cover for one photo. Shown in normal AND select
+    mode: tapping a tile used to enter select mode and the Edit button
+    vanished, so there was no obvious way to edit that photo. */
+ const renderPhotoActions=(photo:Photo,variant:"tile"|"row")=>(
+  <span className={variant==="tile"?"tile-bar":"row-actions"}>
+   <button type="button" className="tile-move"
+     aria-label={`Move photo ${photo.caption||"Untitled"} to another section`}
+     aria-haspopup="menu" aria-expanded={moveMenu?.id===photo.id}
+     onPointerDown={e=>e.stopPropagation()}
+     onClick={e=>{e.stopPropagation();
+       toggleMoveMenu(photo,e.currentTarget as HTMLElement)}}>Move</button>
+   <button type="button" aria-label={`Edit ${photo.caption||"photo"}`}
+     onPointerDown={e=>e.stopPropagation()}
+     onClick={e=>{e.stopPropagation();openModal(photo)}}>
+     <PencilIco/> Edit</button>
+   <button type="button" aria-label={`Adjust crop for ${photo.caption||"photo"}`}
+     onPointerDown={e=>e.stopPropagation()}
+     onClick={e=>{e.stopPropagation();openModal(photo,true)}}>
+     <CropIco/> Crop</button>
+   {!isPool&&photo.id!==coverId&&<button type="button"
+     aria-label={`Set ${photo.caption||"photo"} as section cover`}
+     onPointerDown={e=>e.stopPropagation()}
+     onClick={async e=>{e.stopPropagation();
+       await act("setCover",{id:photo.id,sectionId:sel},"Set as section cover")}}>
+     <StarIco/> Cover</button>}
+  </span>);
+
  /* ---------- About / profile settings ---------- */
  function openProfile(){
    setProfileDraft(normalizeProfile(data?.profile??DEFAULT_PROFILE));
@@ -1099,6 +1155,22 @@ export default function Admin(){
      say("Image uploaded — press Save profile to publish it");
    }catch(e){say(e instanceof Error?e.message:"Upload failed. Please retry.")}
    setProfileUploading("")}
+ const isDefaultProfileImage=
+   profileDraft.profileImageUrl===DEFAULT_PROFILE.profileImageUrl&&
+   !profileDraft.profileImagePhotoId;
+ // Empty profileImageUrl falls back to the embedded default in
+ // normalizeProfile, so "revert" must set the default explicitly or the
+ // preview would show /headshot.svg while the site kept the default.
+ const revertProfileImage=()=>patchProfile({
+   profileImageUrl:DEFAULT_PROFILE.profileImageUrl,
+   profileImagePhotoId:"",profileCrop:DEFAULT_PROFILE.profileCrop});
+ const dropProfileImage=(target:"about"|"profile")=>(e:React.DragEvent)=>{
+   e.preventDefault();setProfileDrop(null);
+   const f=Array.from(e.dataTransfer.files).find(x=>x.type.startsWith("image/"));
+   if(!f){say("Drop an image file to change the photo");return}
+   profileUploadFor.current=target;void uploadProfileImage(f)};
+ const dragProfileImage=(target:"about"|"profile")=>(e:React.DragEvent)=>{
+   e.preventDefault();setProfileDrop(target)};
  async function saveProfile(){
    const d=await act("updateProfile",
      {profile:normalizeProfile(profileDraft)},"About / profile saved");
@@ -1491,13 +1563,108 @@ export default function Admin(){
       </div>
     </div>)})()}
 
-    <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" drag across photos to select many · shift-click for a range · drag selected photos to move them together":" drag a checkbox across photos to select many · drag selected photos onto a section to move them · Move / Edit / Crop / Cover on the tile"}</span></h3>
+    <div className="photos-head-row">
+     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
+      <span>{viewMode==="list"
+        ?" drag rows by the three-bar handle to reorder · Edit on each row"
+        :mode==="edit"?" drag to rearrange":mode==="select"?" drag across photos to select many · shift-click for a range · drag selected photos to move them together · Move / Edit / Crop stay on the tile":" drag a checkbox across photos to select many · drag selected photos onto a section to move them · Move / Edit / Crop / Cover on the tile"}</span></h3>
+     <span className="segmented view-mode-toggle" role="group" aria-label="Photo view">
+       <button type="button" className={"seg-btn"+(viewMode==="grid"?" on":"")}
+         aria-pressed={viewMode==="grid"} onClick={()=>changeViewMode("grid")}>
+         <GridIco/> Grid</button>
+       <button type="button" className={"seg-btn"+(viewMode==="list"?" on":"")}
+         aria-pressed={viewMode==="list"} onClick={()=>changeViewMode("list")}>
+         <ListIco/> List</button>
+     </span>
+    </div>
     {visible.length===0&&(secPhotos(sel).length===0
       ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
         <button className="btn-ghost" onClick={()=>{setQuery("");setFilter("all")}}>Clear search &amp; filter</button></p>)}
-    <div className="photo-grid" onPointerUp={()=>paint.current=null}>
+    {viewMode==="list"&&visible.length>0&&(()=>{
+      const listDraggable=mode==="edit"||
+        (sortBy==="manual"&&filter==="all"&&!query.trim());
+      return <>
+      {!listDraggable&&<div className="sort-note" role="status">
+        <span>Drag-to-reorder in List view works in <b>manual order</b> with
+          no search or filter, so the order you drag is the order that saves.</span>
+        <button className="btn-ghost" onClick={()=>{setSortBy("manual");
+          setFilter("all");setQuery("")}}>Clear search, filter and sort</button>
+      </div>}
+      <div className="photo-list" onPointerUp={()=>paint.current=null}>
+      {visible.map((p,idx)=>{
+        const isSel=selected.has(p.id);
+        return (
+        <div key={p.id} data-photo-id={p.id}
+          ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
+          tabIndex={0} role="button"
+          aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
+          aria-pressed={isSel}
+          className={"photo-row"+(isSel?" picked":"")+
+            (drag?.ids.includes(p.id)?" drag-slot":"")+
+            (p.hidden&&!isPool?" is-hidden":"")}
+          onFocus={()=>setFocusId(p.id)}
+          onPointerDown={e=>{
+            pickDown.current={id:p.id,wasSelected:isSel};
+            if(mode==="select"&&!isSel)startPaint(p,e);
+            else if(listDraggable)startDrag("photo",p.id,p.url,p.caption,e,
+              {ghostW:280,ghostH:150})}}
+          onPointerEnter={()=>{if(mode==="select")paintPick(p)}}
+          onKeyDown={e=>{if(mode!=="edit"){if(e.key==="Enter"||e.key===" "){e.preventDefault();
+              togglePick(p);if(mode==="normal")setMode("select")}return}
+            if(!draftPhotos)return;
+            const list=draftPhotos[sel]||[];const i=list.indexOf(p.id);
+            if((e.key==="ArrowUp"||e.key==="ArrowLeft")&&i>0){e.preventDefault();moveDraft("photo",p.id,i-1)}
+            if((e.key==="ArrowDown"||e.key==="ArrowRight")&&i<list.length-1){e.preventDefault();moveDraft("photo",p.id,i+1)}}}
+          onClick={e=>{
+            if(Date.now()-suppressClick.current<250)return;
+            if(mode==="normal"){togglePick(p,e);setMode("select")}
+            else if(mode==="select"&&pickDown.current?.id===p.id&&
+              pickDown.current.wasSelected)togglePick(p,e);
+            pickDown.current=null}}
+          onDoubleClick={()=>{if(mode!=="edit")openModal(p)}}>
+          <span className={"row-drag-handle"+(listDraggable?"":" disabled")}
+            aria-hidden="true"
+            title={listDraggable?"Drag to reorder":"Clear search, filter and sort to drag"}
+            onPointerDown={e=>{e.stopPropagation();
+              if(!listDraggable){say("Clear search, filter and sort to drag rows into order");return}
+              startDrag("photo",p.id,p.url,p.caption,e,
+                {handle:true,ghostW:280,ghostH:150,
+                 rectEl:(e.currentTarget as HTMLElement)
+                   .closest(".photo-row") as HTMLElement|null})}}><BarsIco/></span>
+          <span className="row-order" aria-hidden="true">{idx+1}</span>
+          <img className="row-thumb" src={p.url} alt="" loading="lazy"
+            decoding="async" draggable={false}
+            style={{...cropImgStyle(p),
+              objectFit:isDefaultCrop(photoCrop(p))?"contain":"cover"} as React.CSSProperties}/>
+          <span className="row-meta">
+            <span className="cap-text">{p.caption||"No title"}</span>
+            {p.location
+              ?<small className="cap-loc">{p.location}</small>
+              :<small className="cap-flag">Missing location</small>}
+            <span className="row-badges">
+              {p.favorite&&<span className="fav-badge row-badge">{heart(true)}</span>}
+              {p.id===coverId&&mode!=="edit"&&<span className="cover-badge row-badge"><StarIco filled/> Cover</span>}
+              {isPool&&mode!=="edit"
+                ?<span className="hidden-badge pool-badge row-badge"><LockIco/> Private</span>
+                :p.hidden&&<span className="hidden-badge row-badge">Hidden</span>}
+              {metaIssues.has(p.id)&&<span className="meta-badge row-badge">
+                {(metaIssues.get(p.id)||[]).join(" · ")}</span>}
+            </span>
+          </span>
+          {mode!=="edit"&&renderPhotoActions(p,"row")}
+          {mode!=="edit"&&<button type="button"
+            className={"pick-badge row-pick"+(isSel?" on":"")}
+            aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
+            aria-pressed={isSel}
+            onPointerDown={e=>{e.stopPropagation();startPaint(p,e)}}
+            onClick={e=>{e.stopPropagation();
+              if((e as any).detail===0){togglePick(p,e);
+                if(mode==="normal")setMode("select")}}}>{isSel?<CheckIco/>:""}</button>}
+        </div>)})}
+      </div>
+      </>})()}
+    {viewMode==="grid"&&<div className="photo-grid" onPointerUp={()=>paint.current=null}>
       {visible.map((p,idx)=>{
         const isSel=selected.has(p.id);
         return (
@@ -1557,24 +1724,7 @@ export default function Admin(){
               title="Copy photo (paste into a section or the pool)"
               onPointerDown={e=>e.stopPropagation()}
               onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>}
-            {mode==="normal"&&<span className="tile-bar">
-              <button type="button" className="tile-move"
-                aria-label={`Move photo ${p.caption||"Untitled"} to another section`}
-                onPointerDown={e=>e.stopPropagation()}
-                onClick={e=>{e.stopPropagation();const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
-                  setMoveMenu({id:p.id,caption:p.caption||"Untitled",x:r.left,y:r.bottom+6})}}>Move</button>
-              <button type="button" aria-label={`Edit ${p.caption||"photo"}`}
-                onPointerDown={e=>e.stopPropagation()}
-                onClick={e=>{e.stopPropagation();openModal(p)}}>Edit</button>
-              <button type="button" aria-label={`Adjust crop for ${p.caption||"photo"}`}
-                onPointerDown={e=>e.stopPropagation()}
-                onClick={e=>{e.stopPropagation();openModal(p,true)}}><CropIco/> Crop</button>
-              {!isPool&&p.id!==coverId&&<button type="button"
-                aria-label={`Set ${p.caption||"photo"} as section cover`}
-                onPointerDown={e=>e.stopPropagation()}
-                onClick={async e=>{e.stopPropagation();
-                  await act("setCover",{id:p.id,sectionId:sel},"Set as section cover")}}><StarIco/> Cover</button>}
-            </span>}
+            {mode!=="edit"&&renderPhotoActions(p,"tile")}
             {mode==="normal"&&<button type="button" className="tile-delete"
               aria-label={`Delete photo ${p.caption||"Untitled"}`}
               title="Delete photo"
@@ -1590,7 +1740,7 @@ export default function Admin(){
               {(metaIssues.get(p.id)||[]).join(", ")}</small>}
           </figcaption>
         </figure>)})}
-    </div>
+    </div>}
     </>}
    </main>
   </div>
@@ -1676,6 +1826,9 @@ export default function Admin(){
             </button>)})}
         </span></>}
     </span>
+    {selected.size===1&&<button className="btn-ghost"
+      onClick={()=>{const one=selPhotos[0];if(one)openModal(one)}}>
+      <PencilIco/> Edit / crop</button>}
     <button className="btn-ghost" disabled={!selected.size} onClick={()=>setBulkEdit(true)}><PencilIco/> Caption / location</button>
     <button className="btn-ghost" disabled={!selected.size}
       onClick={()=>{setRenameScope("selected");setRenameBatchOpen(true)}}>
@@ -1697,15 +1850,24 @@ export default function Admin(){
       onClick={()=>deletePhotos(selPhotos)}><TrashIco/> Delete</button>
   </div>}
 
-  {moveMenu&&<div className="tile-move-menu" role="menu" aria-label={`Move ${moveMenu.caption} to`}
-    style={{left:Math.max(8,Math.min(moveMenu.x,innerWidth-240)),
-      top:Math.max(12,Math.min(moveMenu.y,innerHeight-180)),
-      maxHeight:`calc(100dvh - ${Math.max(12,Math.min(moveMenu.y,innerHeight-180))+12}px)`}}>
-    <p>Move “{moveMenu.caption}” to</p>
-    {[{id:POOL_ID,title:POOL_TITLE},...secs].filter(x=>x.id!==sel).map(x=>(
-      <button key={x.id} role="menuitem" onClick={()=>{const id=moveMenu.id;setMoveMenu(null);movePhotoTo(id,x.id)}}>{x.title}</button>))}
-    <button className="move-menu-cancel" onClick={()=>setMoveMenu(null)}>Cancel</button>
-  </div>}
+  {moveMenu&&<>
+    <span className="tile-move-scrim" aria-hidden="true"
+      onClick={()=>setMoveMenu(null)}
+      onContextMenu={e=>{e.preventDefault();setMoveMenu(null)}}/>
+    {(()=>{const menuH=Math.min(360,innerHeight-24);
+      const below=innerHeight-moveMenu.y;
+      const top=below>=220?moveMenu.y
+        :Math.max(12,Math.min(moveMenu.anchorTop-menuH-6,innerHeight-menuH-12));
+      return <div className="tile-move-menu" role="menu"
+      aria-label={`Move ${moveMenu.caption} to`}
+      style={{left:Math.max(8,Math.min(moveMenu.x,innerWidth-240)),top,
+        maxHeight:`calc(100dvh - ${top+12}px)`}}>
+      <p>Move “{moveMenu.caption}” to</p>
+      {[{id:POOL_ID,title:POOL_TITLE},...secs].filter(x=>x.id!==sel).map(x=>(
+        <button key={x.id} role="menuitem" onClick={()=>{const id=moveMenu.id;setMoveMenu(null);movePhotoTo(id,x.id)}}>{x.title}</button>))}
+      <button className="move-menu-cancel" onClick={()=>setMoveMenu(null)}>Cancel</button>
+    </div>})()}
+  </>}
   {drag&&<div ref={ghostRef} className="drag-ghost" aria-hidden="true"
     style={{left:0,top:0,width:drag.w,
       transform:`translate3d(${drag.x}px,${drag.y}px,0) rotate(1.5deg) scale(1.04)`}}>
@@ -1714,34 +1876,17 @@ export default function Admin(){
     <span>{drag.title}</span></div>}
 
   {modal&&<div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModal(null)}}>
-    <div className="photo-modal" role="dialog" aria-modal="true" aria-label="Edit photo">
+    <div className="photo-modal edit-photo-modal" role="dialog" aria-modal="true" aria-label="Edit photo">
       <button className="modal-x" aria-label="Close" onClick={()=>setModal(null)}><CloseIco/></button>
       <img className="modal-img" src={modal.url} alt={modal.caption}/>
       <div className="modal-fields">
-        <label>Caption<input autoFocus value={mCap} onChange={e=>setMCap(e.target.value)}
+        <h3>Edit photo</h3>
+        <label>Caption<input
+          autoFocus={typeof window!=="undefined"&&matchMedia("(pointer:fine)").matches}
+          value={mCap} onChange={e=>setMCap(e.target.value)}
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
         <label>Location<LocationInput value={mLoc} options={locationOptions}
           onChange={setMLoc} onEnter={saveModal}/></label>
-        <div className="field-label" id="modal-section-label">Section</div>
-        <div className="sec-chips" role="radiogroup" aria-labelledby="modal-section-label">
-          <button role="radio" aria-checked={mSec===POOL_ID}
-            className={"sec-chip pool-chip"+(mSec===POOL_ID?" on":"")} onClick={()=>setMSec(POOL_ID)}>
-            <span className="move-thumb-empty pool-thumb"><LockIco/></span>
-            <span>{POOL_TITLE}</span><small>{poolPhotos.length}</small>
-            {mSec===POOL_ID&&<CheckIco/>}
-          </button>
-          {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
-            <button key={sec.id} role="radio" aria-checked={mSec===sec.id}
-              className={"sec-chip"+(mSec===sec.id?" on":"")} onClick={()=>setMSec(sec.id)}>
-              {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
-              <span>{sec.title}{sec.hidden?" (hidden)":""}</span><small>{ps.length}</small>
-              {mSec===sec.id&&<CheckIco/>}
-            </button>)})}
-        </div>
-        <div className="modal-toggles">
-          <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Favorite</button>
-          <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?<><EyeOffIco/> Hidden from site</>:<><EyeIco/> Visible on site</>}</button>
-        </div>
         <div className="photo-crop-block">
           <div className="photo-crop-head">
             <span className="field-label">Crop</span>
@@ -1763,7 +1908,27 @@ export default function Admin(){
                 Math.abs(mCrop.zoom-saved.zoom)>.001
                 ?" Unsaved crop change.":""})()}</p>
         </div>
-        <div className="modal-actions">
+        <div className="field-label" id="modal-section-label">Section</div>
+        <div className="sec-chips" role="radiogroup" aria-labelledby="modal-section-label">
+          <button role="radio" aria-checked={mSec===POOL_ID}
+            className={"sec-chip pool-chip"+(mSec===POOL_ID?" on":"")} onClick={()=>setMSec(POOL_ID)}>
+            <span className="move-thumb-empty pool-thumb"><LockIco/></span>
+            <span>{POOL_TITLE}</span><small>{poolPhotos.length}</small>
+            {mSec===POOL_ID&&<CheckIco/>}
+          </button>
+          {secs.map(sec=>{const ps=secPhotos(sec.id);const cover=ps.find(x=>!x.hidden)||ps[0];return (
+            <button key={sec.id} role="radio" aria-checked={mSec===sec.id}
+              className={"sec-chip"+(mSec===sec.id?" on":"")} onClick={()=>setMSec(sec.id)}>
+              {cover?<img src={cover.url} alt=""/>:<span className="move-thumb-empty"><CoverIco/></span>}
+              <span>{sec.title}{sec.hidden?" (hidden)":""}</span><small>{ps.length}</small>
+              {mSec===sec.id&&<CheckIco/>}
+            </button>)})}
+        </div>
+        <div className="modal-toggles">
+          <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Favorite</button>
+          <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?<><EyeOffIco/> Hidden from site</>:<><EyeIco/> Visible on site</>}</button>
+        </div>
+        <div className="modal-actions edit-save-bar">
           <button className="btn-primary" onClick={saveModal} disabled={busy}>{busy?"Saving…":"Save"}</button>
           <button className="btn-ghost" onClick={()=>setModal(null)}>Cancel</button>
         </div>
@@ -2022,22 +2187,83 @@ export default function Admin(){
               <p className="profile-preview-links"><span>Contact</span>
                 <span>{instagramHandle(profileDraft.instagramUrl)}</span></p>
             </div>
-            <span className="profile-preview-figure">
-              <img src={profileDraft.profileImageUrl||"/headshot.svg"}
+            <button type="button"
+              className={"profile-preview-figure profile-change-target"+
+                (profileDrop==="profile"?" drop-over":"")}
+              aria-label="Change profile photo"
+              title="Click to upload a new profile photo, or drop an image here"
+              onClick={()=>{profileUploadFor.current="profile";
+                profileFileRef.current?.click()}}
+              onDragOver={dragProfileImage("profile")}
+              onDragLeave={()=>setProfileDrop(null)}
+              onDrop={dropProfileImage("profile")}>
+              <img src={profileDraft.profileImageUrl||DEFAULT_PROFILE.profileImageUrl}
                 alt={profileDraft.name}
-                style={profileDraft.profileImageUrl?{
+                style={{
                   objectPosition:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`,
                   transform:`scale(${profileDraft.profileCrop.zoom})`,
-                  transformOrigin:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`}
-                 :undefined}/>
-            </span>
+                  transformOrigin:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`}}/>
+              <span className="profile-change-pill"><PencilIco/> Change</span>
+            </button>
           </div>
         </div>
         <p className="photo-crop-note">This is how the About section will
-          look. Nothing changes on the site until you press Save profile.</p>
+          look. Click the profile photo in the preview (or drop an image
+          on it) to change it. Nothing changes on the site until you
+          press Save profile.</p>
       </div>
       <div className="modal-fields profile-fields">
         <h3>About / profile</h3>
+        <div className="profile-image-block profile-photo-block">
+          <span className="field-label">Profile photo</span>
+          <div className="profile-change-row">
+            <button type="button"
+              className={"profile-change-thumb profile-change-target"+
+                (profileDrop==="profile"?" drop-over":"")}
+              aria-label="Change profile photo"
+              title="Click to upload a new profile photo, or drop an image here"
+              onClick={()=>{profileUploadFor.current="profile";
+                profileFileRef.current?.click()}}
+              onDragOver={dragProfileImage("profile")}
+              onDragLeave={()=>setProfileDrop(null)}
+              onDrop={dropProfileImage("profile")}>
+              <img src={profileDraft.profileImageUrl||DEFAULT_PROFILE.profileImageUrl}
+                alt=""
+                style={{
+                  objectPosition:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`,
+                  transform:`scale(${profileDraft.profileCrop.zoom})`,
+                  transformOrigin:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`}}/>
+              <span className="profile-change-pill"><PencilIco/> Change</span>
+            </button>
+            <div className="profile-change-copy">
+              <p className="photo-crop-note">{isDefaultProfileImage
+                ?"Using the default profile photo, also shown on Contact. Click it, drop an image on it, or pick one below to change it."
+                :profileDraft.profileImagePhotoId
+                  ?"Using a photo from your sections, also shown on Contact. If it is hidden or moved to the private pool, the default profile photo returns."
+                  :"Using an uploaded image, also shown on Contact. It is not added to any section."}</p>
+              <div className="modal-actions">
+                <button type="button" className="btn-primary"
+                  disabled={!!profileUploading}
+                  onClick={()=>{profileUploadFor.current="profile";
+                    profileFileRef.current?.click()}}>
+                  <UploadIco/> {profileUploading==="profile"?"Uploading…":"Upload new photo"}</button>
+                <button type="button" className="btn-ghost"
+                  onClick={()=>{setPickerQuery("");setPickerFor("profile")}}>
+                  Choose from photos</button>
+                {!isDefaultProfileImage&&
+                  <button type="button" className="btn-ghost"
+                    onClick={revertProfileImage}>
+                    Use default photo</button>}
+              </div>
+            </div>
+          </div>
+          {profileDraft.profileImageUrl&&
+            <FocalCrop url={profileDraft.profileImageUrl}
+              value={profileDraft.profileCrop}
+              onChange={c=>patchProfile({profileCrop:c})}
+              label="Profile photo crop focal point"/>}
+        </div>
+
         <label>Name<input value={profileDraft.name}
           onChange={e=>patchProfile({name:e.target.value})}/></label>
         <label>Title (optional, shown under About)
@@ -2080,35 +2306,6 @@ export default function Admin(){
               value={profileDraft.aboutCrop}
               onChange={c=>patchProfile({aboutCrop:c})}
               label="About background crop focal point"/>}
-        </div>
-
-        <div className="profile-image-block">
-          <span className="field-label">Profile photo</span>
-          <p className="photo-crop-note">{profileDraft.profileImageUrl
-            ?profileDraft.profileImagePhotoId
-              ?"Using a photo from your sections, also shown on Contact. If it is hidden or moved to the private pool, the current profile image returns."
-              :"Using an uploaded image, also shown on Contact. It is not added to any section."
-            :"Using the current profile image."}</p>
-          <div className="modal-actions">
-            <button type="button" className="btn-ghost"
-              onClick={()=>{setPickerQuery("");setPickerFor("profile")}}>
-              Choose from photos</button>
-            <button type="button" className="btn-ghost"
-              disabled={!!profileUploading}
-              onClick={()=>{profileUploadFor.current="profile";
-                profileFileRef.current?.click()}}>
-              {profileUploading==="profile"?"Uploading…":"Upload image"}</button>
-            {profileDraft.profileImageUrl&&
-              <button type="button" className="btn-ghost"
-                onClick={()=>patchProfile({profileImageUrl:"",
-                  profileImagePhotoId:"",profileCrop:DEFAULT_CROP})}>
-                Use current image</button>}
-          </div>
-          {profileDraft.profileImageUrl&&
-            <FocalCrop url={profileDraft.profileImageUrl}
-              value={profileDraft.profileCrop}
-              onChange={c=>patchProfile({profileCrop:c})}
-              label="Profile photo crop focal point"/>}
         </div>
 
         <input ref={profileFileRef} type="file" accept="image/*" hidden

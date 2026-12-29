@@ -6,6 +6,6 @@ export const contentType = "image/jpeg";
 
 export default function Image() {
   return new Response(Buffer.from(OG_IMAGE_JPEG_BASE64, "base64"), {
-    headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=31536000, immutable" },
+    headers: { "content-type": "image/jpeg", "cache-control": "public, max-age=86400, stale-while-revalidate=604800" },
   });
 }

@@ -8,10 +8,12 @@
 import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 import type {Photo,Section} from "./pool";
 import {THEME_SECTIONS,THEME_ASSIGN,PLACE_OVERRIDES} from "./themes";
+import {DEFAULT_PROFILE,normalizeProfile} from "./profile";
+import type {Profile} from "./profile";
 
 export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
 export type Seed={sections:Section[];photos:Photo[]};
-export type Content={configured:boolean;sections:Section[];photos:Photo[]};
+export type Content={configured:boolean;sections:Section[];photos:Photo[];profile:Profile};
 
 // Name renames (Dec 29, 2026), applied to chapter titles and photo
 // captions wherever they are seeded or stored. Ids never change, so
@@ -25,19 +27,53 @@ export async function ensureSchema(s:Sql){
  await s`CREATE TABLE IF NOT EXISTS sabrina_photo_photos(id text primary key,section_id text,url text,caption text,location text,date text,sort int)`;
  await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS favorite boolean DEFAULT false`;
  await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+ // Per-photo non-destructive crop (focal point + zoom), additive only.
+ await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS crop_x double precision DEFAULT 50`;
+ await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS crop_y double precision DEFAULT 50`;
+ await s`ALTER TABLE sabrina_photo_photos ADD COLUMN IF NOT EXISTS crop_zoom double precision DEFAULT 1`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_x double precision DEFAULT 50`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_y double precision DEFAULT 50`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS cover_zoom double precision DEFAULT 1`;
  await s`ALTER TABLE sabrina_photo_sections ADD COLUMN IF NOT EXISTS hidden boolean DEFAULT false`;
+ await s`CREATE TABLE IF NOT EXISTS sabrina_photo_settings(key text primary key,value text)`;
  await s`CREATE TABLE IF NOT EXISTS sabrina_photo_inquiries(id text primary key,kind text,name text,email text,topic text,message text,photo_id text,photo_caption text,print_size text,created_at timestamptz DEFAULT now())`;
 }
 
 const mapPhoto=(p:any):Photo=>({id:p.id,sectionId:toSectionId(p.section_id),url:p.url,
  caption:p.caption,location:p.location,date:p.date,sort:p.sort,
- favorite:!!p.favorite,hidden:!!p.hidden});
+ favorite:!!p.favorite,hidden:!!p.hidden,
+ cropX:p.crop_x??50,cropY:p.crop_y??50,cropZoom:p.crop_zoom??1});
+const clampCropVal=(v:any,lo:number,hi:number,fallback:number)=>{
+ const n=Number(v);return Number.isFinite(n)?Math.min(hi,Math.max(lo,n)):fallback};
+const cropOf=(p:any)=>({x:clampCropVal(p?.cropX??p?.x,0,100,50),
+ y:clampCropVal(p?.cropY??p?.y,0,100,50),
+ zoom:clampCropVal(p?.cropZoom??p?.zoom,1,2.5,1)});
 const mapSection=(x:any):Section=>({id:x.id,title:x.title,subtitle:x.subtitle,sort:x.sort,
  coverX:x.cover_x??50,coverY:x.cover_y??50,coverZoom:x.cover_zoom??1,
  hidden:!!x.hidden});
+
+async function readProfile(s:Sql):Promise<Profile>{
+ try{
+  const rows=await s`SELECT value FROM sabrina_photo_settings WHERE key='profile'`;
+  if(rows.length)return normalizeProfile(JSON.parse(rows[0].value||"{}"));
+ }catch{/* settings table not created yet: defaults */}
+ return {...DEFAULT_PROFILE}}
+// A picked existing photo resolves by id at read time: if it has since
+// been pooled, hidden, or deleted, the public About falls back to its
+// automatic image instead of leaking a private photo. Admin keeps the
+// URL snapshot so the editor can still show what was picked.
+function resolveProfile(profile:Profile,photos:Photo[],sections:Section[],
+ includePrivate:boolean):Profile{
+ const out={...profile};
+ const pubIds=new Set(sections.filter(x=>!x.hidden).map(x=>x.id));
+ const resolve=(photoId:string,url:string)=>{
+  if(!photoId)return url;
+  const ph=photos.find(x=>x.id===photoId);
+  if(ph&&ph.sectionId&&!ph.hidden&&pubIds.has(ph.sectionId))return ph.url;
+  return includePrivate?url:""};
+ out.aboutImageUrl=resolve(out.aboutImagePhotoId,out.aboutImageUrl);
+ out.profileImageUrl=resolve(out.profileImagePhotoId,out.profileImageUrl);
+ return out}
 
 export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promise<Content>{
  let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
@@ -91,8 +127,9 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    const allSections=seedSections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
    const sections=includePrivate?allSections:publicSections(allSections);
-   const photos=seedPhotos.map(p=>({...p,sectionId:toSectionId(p.sectionId)}));
-   return {configured:true,sections,
+   const photos=seedPhotos.map(p=>({...p,sectionId:toSectionId(p.sectionId),
+     cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
+   return {configured:true,sections,profile:{...DEFAULT_PROFILE},
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  }
  // Sabrina's Dec 28, 2026 metadata corrections. Exact-id, idempotent:
@@ -157,7 +194,9 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    .map(x=>includePrivate?x:{...x,subtitle:""});
  const sections=includePrivate?allSections:publicSections(allSections);
  const photos=ph.map(mapPhoto);
- return {configured:true,sections,
+ const profile=resolveProfile(await readProfile(s),photos,allSections,
+   includePrivate);
+ return {configured:true,sections,profile,
    photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
 }
 
@@ -201,11 +240,19 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
    const sort=p.sort??await nextSort(s,sid);
    // ON CONFLICT DO NOTHING: the admin upload flow retries with the same
    // photo id, so a retry after a lost response can't duplicate or crash.
-   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden) VALUES(${p.id},${sid},${p.url},${p.caption||""},${p.location||""},${p.date||""},${sort},${!!p.favorite},${!!p.hidden}) ON CONFLICT DO NOTHING`; }
+   const c=cropOf(p);
+   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden,crop_x,crop_y,crop_zoom) VALUES(${p.id},${sid},${p.url},${p.caption||""},${p.location||""},${p.date||""},${sort},${!!p.favorite},${!!p.hidden},${c.x},${c.y},${c.zoom}) ON CONFLICT DO NOTHING`; }
  if(action==="deletePhoto") await s`DELETE FROM sabrina_photo_photos WHERE id=${p.id}`;
  if(action==="updatePhoto"){
    const sid=await validSectionId(s,p.sectionId);
-   await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""},location=${p.location||""},date=${p.date||""},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden} WHERE id=${p.id}`; }
+   if(p.cropX!==undefined||p.cropY!==undefined||p.cropZoom!==undefined){
+     const c=cropOf(p);
+     await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""},location=${p.location||""},date=${p.date||""},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden},crop_x=${c.x},crop_y=${c.y},crop_zoom=${c.zoom} WHERE id=${p.id}`;
+   }else
+     await s`UPDATE sabrina_photo_photos SET caption=${p.caption||""},location=${p.location||""},date=${p.date||""},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden} WHERE id=${p.id}`; }
+ if(action==="updatePhotoCrop"){
+   const c=cropOf(p);
+   await s`UPDATE sabrina_photo_photos SET crop_x=${c.x},crop_y=${c.y},crop_zoom=${c.zoom} WHERE id=${p.id}`; }
  if(action==="reorderPhotos"){
    // One call per list (a section, or the pool with sectionId null). This is
    // also how drags between lists persist: the destination list is rewritten
@@ -244,14 +291,15 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
      // of a hidden section photo stays hidden, as does anything pooled.
      const hidden=sid===null?!!r.hidden:(r.section_id===null?false:!!r.hidden);
      const caption=p.keepCaption?(r.caption||""):(r.caption?r.caption+" copy":"Copy");
-     await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden)
-       VALUES(${crypto.randomUUID()},${sid},${r.url},${caption},${r.location||""},${r.date||""},${sort},${!!r.favorite},${hidden})`;
+     await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden,crop_x,crop_y,crop_zoom)
+       VALUES(${crypto.randomUUID()},${sid},${r.url},${caption},${r.location||""},${r.date||""},${sort},${!!r.favorite},${hidden},${r.crop_x??50},${r.crop_y??50},${r.crop_zoom??1})`;
    }
  }
  if(action==="restorePhotos") for(const x of p.photos||[]){
    const sid=await validSectionId(s,x.sectionId);
-   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden)
-     VALUES(${x.id},${sid},${x.url},${x.caption||""},${x.location||""},${x.date||""},${x.sort??99},${!!x.favorite},${!!x.hidden}) ON CONFLICT DO NOTHING`; }
+   const c=cropOf(x);
+   await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort,favorite,hidden,crop_x,crop_y,crop_zoom)
+     VALUES(${x.id},${sid},${x.url},${x.caption||""},${x.location||""},${x.date||""},${x.sort??99},${!!x.favorite},${!!x.hidden},${c.x},${c.y},${c.zoom}) ON CONFLICT DO NOTHING`; }
  if(action==="setCover"){
    const sid=await validSectionId(s,p.sectionId);
    if(sid){
@@ -262,5 +310,10 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
        for(let i=0;i<ordered.length;i++) await s`UPDATE sabrina_photo_photos SET sort=${i} WHERE id=${ordered[i].id}`; }
    }
  }
+ if(action==="updateProfile"){
+   const profile=normalizeProfile(p?.profile??p);
+   await s`INSERT INTO sabrina_photo_settings(key,value)
+     VALUES('profile',${JSON.stringify(profile)})
+     ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`; }
  return getContentWith(s,seed,true);
 }

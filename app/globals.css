@@ -2601,3 +2601,84 @@ body.is-dragging .sec-card.drop-hover{outline:3px solid var(--gold,#C9A86A);
  outline-offset:3px;background:#FBF3E2}
 .drag-ghost{outline:2px solid rgba(201,168,106,.85);outline-offset:2px}
 .sec-drag-handle{min-height:48px}
+
+/* Per-photo crop (Dec 29, 2026): cropped tiles frame around the focal
+   point; the zoom rides --crop-zoom so the picked-tile shrink still
+   composes. Uncropped tiles keep the full-frame contain look. */
+.tile-img{overflow:hidden;border-radius:8px}
+.photo-grid figure .tile-img img{transform:scale(var(--crop-zoom,1))}
+.photo-grid figure.picked .tile-img img{
+ transform:scale(calc(.97*var(--crop-zoom,1)))}
+.photo-crop-block{display:flex;flex-direction:column;gap:10px;
+ border-top:1px solid #EFE7D8;padding-top:16px}
+.photo-crop-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.photo-crop-reset{padding:7px 12px;font-size:12px;min-height:36px}
+.photo-crop{display:flex;flex-direction:column;gap:10px}
+.photo-crop-preview{max-height:300px}
+.photo-crop-controls{display:flex;flex-direction:column;gap:10px}
+.photo-crop-controls .cover-zoom{flex:1}
+.photo-crop-aspects{align-self:flex-start;flex-wrap:wrap}
+.photo-crop-note{margin:0;font-size:13px;line-height:1.55;color:var(--ink-soft)}
+/* Sort view note: sorting is view-only until explicitly applied. */
+.sort-note{display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+ background:#FBF6EA;border:1px solid #EFE0C4;border-radius:14px;
+ padding:12px 16px;margin:14px 0 4px;color:var(--ink-soft);
+ line-height:1.55;font-size:14px}
+.sort-note span{flex:1 1 260px;min-width:0}
+.sort-note .btn-ghost{flex:0 0 auto}
+@media (max-width:560px){
+ .photo-crop-preview{max-height:240px}
+ .sort-note .btn-ghost{flex:1 1 auto}}
+
+/* About / profile settings editor (Dec 29, 2026). */
+.profile-modal{width:min(1080px,100%);grid-template-columns:1.05fr 1fr;
+ max-height:94vh}
+.profile-preview{padding:28px;display:flex;flex-direction:column;gap:12px;
+ overflow-y:auto;background:var(--cream)}
+.profile-preview-card{position:relative;border-radius:14px;overflow:hidden;
+ background:#fff;border:1px solid var(--line-soft);min-height:320px}
+.profile-preview-bg{position:absolute;inset:0;width:100%;height:100%;
+ object-fit:cover;opacity:.28}
+.profile-preview-auto{display:flex;align-items:flex-start;justify-content:center;
+ padding:18px;background:#EFE6D6;color:var(--muted);font-size:13px;
+ text-align:center}
+.profile-preview-body{position:relative;display:grid;
+ grid-template-columns:1fr 128px;gap:20px;padding:26px;align-items:start}
+.profile-preview-text h3{font-family:Georgia,serif;font-weight:400;
+ font-size:30px;margin:0 0 14px}
+.profile-preview-text p{font-size:14px;line-height:1.6;margin:0 0 12px}
+.profile-preview-role{font-size:11px;letter-spacing:.08em;
+ text-transform:uppercase;opacity:.75}
+.profile-preview-links{display:flex;gap:20px;font-size:12px}
+.profile-preview-links span{text-decoration:underline;
+ text-underline-offset:4px}
+.profile-preview-figure{display:block;overflow:hidden;border-radius:6px}
+.profile-preview-figure img{display:block;width:100%;aspect-ratio:1;
+ object-fit:cover;background:#eee}
+.profile-fields textarea{line-height:1.6;resize:vertical}
+.profile-image-block{display:flex;flex-direction:column;gap:10px;
+ border-top:1px solid #EFE7D8;padding-top:16px}
+.picker-overlay{z-index:80}
+.picker-modal{width:min(760px,100%);grid-template-columns:1fr}
+.picker-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));
+ gap:14px;overflow-y:auto;max-height:52vh;padding:2px}
+.picker-item{display:flex;flex-direction:column;gap:7px;text-align:left;
+ background:none;border:0;padding:0;cursor:pointer;font:inherit;
+ color:var(--ink);border-radius:10px;min-width:0}
+.picker-item img{width:100%;aspect-ratio:4/3;object-fit:contain;
+ background:#F3EAD8;border-radius:8px;display:block}
+.picker-item span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.picker-item b{font-size:13px;white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.picker-item small{color:var(--muted);white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis}
+.picker-item:hover img,.picker-item:focus-visible img{
+ outline:2px solid var(--gold);outline-offset:2px}
+@media (max-width:760px){
+ .profile-modal{grid-template-columns:1fr;overflow-y:auto}
+ .profile-preview{overflow:visible;padding:20px}
+ .profile-preview-body{grid-template-columns:1fr 96px;padding:20px;gap:14px}
+ .picker-grid{grid-template-columns:1fr 1fr}}
+.profile-preview-auto{align-items:flex-end;padding-bottom:14px}
+.profile-fields>.modal-actions:last-child{position:sticky;bottom:-28px;
+ background:#FFFDF8;padding:14px 0 28px;margin-top:auto;z-index:1}

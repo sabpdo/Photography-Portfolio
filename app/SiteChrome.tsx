@@ -6,12 +6,12 @@ export const ChromeIco=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 2
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
 
-export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current}:
+export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current,name="Sabrina Do"}:
  {dark?:boolean;onHome?:()=>void;onAbout?:()=>void;
-  onChapters?:()=>void;onClose?:()=>void;current?:"contact"}){
+  onChapters?:()=>void;onClose?:()=>void;current?:"contact";name?:string}){
  return <div className={`bk-top${dark?" bk-top-dark":""}`}>
-  <a className="bk-name" href="/" aria-label="Sabrina Do — home"
-    onClick={onHome?e=>{e.preventDefault();onHome()}:undefined}>Sabrina Do</a>
+  <a className="bk-name" href="/" aria-label={`${name} — home`}
+    onClick={onHome?e=>{e.preventDefault();onHome()}:undefined}>{name}</a>
   <nav aria-label="Primary">
    {onChapters
     ?<button onClick={onChapters}>Chapters</button>
@@ -28,9 +28,11 @@ export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current}:
  </div>;
 }
 
-export function SiteFooter(){
+export function SiteFooter({name="Sabrina Do",
+ instagramUrl="https://www.instagram.com/sabrinaa.do"}:
+ {name?:string;instagramUrl?:string}={}){
  return <footer className="bk-bottom-bar">
-  <span>© {new Date().getFullYear()} Sabrina Do Photography</span>
-  <a href="https://www.instagram.com/sabrinaa.do">Instagram</a>
+  <span>© {new Date().getFullYear()} {name} Photography</span>
+  <a href={instagramUrl}>Instagram</a>
  </footer>;
 }

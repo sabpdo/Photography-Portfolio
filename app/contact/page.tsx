@@ -1,8 +1,10 @@
 "use client";
-import {useRef,useState} from "react";
+import {useEffect,useRef,useState} from "react";
 import "../globals.css";
 import "../book.css";
 import {SiteHeader,SiteFooter} from "../SiteChrome";
+import {DEFAULT_PROFILE,normalizeProfile,instagramHandle}
+ from "../../lib/profile";
 
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
@@ -28,10 +30,16 @@ export default function Contact(){
  const [errors,setErrors]=useState<Errors>({});
  const [formError,setFormError]=useState("");
  const [website,setWebsite]=useState("");
+ // Profile settings from admin; defaults are the current public values,
+ // so nothing changes until Sabrina edits them.
+ const [profile,setProfile]=useState(DEFAULT_PROFILE);
+ useEffect(()=>{fetch("/api/content").then(r=>r.ok?r.json():null)
+   .then(d=>{if(d?.profile)setProfile(normalizeProfile(d.profile))})
+   .catch(()=>{})},[]);
  const nameRef=useRef<HTMLInputElement>(null);
  const emailRef=useRef<HTMLInputElement>(null);
  const messageRef=useRef<HTMLTextAreaElement>(null);
- const mailto=()=>`mailto:sabpdo@gmail.com?subject=${encodeURIComponent(`Message from ${name||"your website"}`)}&body=${encodeURIComponent([message,"",name,email].filter(Boolean).join("\n"))}`;
+ const mailto=()=>`mailto:${profile.email}?subject=${encodeURIComponent(`Message from ${name||"your website"}`)}&body=${encodeURIComponent([message,"",name,email].filter(Boolean).join("\n"))}`;
  const clearField=(field:Field)=>{
    setFormError("");
    setErrors(current=>{
@@ -68,18 +76,24 @@ export default function Contact(){
    :null;
  return <main className="talk talk-page">
     <div className="bk-showcase-top contact-top">
-      <SiteHeader dark current="contact"/>
+      <SiteHeader dark current="contact" name={profile.name}/>
     </div>
     <div className="talk-body contact-body">
       <div className="contact-intro">
         <h1 className="talk-title">Let’s talk.</h1>
         <p>Send a message, or email me directly:</p>
         <p className="talk-meta">
-          <a href="mailto:sabpdo@gmail.com"><MailIco/> sabpdo@gmail.com</a><br/>
-          <a href="https://www.instagram.com/sabrinaa.do"><IgIco/> @sabrinaa.do</a></p>
+          <a href={`mailto:${profile.email}`}><MailIco/> {profile.email}</a><br/>
+          <a href={profile.instagramUrl}><IgIco/> {instagramHandle(profile.instagramUrl)}</a></p>
       </div>
       <figure className="contact-photo">
-        <img src="/headshot.svg" alt="Sabrina Do"/>
+        <img src={profile.profileImageUrl||"/headshot.svg"}
+          alt={profile.name}
+          style={profile.profileImageUrl?{
+            objectPosition:`${profile.profileCrop.x}% ${profile.profileCrop.y}%`,
+            transform:`scale(${profile.profileCrop.zoom})`,
+            transformOrigin:`${profile.profileCrop.x}% ${profile.profileCrop.y}%`}
+           :undefined}/>
       </figure>
       <div className="contact-card">
       {sent
@@ -129,6 +143,6 @@ export default function Contact(){
       </form>}
       </div>
     </div>
-    <SiteFooter/>
+    <SiteFooter name={profile.name} instagramUrl={profile.instagramUrl}/>
  </main>;
 }

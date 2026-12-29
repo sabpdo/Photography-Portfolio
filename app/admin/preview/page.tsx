@@ -28,7 +28,7 @@ export default async function PreviewPage(
  const visibleIds=new Set(sections.map(s=>s.id));
  const photos=data.photos.filter(p=>!p.hidden&&!!p.sectionId&&
   visibleIds.has(p.sectionId));
- const initial={sections,photos} as unknown as InitialContent;
+ const initial={sections,photos,profile:data.profile} as unknown as InitialContent;
  return <HomeClient initial={initial}
   preview={{sectionId:target.id,title:target.title,
    hidden:!!target.hidden}}/>;

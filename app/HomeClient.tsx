@@ -8,6 +8,9 @@ import {displayTitle,displayLocation} from "../lib/metadata";
 import {parseRoute,resolveChapter,chapterHash} from "../lib/chapter-route";
 import {SiteHeader,SiteFooter} from "./SiteChrome";
 import photoRatios from "../lib/photo-dimensions.json";
+import {DEFAULT_PROFILE,normalizeProfile,instagramHandle}
+ from "../lib/profile";
+import type {Profile} from "../lib/profile";
 /* Photo book / gallery wall (Dec 28, 2026 anti-template redesign).
    Cover plate full-screen with no headline, spinning ring as contents,
    chapter spreads at varied sizes on a ground tinted by the current
@@ -15,7 +18,8 @@ import photoRatios from "../lib/photo-dimensions.json";
    labels, numbering, hairlines, identical cards, or fade-ins.
    Kept: SSR initial content + server cache, responsive sizes, the
    spinning ring, deep links, lightbox zoom. Admin untouched. */
-type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string};
+type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string;
+ cropX?:number;cropY?:number;cropZoom?:number};
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number;hidden?:boolean};
 const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")
  ?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`).replace(/q_\d+/g,"q_82"):u;
@@ -29,6 +33,15 @@ const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-moti
 // history/expand animation, modified clicks keep browser behavior.
 const plainClick=(e:React.MouseEvent)=>
  e.button===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey;
+/* Per-photo non-destructive crop set in admin: focal point + zoom,
+   applied wherever the photo is displayed cropped. Full-photo views
+   (lightbox) show the whole frame and ignore it. */
+type Crop={x:number;y:number;zoom:number};
+const cropOf=(ph:P):Crop=>({x:ph.cropX??50,y:ph.cropY??50,
+ zoom:Math.min(2.5,Math.max(1,ph.cropZoom??1))});
+const cropStyle=(c:Crop)=>({objectPosition:`${c.x}% ${c.y}%`,
+ transformOrigin:`${c.x}% ${c.y}%`,
+ "--crop-zoom":String(c.zoom)} as React.CSSProperties);
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -45,10 +58,10 @@ const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="
 /* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
    fills the frame, tiny blurred copy over it, sharp image crossfades
    in after decode. Shimmer only near viewport. One retry on Wix 400s. */
-function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio}:
+function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio,crop}:
  {src:string;srcSet?:string;sizes?:string;alt:string;className?:string;
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";
-  naturalAspect?:boolean;aspectRatio?:number}){
+  naturalAspect?:boolean;aspectRatio?:number;crop?:Crop}){
  const [retry,setRetry]=useState(0);
  const [ratio,setRatio]=useState<number|null>(null);
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
@@ -71,8 +84,11 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
    className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
    <span className="blur-shimmer" aria-hidden="true"/>
    {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
+     style={crop?cropStyle(crop):undefined}
      decoding="async" draggable={false} loading={loading}/>}
    <img ref={refCb} className={`blur-main${className?" "+className:""}`}
+     style={crop?cropStyle(crop):undefined}
+     data-crop-zoom={crop?crop.zoom:undefined}
      src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
      srcSet={retry?undefined:ss} sizes={sizes} alt={alt} loading={loading}
      fetchPriority={fetchPriority} draggable={false} decoding="async"
@@ -128,8 +144,8 @@ const tinted=(rgb:RGB|null,keep:number)=>{
    decoded, then the two crossfade with a short directional drift —
    no blank flash, no shimmer replacing a photo that was already
    showing. Zoom resets on every photo change. */
-type StagePhoto={src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string};
-function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZoom,controlsRef}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;direction?:number;onSwipe:(d:number)=>void;onZoom?:(s:number)=>void;controlsRef?:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
+type StagePhoto={src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;crop?:Crop};
+function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZoom,controlsRef,crop}:{src:string;srcSet?:string;sizes?:string;thumb?:string;alt:string;direction?:number;onSwipe:(d:number)=>void;onZoom?:(s:number)=>void;controlsRef?:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>;crop?:Crop}){
  const [loadedSrc,setLoadedSrc]=useState<string|null>(null);
  const imgOn=loadedSrc===src;
  const [enteredSrc,setEnteredSrc]=useState<string|null>(null);
@@ -138,17 +154,17 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZ
     itself stays mounted (never re-requested) until the incoming
     photo has decoded and crossfaded in. */
  const [layers,setLayers]=useState<StagePhoto[]>([
-   {src,srcSet:imgSrcSet,sizes,thumb,alt}]);
+   {src,srcSet:imgSrcSet,sizes,thumb,alt,crop}]);
  const [retry,setRetry]=useState(0);
  /* Derived during render so the very first frame after a click
     already has both layers and no stale "entered" state. */
  const effectiveLayers=layers[layers.length-1]?.src===src?layers
    :[...layers.filter(l=>l.src!==src).slice(-1),
-     {src,srcSet:imgSrcSet,sizes,thumb,alt}];
+     {src,srcSet:imgSrcSet,sizes,thumb,alt,crop}];
  useEffect(()=>{
    setLayers(prev=>prev[prev.length-1]?.src===src?prev
      :[...prev.filter(l=>l.src!==src).slice(-1),
-       {src,srcSet:imgSrcSet,sizes,thumb,alt}]);
+       {src,srcSet:imgSrcSet,sizes,thumb,alt,crop}]);
    setRetry(0);setAnim(false);setT({s:1,x:0,y:0});
    // eslint-disable-next-line react-hooks/exhaustive-deps
  },[src]);
@@ -263,8 +279,13 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZ
     onError={isCurrent?()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}:undefined}
     className={isCurrent?(imgOn?"bk-lb-main on":"bk-lb-main"):"bk-lb-main on"}
     onLoad={isCurrent?e=>revealMain(e.currentTarget):undefined}
-    style={isCurrent?{transform:`translate(${t.x}px,${t.y}px) scale(${t.s})`,
-      transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}:undefined}/>
+    style={isCurrent?{transform:`translate(${t.x}px,${t.y}px) scale(${t.s*(crop?.zoom??1)})`,
+      objectPosition:crop?`${crop.x}% ${crop.y}%`:undefined,
+      transformOrigin:crop?`${crop.x}% ${crop.y}%`:undefined,
+      transition:anim?"transform .38s cubic-bezier(.22,1,.36,1)":"none"}
+     :layer.crop?{transform:`scale(${layer.crop.zoom})`,
+      objectPosition:`${layer.crop.x}% ${layer.crop.y}%`,
+      transformOrigin:`${layer.crop.x}% ${layer.crop.y}%`}:undefined}/>
   </span>})}
  </div>;
 }
@@ -402,7 +423,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
       onClick={()=>{if(Date.now()-draggedAt.current<250)return;
         if(i===activeRef.current)onOpen(sec.id);else spinTo(i)}}>
       <span className="bk-ring-item-inner">
-        <Img src={sized(photo.url,400)} srcSet={srcSet(photo.url,[256,400,560])} sizes="(max-width:640px) 34vw, 220px" alt="" loading="lazy" fetchPriority="low"/>
+        <Img src={sized(photo.url,400)} srcSet={srcSet(photo.url,[256,400,560])} sizes="(max-width:640px) 34vw, 220px" alt="" loading="lazy" fetchPriority="low" crop={cropOf(photo)}/>
         <span className="bk-ring-item-label">{sec.title}</span>
       </span>
     </button>))}
@@ -416,7 +437,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        ref={el=>{centerRefs.current[i]=el}}
        style={{opacity:i===0?1:0}}>
       <Img src={sized(photo.url,640)} srcSet={srcSet(photo.url,[400,560,800])}
-        sizes="(max-width:640px) 56vw, 420px" alt=""
+        sizes="(max-width:640px) 56vw, 420px" alt="" crop={cropOf(photo)}
         loading={i===0?"eager":"lazy"}/>
      </span>))}
     <span className="bk-ring-veil" aria-hidden="true"/>
@@ -435,9 +456,9 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
    and the panel crossfades to that chapter's cover;
    hovering a title previews it, clicking opens the chapter. The
    spinning ring stays below as contents. */
-function Showcase({items,onOpen,onAbout,onHome,onChapters}:
+function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
  {items:{sec:S;photo:P}[];onOpen:(id:string)=>void;
-  onAbout:()=>void;onHome:()=>void;onChapters:()=>void}){
+  onAbout:()=>void;onHome:()=>void;onChapters:()=>void;name?:string}){
  const n=items.length;
  const outerRef=useRef<HTMLElement>(null);
  const bgRefs=useRef<(HTMLAnchorElement|null)[]>([]);
@@ -467,7 +488,8 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
      if(!imgRefs.current[i])
        imgRefs.current[i]=bg.querySelector(".blur-main");
      const img=imgRefs.current[i];
-     if(img)img.style.transform=`scale(${(1.05-.05*op).toFixed(4)})`}
+     if(img)img.style.transform=
+       `scale(${((1.05-.05*op)*Number(img.dataset.cropZoom||1)).toFixed(4)})`}
    const t=titleRefs.current[i];
    if(t)t.style.opacity=String(.58+.42*op)}
   if(progressRef.current)
@@ -509,12 +531,12 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters}:
       <Img src={sized(photo.url,1000)}
         srcSet={srcSet(photo.url,[560,800,1100,1400,1800])}
         sizes="(max-width:640px) calc(100vw - 32px), 55vw"
-        alt="" loading={i===0?"eager":"lazy"}
+        alt="" crop={cropOf(photo)} loading={i===0?"eager":"lazy"}
         fetchPriority={i===0?"high":"low"}/>
     </a>))}
    <div className="bk-showcase-veil" aria-hidden="true"/>
    <div className="bk-showcase-top">
-     <SiteHeader dark onHome={onHome} onAbout={onAbout} onChapters={onChapters}/>
+     <SiteHeader dark name={name} onHome={onHome} onAbout={onAbout} onChapters={onChapters}/>
    </div>
    <ul className="bk-showcase-titles">
     {items.map(({sec},i)=>(
@@ -556,7 +578,7 @@ function GridView({photos:ps,onPick,photoHref}:
      <Img src={sized(ph.url,640)}
        srcSet={srcSet(ph.url,[400,640,960,1280])}
        sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw"
-       alt={title} loading={i<6?"eager":"lazy"} naturalAspect
+       alt={title} crop={cropOf(ph)} loading={i<6?"eager":"lazy"} naturalAspect
        aspectRatio={(photoRatios as Record<string,number>)[ph.id]}
        fetchPriority={i===0?"high":"low"}/>
      {(title||loc)&&<span className="bk-grid-cap">{title}
@@ -593,7 +615,7 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
  </div>;
 }
 
-export type InitialContent={sections:S[];photos:P[]}|null;
+export type InitialContent={sections:S[];photos:P[];profile?:Profile}|null;
 // Admin preview (app/admin/preview): the target section is included as
 // if shown — its hidden flag is stripped server-side — and the page
 // opens straight into that chapter. Public reads never set this.
@@ -609,6 +631,8 @@ const publicOnly=(d:InitialContent)=>{
 export default function Home({initial=null,preview=null}:
  {initial?:InitialContent;preview?:PreviewInfo|null}){
  const [seeded]=useState(()=>publicOnly(initial));
+ const [profile,setProfile]=useState<Profile>(
+  ()=>normalizeProfile(initial?.profile??DEFAULT_PROFILE));
  const [secs,setSecs]=useState<S[]>(seeded.secs);
  const [photos,setPhotos]=useState<P[]>(seeded.photos);
  const [loaded,setLoaded]=useState(seeded.secs.length>0);
@@ -654,7 +678,8 @@ export default function Home({initial=null,preview=null}:
      // A chapter with no public photos stays off the public site and
      // appears on its own once photos are moved into it.
      setSecs(all.filter(s=>pub.some((p:P)=>p.sectionId===s.id)));
-     setPhotos(pub);setLoaded(true)})
+     setPhotos(pub);setProfile(normalizeProfile(d.profile));
+     setLoaded(true)})
    .catch(()=>setLoadError(true))},[]);
  // SSR initial content: no /api/content waterfall on first paint.
  useEffect(()=>{if(!seeded.secs.length)load()},[load,seeded.secs.length]);
@@ -847,6 +872,10 @@ export default function Home({initial=null,preview=null}:
  const cover=secs.length?bySec(secs[0].id)[0]:null;
  const aboutPhoto=photos.find(x=>x.caption==="Fatherly Love")
    ||bySec("people-moments")[0]||photos[0]||null;
+ // Admin-chosen About background wins; empty keeps the automatic photo.
+ const aboutBgUrl=profile.aboutImageUrl||aboutPhoto?.url||"";
+ const aboutBgCrop=profile.aboutImageUrl?profile.aboutCrop
+   :aboutPhoto?cropOf(aboutPhoto):undefined;
  const secTitle=(id:string)=>secs.find(x=>x.id===id)?.title||"";
  const nextSec=openSec?secs[(secs.indexOf(openSec)+1)%secs.length]:null;
  const atLast=openPhotos.length>0&&previewIdx===openPhotos.length-1;
@@ -861,10 +890,11 @@ export default function Home({initial=null,preview=null}:
      replaceRoute(hashForPhoto(openSec.id,openPhotos[idx].id))};
 
  return <main className="bk" aria-busy={!loaded}>
-  <h1 className="bk-sr">Sabrina Do Photography</h1>
+  <h1 className="bk-sr">{profile.name} Photography</h1>
   {/* Main showcase: chapter titles, background follows scroll */}
   {loaded&&secs.length>0
    ?<Showcase items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
+      name={profile.name}
       onOpen={openCategory} onHome={goHome}
       onChapters={()=>setChaptersOpen(true)}
       onAbout={()=>scrollSection("about")}/>
@@ -875,7 +905,7 @@ export default function Home({initial=null,preview=null}:
 
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
-    <SiteHeader onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
+    <SiteHeader name={profile.name} onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
     <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
@@ -888,32 +918,38 @@ export default function Home({initial=null,preview=null}:
   </section>
 
   <section className="bk-about reveal" id="about">
-    {aboutPhoto&&<div className="bk-about-bg" aria-hidden="true">
-      <Img src={sized(aboutPhoto.url,1600)}
-        srcSet={srcSet(aboutPhoto.url,[960,1280,1600,2000])} sizes="100vw"
-        alt="" loading="lazy"/></div>}
+    {aboutBgUrl&&<div className="bk-about-bg" aria-hidden="true">
+      <Img src={sized(aboutBgUrl,1600)}
+        srcSet={srcSet(aboutBgUrl,[960,1280,1600,2000])} sizes="100vw"
+        alt="" crop={aboutBgCrop} loading="lazy"/></div>}
     <div className="bk-about-grid">
       <div>
         <h2>About</h2>
-        <p>Hi, I'm Sabrina, a landscape and wildlife photographer. I also shoot portraits, street, and still life.</p>
-        <p>Photography is how I show my appreciation for the beauty around me. I love that it's both technical and creative: a camera is methodical and scientific, but what I make with it is entirely my own. There's always a new technique or composition to learn.</p>
-        <p>I studied computer science at MIT and now work as a software engineer in New York. Outside of photography, I enjoy science, running, baking, research, and social activism.</p>
+        {profile.title&&<p className="bk-about-role">{profile.title}</p>}
+        {profile.bio.split(/\n\s*\n/).map((para,i)=>
+          <p key={i}>{para.trim()}</p>)}
         <p className="bk-about-links"><a href="/contact">Contact</a>
-          <a href="https://www.instagram.com/sabrinaa.do">@sabrinaa.do</a></p>
+          <a href={profile.instagramUrl}>{instagramHandle(profile.instagramUrl)}</a></p>
       </div>
       <figure>
-        <img className="bk-headshot" src="/headshot.svg" alt="Sabrina Do"
-          loading="lazy"/>
+        <img className="bk-headshot"
+          src={profile.profileImageUrl||"/headshot.svg"}
+          alt={profile.name} loading="lazy"
+          style={profile.profileImageUrl?{
+            objectPosition:`${profile.profileCrop.x}% ${profile.profileCrop.y}%`,
+            transform:`scale(${profile.profileCrop.zoom})`,
+            transformOrigin:`${profile.profileCrop.x}% ${profile.profileCrop.y}%`}
+           :undefined}/>
       </figure>
     </div>
   </section>
 
-  <SiteFooter/>
+  <SiteFooter name={profile.name} instagramUrl={profile.instagramUrl}/>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
     <Img src={sized(expand.photo.url,1200)}
       srcSet={srcSet(expand.photo.url,[640,960,1280,1600])} sizes="100vw"
-      alt="" loading="eager" fetchPriority="high"/>
+      alt="" crop={cropOf(expand.photo)} loading="eager" fetchPriority="high"/>
     <span className="bk-expand-title">{expand.title}</span>
   </div>}
 
@@ -922,7 +958,7 @@ export default function Home({initial=null,preview=null}:
     className={`bk-chapter bk-chapter-${chapterView}`} role="dialog"
     aria-modal="true" aria-label={openSec.title}
     style={{backgroundColor:tinted(chapterRgb,.30)}}>
-    <SiteHeader dark onHome={goHome}
+    <SiteHeader dark name={profile.name} onHome={goHome}
       onChapters={()=>setChaptersOpen(true)}
       onAbout={()=>{closeCategory();setTimeout(()=>scrollSection("about"),80)}}
       onClose={closeCategory}/>
@@ -959,6 +995,7 @@ export default function Home({initial=null,preview=null}:
              :<button className="bk-lb-nav bk-lb-next" aria-label="Next photo"
                 onClick={()=>stepChapterPhoto(1)}><ChevRight/></button>}</>}
           <ZoomStage key={openSec.id} direction={singleDir}
+            crop={cropOf(previewPhoto)}
             src={sized(previewPhoto.url,1400)}
             srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
             sizes="100vw" thumb={sized(previewPhoto.url,200)}

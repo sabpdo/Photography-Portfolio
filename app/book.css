@@ -306,10 +306,10 @@ body:has(.talk-page){background:#fff}
    zoom. Layout, full-screen open, header, click fixes unchanged. */
 .blur-wrap{position:relative;display:block;overflow:hidden;background:#ece7de}
 .blur-wrap .blur-main{display:block;width:100%;height:100%;object-fit:cover;
- opacity:0;transition:opacity .7s ease}
+ opacity:0;transition:opacity .7s ease;transform:scale(var(--crop-zoom,1))}
 .blur-wrap.loaded .blur-main{opacity:1}
 .blur-thumb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;
- filter:blur(18px);transform:scale(1.08);opacity:.85;transition:opacity .7s ease}
+ filter:blur(18px);transform:scale(calc(1.08*var(--crop-zoom,1)));opacity:.85;transition:opacity .7s ease}
 .blur-wrap.loaded .blur-thumb{opacity:0}
 .blur-shimmer{position:absolute;inset:0;overflow:hidden;
  background:linear-gradient(100deg,#ece7de 30%,#f7f2e9 50%,#ece7de 70%);
@@ -325,7 +325,7 @@ body:has(.talk-page){background:#fff}
 .bk-about figure .blur-main{height:auto}
 .bk-plate .blur-wrap{background:rgba(255,255,255,.07)}
 .bk-plate .blur-main{height:auto;transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1)}
-.bk-plate:hover .blur-main{transform:scale(1.03)}
+.bk-plate:hover .blur-main{transform:scale(calc(1.03*var(--crop-zoom,1)))}
 .bk-plate figcaption{transition:opacity .4s ease,transform .4s ease}
 .bk-plate:hover figcaption{transform:translateY(-2px)}
 .bk-ring-item-inner{transition:opacity .45s ease}
@@ -423,9 +423,9 @@ body:has(.talk-page){background:#fff}
  overflow:hidden;box-shadow:0 24px 70px rgba(0,0,0,.45)}
 .bk-showcase-bg.on{opacity:1;pointer-events:auto;cursor:pointer}
 .bk-showcase-bg .blur-wrap{position:absolute;inset:0;background:#1a1a1a}
-.bk-showcase-bg .blur-main{transform:scale(1.06);
+.bk-showcase-bg .blur-main{transform:scale(calc(1.06*var(--crop-zoom,1)));
  transition:opacity .7s ease,transform 6s cubic-bezier(.22,1,.36,1)}
-.bk-showcase-bg.on .blur-main{transform:scale(1)}
+.bk-showcase-bg.on .blur-main{transform:scale(var(--crop-zoom,1))}
 .bk-showcase-veil{position:absolute;inset:var(--pt) var(--pr) var(--pb) var(--pl);
  pointer-events:none;
  background:linear-gradient(transparent 55%,rgba(0,0,0,.34))}
@@ -468,14 +468,14 @@ body:has(.talk-page){background:#fff}
  animation:bk-expand-in .72s cubic-bezier(.65,0,.25,1) forwards,bk-expand-out .45s .78s ease forwards;
  pointer-events:none}
 .bk-expand .blur-wrap{position:absolute;inset:0;background:#111}
-.bk-expand .blur-main{transform:scale(1.12);
+.bk-expand .blur-main{transform:scale(calc(1.12*var(--crop-zoom,1)));
  animation:bk-expand-zoom .72s cubic-bezier(.65,0,.25,1) forwards}
 .bk-expand-title{position:absolute;left:0;right:0;bottom:12vh;z-index:2;
  text-align:center;font-family:Georgia,"Times New Roman",serif;
  font-size:clamp(34px,5.4vw,60px);text-shadow:0 2px 24px rgba(0,0,0,.55);
  animation:bk-fade-up .6s .15s ease both}
 @keyframes bk-expand-in{to{clip-path:circle(150vmax at 50% 50%)}}
-@keyframes bk-expand-zoom{to{transform:scale(1)}}
+@keyframes bk-expand-zoom{to{transform:scale(var(--crop-zoom,1))}}
 @media (prefers-reduced-motion:reduce){.bk-expand{display:none}}
 
 @keyframes bk-expand-out{to{opacity:0}}
@@ -879,10 +879,10 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
    instead of switching off. */
 .blur-wrap{background:#e9e3d8}
 .blur-wrap .blur-main{transition:opacity .8s cubic-bezier(.22,1,.36,1)}
-.bk-grid-item .blur-main{transform:scale(1.015);
+.bk-grid-item .blur-main{transform:scale(calc(1.015*var(--crop-zoom,1)));
  transition:opacity .8s cubic-bezier(.22,1,.36,1),
   transform 1.1s cubic-bezier(.22,1,.36,1)}
-.bk-grid-item .blur-wrap.loaded .blur-main{transform:scale(1)}
+.bk-grid-item .blur-wrap.loaded .blur-main{transform:scale(var(--crop-zoom,1))}
 .blur-thumb{filter:blur(18px) saturate(1.08);
  transition:opacity .9s cubic-bezier(.22,1,.36,1)}
 .blur-shimmer{opacity:1;transition:opacity .7s ease;
@@ -913,7 +913,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 @media (hover:hover){
  .bk-grid-item:hover{transform:translateY(-3px)}
  .bk-grid-item:hover .blur-wrap{box-shadow:0 14px 34px rgba(0,0,0,.42)}
- .bk-grid-item:hover .blur-main{transform:scale(1.025)}}
+ .bk-grid-item:hover .blur-main{transform:scale(calc(1.025*var(--crop-zoom,1)))}}
 .bk-grid-item:active{transform:translateY(-1px) scale(.992)}
 .bk-grid-item:focus-visible{outline:2px solid rgba(255,255,255,.85);
  outline-offset:4px}
@@ -1089,3 +1089,37 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  text-underline-offset:3px}
 @media (max-width:640px){.bk-preview-bar{bottom:64px;padding:9px 14px;
  font-size:12px;gap:10px}}
+
+/* About profile settings (Dec 29, 2026): optional role line under the
+   About heading (hidden until set in admin); profile figure clips its
+   crop zoom. */
+.bk-about-role{font-size:13px;letter-spacing:.08em;text-transform:uppercase;
+ opacity:.75;margin:-12px 0 22px}
+.bk-about figure{overflow:hidden}
+.contact-photo{overflow:hidden}
+
+/* Contact mobile fixes (Dec 29, 2026): every tap target on /contact
+   is at least 44px tall, form fields are 16px on phones/tablets so
+   iOS does not zoom on focus, footer clears the home indicator.
+   Copy, colors and layout unchanged; placeholder contrast (#595959
+   on white) preserved. */
+.talk-page .bk-top{align-items:center}
+.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,
+.talk-page .bk-top nav button,.talk-page .bk-top nav .on{
+ display:inline-flex;align-items:center;min-height:44px}
+.talk-page .talk-meta a{min-height:44px}
+.talk-page .bk-bottom-bar a{display:inline-flex;align-items:center;
+ min-height:44px}
+.talk-page .bk-bottom-bar{
+ padding-bottom:env(safe-area-inset-bottom)}
+.talk-page .contact-submit{min-height:48px}
+.talk-page .contact-error a{min-height:44px}
+.talk-page .contact-sent-actions a,
+.talk-page .contact-sent-actions button{
+ display:inline-flex;align-items:center;min-height:44px}
+@media (max-width:900px){
+ .talk-page .contact-form input,.talk-page .contact-form textarea{
+  font-size:16px}}
+@media (max-width:420px){
+ .talk-page .bk-top{gap:16px}
+ .talk-page .bk-top nav{gap:18px}}

@@ -1,11 +1,14 @@
 "use client";
 import {startTransition,useEffect,useId,useLayoutEffect,useMemo,useRef,useState} from "react";
 import "../globals.css";
-import {POOL_ID,POOL_TITLE,toSectionId} from "../../lib/pool";
-import type {Photo,Section as Sec} from "../../lib/pool";
+import {POOL_ID,POOL_TITLE,toSectionId,photoCrop,cropImgStyle,isDefaultCrop,DEFAULT_CROP} from "../../lib/pool";
+import type {Photo,Section as Sec,Crop} from "../../lib/pool";
 import {metadataIssues} from "../../lib/metadata";
 import {prepareImageForUpload,uploadPhotoFile,readJsonSafe,friendlyHttpError}
  from "../../lib/upload-client";
+import {DEFAULT_PROFILE,normalizeProfile,instagramHandle}
+ from "../../lib/profile";
+import type {Profile} from "../../lib/profile";
 type PendingStatus="waiting"|"shrinking"|"uploading"|"adding"|"done"|"error";
 type Pending={id:string;file:File;url:string;caption:string;location:string;
  status:PendingStatus;progress:number;error:string;uploadedUrl:string;note:string;
@@ -46,6 +49,9 @@ const CoverIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none" 
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m5 19 5-5 3 3 3-3 3 3"/></svg>);
 const PencilIco=()=><Ico d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4.5 1L4.5 15.5z"/>;
+const CropIco=()=>(<svg className="ico ico-sm" viewBox="0 0 24 24" fill="none"
+ stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
+ aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M2 6h14a2 2 0 0 1 2 2v14"/></svg>);
 const ChevDownIco=()=><Ico d="m6 9 6 6 6-6"/>;
 const MoveIco=()=><Ico d="M5 9l-3 3 3 3M9 5l3-3 3 3M15 19l-3 3-3-3M19 9l3 3-3 3M2 12h20M12 2v20"/>;
 const ExternalIco=()=><Ico d="M14 4h6v6M20 4l-9 9M19 13.5V19a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5.5"/>;
@@ -119,9 +125,91 @@ function LocationInput({value,onChange,options,disabled,onEnter}:{
    </span>}
   </span>)}
 
+/* Photo list sorting (Dec 29, 2026). View sorting only reorders what
+   Sabrina sees; the saved manual order changes solely through the
+   explicit "Apply to order" action. Blank title/location/date always
+   sort last, ties keep manual order. */
+const SORT_OPTIONS:[string,string][]=[
+ ["manual","Manual order"],["title-asc","Title A to Z"],
+ ["title-desc","Title Z to A"],["location","Location A to Z"],
+ ["date-new","Newest first"],["date-old","Oldest first"]];
+const sortLabel=(v:string)=>SORT_OPTIONS.find(o=>o[0]===v)?.[1]||"Manual order";
+function sortPhotos(list:Photo[],sortBy:string):Photo[]{
+ if(sortBy==="manual")return list;
+ const key=(ph:Photo)=>sortBy.startsWith("title")?(ph.caption||"").trim()
+   :sortBy==="location"?(ph.location||"").trim():(ph.date||"").trim();
+ const dir=sortBy==="title-desc"||sortBy==="date-new"?-1:1;
+ return list.map((ph,i)=>({ph,i})).sort((a,b)=>{
+   const ka=key(a.ph),kb=key(b.ph);
+   if(!ka&&!kb)return a.i-b.i;
+   if(!ka)return 1; if(!kb)return -1;
+   const c=ka.localeCompare(kb,undefined,{numeric:true,sensitivity:"base"});
+   if(c)return c*dir;
+   const t=(a.ph.caption||"").localeCompare(b.ph.caption||"",
+     undefined,{numeric:true,sensitivity:"base"});
+   return t||a.i-b.i}).map(x=>x.ph)}
+
+/* Per-photo crop editor: drag the preview to move the focal point,
+   zoom with the slider, check other frame shapes with the aspect
+   toggle. Non-destructive — only focal/zoom metadata is saved, the
+   original file is untouched. Reuses the cover editor's styling. */
+function FocalCrop({url,value,onChange,label,previewId}:{
+ url:string;value:Crop;onChange:(c:Crop)=>void;label:string;
+ previewId?:string}){
+ const [aspect,setAspect]=useState("16/10");
+ const drag=useRef<{x:number;y:number;cx:number;cy:number;w:number;h:number}|null>(null);
+ const clamp=(n:number)=>Math.min(100,Math.max(0,n));
+ return <div className="photo-crop">
+  <div className="cover-preview photo-crop-preview" id={previewId}
+    tabIndex={0} role="slider" style={{aspectRatio:aspect}}
+    aria-label={`${label}. Drag to reposition, arrow keys move, plus and minus zoom`}
+    aria-valuetext={`Horizontal ${Math.round(value.x)} percent, vertical ${Math.round(value.y)} percent, zoom ${value.zoom.toFixed(2)}`}
+    onKeyDown={e=>{const step=e.shiftKey?5:1;
+      if(e.key.startsWith("Arrow")){e.preventDefault();
+        onChange({...value,
+          x:clamp(value.x+(e.key==="ArrowRight"?step:e.key==="ArrowLeft"?-step:0)),
+          y:clamp(value.y+(e.key==="ArrowDown"?step:e.key==="ArrowUp"?-step:0))})}
+      if(e.key==="+"||e.key==="=")
+        onChange({...value,zoom:Math.min(2.5,value.zoom+.05)});
+      if(e.key==="-"||e.key==="_")
+        onChange({...value,zoom:Math.max(1,value.zoom-.05)})}}
+    onPointerDown={e=>{(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
+      drag.current={x:e.clientX,y:e.clientY,cx:value.x,cy:value.y,
+        w:r.width,h:r.height}}}
+    onPointerMove={e=>{const d=drag.current;if(!d)return;
+      onChange({...value,
+        x:clamp(d.cx-(e.clientX-d.x)/d.w*100/value.zoom),
+        y:clamp(d.cy-(e.clientY-d.y)/d.h*100/value.zoom)})}}
+    onPointerUp={()=>{drag.current=null}}
+    onPointerCancel={()=>{drag.current=null}}>
+    <img src={url} alt="" draggable={false}
+      style={{objectPosition:`${value.x}% ${value.y}%`,
+        transform:`scale(${value.zoom})`,
+        transformOrigin:`${value.x}% ${value.y}%`}}/>
+    <span className="cover-focal" aria-hidden="true"
+      style={{left:`${value.x}%`,top:`${value.y}%`}}/>
+  </div>
+  <div className="photo-crop-controls">
+    <label className="cover-zoom">Zoom
+      <input type="range" min={1} max={2.5} step={0.01} value={value.zoom}
+        aria-label="Crop zoom"
+        onChange={e=>onChange({...value,zoom:Number(e.target.value)})}/>
+      <span>{value.zoom.toFixed(2)}x</span></label>
+    <span className="segmented photo-crop-aspects" role="group"
+      aria-label="Preview frame shape">
+      {[["16/10","Wide"],["4/3","Classic"],["1/1","Square"],["3/4","Tall"]]
+        .map(([v,label2])=>(
+        <button key={v} type="button" aria-pressed={aspect===v}
+          className={"seg-btn"+(aspect===v?" on":"")}
+          onClick={()=>setAspect(v)}>{label2}</button>))}
+    </span>
+  </div>
+ </div>}
+
 export default function Admin(){
  const [pw,setPw]=useState(""); const [authed,setAuthed]=useState(false);
- const [data,setData]=useState<{configured:boolean;sections:Sec[];photos:Photo[]}|null>(null);
+ const [data,setData]=useState<{configured:boolean;sections:Sec[];photos:Photo[];profile?:Profile}|null>(null);
  const [sel,setSel]=useState(""); const [toast,setToast]=useState("");
  const [busy,setBusy]=useState(false); const [pending,setPending]=useState<Pending[]>([]);
  const [importFocus,setImportFocus]=useState(""); const [importSize,setImportSize]=useState("m");
@@ -142,12 +230,21 @@ export default function Admin(){
  const [modal,setModal]=useState<Photo|null>(null);
  const [mCap,setMCap]=useState(""); const [mLoc,setMLoc]=useState(""); const [mSec,setMSec]=useState("");
  const [mFav,setMFav]=useState(false); const [mHid,setMHid]=useState(false);
+ const [mCrop,setMCrop]=useState<Crop>(DEFAULT_CROP);
+ const [cropSpotlight,setCropSpotlight]=useState(false);
+ const [profileOpen,setProfileOpen]=useState(false);
+ const [profileDraft,setProfileDraft]=useState<Profile>(DEFAULT_PROFILE);
+ const [pickerFor,setPickerFor]=useState<"about"|"profile"|null>(null);
+ const [pickerQuery,setPickerQuery]=useState("");
+ const [profileUploading,setProfileUploading]=useState("");
+ const profileFileRef=useRef<HTMLInputElement>(null);
+ const profileUploadFor=useRef<"about"|"profile">("about");
  const [bulkEdit,setBulkEdit]=useState(false);
  const [bCap,setBCap]=useState(""); const [bLoc,setBLoc]=useState("");
  const [bUseCap,setBUseCap]=useState(true); const [bUseLoc,setBUseLoc]=useState(false);
  const [undo,setUndo]=useState<{photos:Photo[];label:string}|null>(null);
  const [moveOpen,setMoveOpen]=useState(false); const [sortOpen,setSortOpen]=useState(false);
- const [confirmDlg,setConfirmDlg]=useState<{title:string;body:string;label:string;run:()=>void}|null>(null);
+ const [confirmDlg,setConfirmDlg]=useState<{title:string;body:string;label:string;danger?:boolean;run:()=>void}|null>(null);
  const [renameOpen,setRenameOpen]=useState(false); const [renameVal,setRenameVal]=useState("");
  const [secMenu,setSecMenu]=useState<{id:string;x:number;y:number}|null>(null);
  const [subVal,setSubVal]=useState("");
@@ -261,9 +358,7 @@ export default function Admin(){
      if(filter==="visible"&&p.hidden)return false;
      if(filter==="flagged"&&!metaIssues.has(p.id))return false;
      return !q||(p.caption+" "+p.location).toLowerCase().includes(q)});
-   if(sortBy==="name")list=[...list].sort((a,b)=>(a.caption||"").localeCompare(b.caption||""));
-   if(sortBy==="date")list=[...list].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
-   return list},[basePhotos,filter,query,sortBy,metaIssues]);
+   return sortPhotos(list,sortBy)},[basePhotos,filter,query,sortBy,metaIssues]);
  const selPhotos=useMemo(()=>photos.filter(p=>selected.has(p.id)),[photos,selected]);
  const locationOptions:LocationOption[]=useMemo(()=>{
    const byKey=new Map<string,LocationOption>();
@@ -302,6 +397,23 @@ export default function Admin(){
    setDraftSecs(null);setDraftPhotos(null);
    draftSecsRef.current=null;draftPhotosRef.current=null;setMode("normal");
    say(changed?"Order saved":"No changes")}
+ function confirmApplySort(){
+   const all=secPhotos(sel);
+   if(sortBy==="manual"||all.length<2)return;
+   const label=sortLabel(sortBy).toLowerCase();
+   setConfirmDlg({title:`Apply ${label} sort to ${currentTitle}?`,
+     body:`This replaces the manual order of all ${all.length} photos in `+
+       `${currentTitle} with ${label} order${isPool?"":", so the first photo (the section cover) may change"}. `+
+       `Viewing a sort never changes anything by itself — this does, and Undo is offered right after.`,
+     label:"Apply sort",danger:false,
+     run:()=>{void (async()=>{
+       const snap=draftSnapshot();
+       const sorted=sortPhotos(secPhotos(sel),sortBy);
+       const d=await act("reorderPhotos",{photos:sorted.map((ph,i)=>(
+         {id:ph.id,sort:i,sectionId:toSectionId(sel)}))},
+         `${currentTitle} sorted by ${label}`);
+       if(d){offerMoveUndo(snap,`Sorted ${currentTitle} by ${label}`);
+         setSortBy("manual")}})()}})}
  function offerMoveUndo(snap:{secs:string[];photos:Record<string,string[]>},label:string){
    clearTimeout(moveUndoTimer.current);
    setMoveUndo({...snap,label});
@@ -914,8 +1026,16 @@ export default function Admin(){
    if(clip?.length&&mode!=="edit")list.push({
      label:`Paste ${clip.length} copied photos into ${currentTitle}`,
      hint:"Copy / paste",run:()=>{void pastePhotos()}});
+   if(mode!=="edit")SORT_OPTIONS.filter(([v])=>v!==sortBy)
+     .forEach(([v,label])=>list.push({
+       label:v==="manual"?"Sort photos by manual order"
+         :`Sort photos by ${label.toLowerCase()}`,
+       hint:"View only — manual order unchanged",
+       run:()=>setSortBy(v)}));
    if(query||filter!=="all")list.push({label:"Clear search and filter",
      hint:"Photos",run:()=>{setQuery("");setFilter("all")}});
+   list.push({label:"Edit About image and profile settings",
+     hint:"Name, title, bio, images",run:openProfile});
    list.push({label:"Refresh messages",hint:"Inbox",
      run:()=>{void loadInquiries();say("Messages refreshed")}});
    list.push({label:"View public site",hint:"Opens home page",
@@ -934,17 +1054,61 @@ export default function Admin(){
    return()=>window.removeEventListener("keydown",h)},[authed]);
 
  /* ---------- modal ---------- */
- function openModal(p:Photo){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
-   setMSec(p.sectionId??POOL_ID);setMFav(!!p.favorite);setMHid(!!p.hidden)}
+ function openModal(p:Photo,focusCrop=false){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
+   setMSec(p.sectionId??POOL_ID);setMFav(!!p.favorite);setMHid(!!p.hidden);
+   setMCrop(photoCrop(p));setCropSpotlight(focusCrop)}
+ useEffect(()=>{if(!modal||!cropSpotlight)return;
+   const el=document.getElementById("photo-crop-preview");
+   if(el){el.scrollIntoView({block:"center",behavior:"smooth"});
+     el.focus({preventScroll:true})}
+   setCropSpotlight(false)},[modal,cropSpotlight]);
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
+     setPickerFor(null);setProfileOpen(false);
    setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null);
    setPaletteOpen(false);setRenameBatchOpen(false);setDupeOpen(false)}};
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
-     date:modal.date||"",sectionId:toSectionId(mSec),favorite:mFav,hidden:mHid},
+     date:modal.date||"",sectionId:toSectionId(mSec),favorite:mFav,hidden:mHid,
+     cropX:mCrop.x,cropY:mCrop.y,cropZoom:mCrop.zoom},
      mSec===POOL_ID&&modal.sectionId?`Moved to the ${POOL_TITLE} — off the site`:"Caption saved");
    if(d)setModal(null)}
+
+ /* ---------- About / profile settings ---------- */
+ function openProfile(){
+   setProfileDraft(normalizeProfile(data?.profile??DEFAULT_PROFILE));
+   setPickerFor(null);setPickerQuery("");setProfileOpen(true)}
+ const patchProfile=(patch:Partial<Profile>)=>
+   setProfileDraft(d=>({...d,...patch}));
+ function pickProfilePhoto(ph:Photo){
+   if(pickerFor==="about")patchProfile({aboutImageUrl:ph.url,
+     aboutImagePhotoId:ph.id,aboutCrop:photoCrop(ph)});
+   else if(pickerFor==="profile")patchProfile({profileImageUrl:ph.url,
+     profileImagePhotoId:ph.id,profileCrop:photoCrop(ph)});
+   setPickerFor(null)}
+ async function uploadProfileImage(file:File){
+   const target=profileUploadFor.current;
+   setProfileUploading(target);
+   try{
+     const prepared=await prepareImageForUpload(file);
+     const url=await uploadPhotoFile(prepared.file);
+     if(target==="about")patchProfile({aboutImageUrl:url,
+       aboutImagePhotoId:"",aboutCrop:DEFAULT_CROP});
+     else patchProfile({profileImageUrl:url,profileImagePhotoId:"",
+       profileCrop:DEFAULT_CROP});
+     say("Image uploaded — press Save profile to publish it");
+   }catch(e){say(e instanceof Error?e.message:"Upload failed. Please retry.")}
+   setProfileUploading("")}
+ async function saveProfile(){
+   const d=await act("updateProfile",
+     {profile:normalizeProfile(profileDraft)},"About / profile saved");
+   if(d)setProfileOpen(false)}
+ // Picker offers only photos already public (in a shown section, not
+ // hidden): pool/hidden photos must never leak onto the About page.
+ const pickerPhotos=photos.filter(ph=>ph.sectionId&&!ph.hidden&&
+   secs.some(x=>x.id===ph.sectionId&&!x.hidden)&&
+   (!pickerQuery.trim()||(ph.caption+" "+ph.location).toLowerCase()
+     .includes(pickerQuery.trim().toLowerCase())));
 
  if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
  if(!authed) return <div className="admin2 admin-login-wrap">
@@ -976,6 +1140,8 @@ export default function Admin(){
       <button className="btn-ghost" onClick={()=>{setPaletteQuery("");setPaletteOpen(true)}}
         aria-haspopup="dialog"><SearchIco/> Commands
         <span className="palette-kbd">Ctrl/⌘ K</span></button>
+      <button className="btn-ghost" onClick={openProfile}>
+        <CoverIco/> About / profile</button>
       <a className="btn-ghost" href="/"><ExternalIco/> View site</a>
     </div>
   </header>
@@ -1036,7 +1202,9 @@ export default function Admin(){
             startDrag("section",s.id,cover?.url||"",s.title,e,
               {handle:true,rectEl:(e.currentTarget as HTMLElement)
                 .closest(".sec-card") as HTMLElement|null})}}><BarsIco/></span>
-        {cover?<img src={cover.url} alt="" draggable={false} style={{objectPosition:`${s.coverX??50}% ${s.coverY??50}%`,transform:`scale(${s.coverZoom??1})`,transformOrigin:`${s.coverX??50}% ${s.coverY??50}%`}}/>:<span className="sec-empty"><CoverIco/></span>}
+        {cover?(()=>{const secCrop={x:s.coverX??50,y:s.coverY??50,zoom:s.coverZoom??1};
+          const cc=isDefaultCrop(secCrop)?photoCrop(cover):secCrop;
+          return <img src={cover.url} alt="" draggable={false} style={{objectPosition:`${cc.x}% ${cc.y}%`,transform:`scale(${cc.zoom})`,transformOrigin:`${cc.x}% ${cc.y}%`}}/>})():<span className="sec-empty"><CoverIco/></span>}
         <span className="sec-meta"><b>{s.title}
           {s.hidden&&<span className="sec-hidden-badge"><EyeOffIco/> Hidden</span>}</b>
           <small>{dropTarget===s.id&&drag?`Drop to move ${drag.ids.length} here · ${ps.length} → ${ps.length+drag.ids.length}`:`${ps.length} photos${s.hidden?" · off site":""}`}</small></span>
@@ -1181,11 +1349,11 @@ export default function Admin(){
       <span className="move-wrap">
         <button className="btn-ghost" aria-haspopup="listbox" aria-expanded={sortOpen}
           onClick={()=>setSortOpen(o=>!o)}>
-          Sort: {sortBy==="manual"?"Manual order":sortBy==="date"?"Date":"Name"} <ChevDownIco/></button>
+          Sort: {sortLabel(sortBy)} <ChevDownIco/></button>
         {sortOpen&&<>
           <span className="menu-scrim" onClick={()=>setSortOpen(false)}/>
           <span className="move-menu sort-menu" role="listbox" aria-label="Sort photos">
-            {[["manual","Manual order"],["date","Date"],["name","Name"]].map(([v,label])=>(
+            {SORT_OPTIONS.map(([v,label])=>(
               <button key={v} role="option" aria-selected={sortBy===v}
                 className={"move-item"+(sortBy===v?" on":"")}
                 onClick={()=>{setSortBy(v);setSortOpen(false)}}>
@@ -1197,6 +1365,17 @@ export default function Admin(){
         <button className="btn-ghost" onClick={()=>setSelected(prev=>{
           const n=new Set(prev);visible.forEach(p=>n.add(p.id));return n})}>Select all shown</button>
         <button className="btn-ghost" onClick={clearSel}>Clear</button></>}
+    </div>}
+
+    {mode!=="edit"&&sortBy!=="manual"&&<div className="sort-note" role="status">
+      <span>Viewing <b>{sortLabel(sortBy).toLowerCase()}</b> — your manual
+        order is unchanged. Dragging photos between sections still works;
+        rearrange mode always uses manual order.</span>
+      <button className="btn-ghost" disabled={busy||secPhotos(sel).length<2}
+        onClick={confirmApplySort}>
+        Apply to {currentTitle} order</button>
+      <button className="btn-ghost" onClick={()=>setSortBy("manual")}>
+        Back to manual order</button>
     </div>}
 
     {mode==="normal"&&<div className={"dropzone"+(dragOver?" over":"")} role="button" tabIndex={0}
@@ -1313,7 +1492,7 @@ export default function Admin(){
     </div>)})()}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" drag across photos to select many · shift-click for a range · drag selected photos to move them together":" drag a checkbox across photos to select many · drag selected photos onto a section to move them · Move / Edit / Cover on the tile"}</span></h3>
+      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" drag across photos to select many · shift-click for a range · drag selected photos to move them together":" drag a checkbox across photos to select many · drag selected photos onto a section to move them · Move / Edit / Crop / Cover on the tile"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
       ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
@@ -1352,7 +1531,9 @@ export default function Admin(){
             pickDown.current=null}}
           onDoubleClick={()=>{if(mode!=="edit")openModal(p)}}>
           <span className="tile-img">
-            <img src={p.url} alt={p.caption} loading="lazy" decoding="async" draggable={false}/>
+            <img src={p.url} alt={p.caption} loading="lazy" decoding="async" draggable={false}
+              style={{...cropImgStyle(p),
+                objectFit:isDefaultCrop(photoCrop(p))?"contain":"cover"} as React.CSSProperties}/>
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
             {mode!=="edit"&&<button type="button"
               className={"pick-badge"+(isSel?" on":"")}
@@ -1385,6 +1566,9 @@ export default function Admin(){
               <button type="button" aria-label={`Edit ${p.caption||"photo"}`}
                 onPointerDown={e=>e.stopPropagation()}
                 onClick={e=>{e.stopPropagation();openModal(p)}}>Edit</button>
+              <button type="button" aria-label={`Adjust crop for ${p.caption||"photo"}`}
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();openModal(p,true)}}><CropIco/> Crop</button>
               {!isPool&&p.id!==coverId&&<button type="button"
                 aria-label={`Set ${p.caption||"photo"} as section cover`}
                 onPointerDown={e=>e.stopPropagation()}
@@ -1558,6 +1742,27 @@ export default function Admin(){
           <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Favorite</button>
           <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?<><EyeOffIco/> Hidden from site</>:<><EyeIco/> Visible on site</>}</button>
         </div>
+        <div className="photo-crop-block">
+          <div className="photo-crop-head">
+            <span className="field-label">Crop</span>
+            <button type="button" className="btn-ghost photo-crop-reset"
+              disabled={busy||isDefaultCrop(mCrop)}
+              onClick={()=>setMCrop(DEFAULT_CROP)}>Reset crop</button>
+          </div>
+          <FocalCrop url={modal.url} value={mCrop} onChange={setMCrop}
+            previewId="photo-crop-preview"
+            label={`Crop focal point for ${modal.caption||"photo"}`}/>
+          <p className="photo-crop-note">Drag the preview to reposition,
+            zoom to tighten. Applies wherever this photo is shown cropped
+            — chapter cover, showcase, ring and grid — and saves with
+            Save below. The original photo is untouched, and the
+            full-photo view always shows the whole frame.
+            {(()=>{const saved=photoCrop(modal);
+              return Math.abs(mCrop.x-saved.x)>.01||
+                Math.abs(mCrop.y-saved.y)>.01||
+                Math.abs(mCrop.zoom-saved.zoom)>.001
+                ?" Unsaved crop change.":""})()}</p>
+        </div>
         <div className="modal-actions">
           <button className="btn-primary" onClick={saveModal} disabled={busy}>{busy?"Saving…":"Save"}</button>
           <button className="btn-ghost" onClick={()=>setModal(null)}>Cancel</button>
@@ -1623,8 +1828,9 @@ export default function Admin(){
         <h3>{confirmDlg.title}</h3>
         <p className="confirm-body">{confirmDlg.body}</p>
         <div className="modal-actions">
-          <button className="btn-danger solid" autoFocus
-            onClick={()=>{const r=confirmDlg.run;setConfirmDlg(null);r()}}><TrashIco/> {confirmDlg.label}</button>
+          <button className={confirmDlg.danger===false?"btn-primary":"btn-danger solid"} autoFocus
+            onClick={()=>{const r=confirmDlg.run;setConfirmDlg(null);r()}}>
+            {confirmDlg.danger===false?<CheckIco/>:<TrashIco/>} {confirmDlg.label}</button>
           <button className="btn-ghost" onClick={()=>setConfirmDlg(null)}>Cancel</button>
         </div>
       </div>
@@ -1785,6 +1991,178 @@ export default function Admin(){
         </div>
         <div className="modal-actions">
           <button className="btn-primary" onClick={()=>setDupeOpen(false)}>Done</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
+  {profileOpen&&<div className="modal-overlay"
+    onClick={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}>
+    <div className="photo-modal profile-modal" role="dialog" aria-modal="true"
+      aria-label="About and profile settings">
+      <button className="modal-x" aria-label="Close"
+        onClick={()=>setProfileOpen(false)}><CloseIco/></button>
+      <div className="profile-preview" aria-label="About preview">
+        <span className="field-label">Preview</span>
+        <div className="profile-preview-card">
+          {profileDraft.aboutImageUrl
+            ?<img className="profile-preview-bg" src={profileDraft.aboutImageUrl}
+              alt="" style={{objectPosition:`${profileDraft.aboutCrop.x}% ${profileDraft.aboutCrop.y}%`,
+                transform:`scale(${profileDraft.aboutCrop.zoom})`,
+                transformOrigin:`${profileDraft.aboutCrop.x}% ${profileDraft.aboutCrop.y}%`}}/>
+            :<span className="profile-preview-bg profile-preview-auto">
+              About background: automatic photo</span>}
+          <div className="profile-preview-body">
+            <div className="profile-preview-text">
+              <h3>About</h3>
+              {profileDraft.title&&
+                <p className="profile-preview-role">{profileDraft.title}</p>}
+              {profileDraft.bio.split(/\n\s*\n/).map((para,i)=>
+                <p key={i}>{para.trim()}</p>)}
+              <p className="profile-preview-links"><span>Contact</span>
+                <span>{instagramHandle(profileDraft.instagramUrl)}</span></p>
+            </div>
+            <span className="profile-preview-figure">
+              <img src={profileDraft.profileImageUrl||"/headshot.svg"}
+                alt={profileDraft.name}
+                style={profileDraft.profileImageUrl?{
+                  objectPosition:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`,
+                  transform:`scale(${profileDraft.profileCrop.zoom})`,
+                  transformOrigin:`${profileDraft.profileCrop.x}% ${profileDraft.profileCrop.y}%`}
+                 :undefined}/>
+            </span>
+          </div>
+        </div>
+        <p className="photo-crop-note">This is how the About section will
+          look. Nothing changes on the site until you press Save profile.</p>
+      </div>
+      <div className="modal-fields profile-fields">
+        <h3>About / profile</h3>
+        <label>Name<input value={profileDraft.name}
+          onChange={e=>patchProfile({name:e.target.value})}/></label>
+        <label>Title (optional, shown under About)
+          <input value={profileDraft.title}
+            placeholder="e.g. Landscape and wildlife photographer"
+            onChange={e=>patchProfile({title:e.target.value})}/></label>
+        <label>Bio<textarea rows={7} value={profileDraft.bio}
+          onChange={e=>patchProfile({bio:e.target.value})}/></label>
+        <span className="photo-crop-note">Blank line between paragraphs.
+          Clearing the bio restores the current text on save.</span>
+        <label>Email<input type="email" value={profileDraft.email}
+          onChange={e=>patchProfile({email:e.target.value})}/></label>
+        <label>Instagram URL<input value={profileDraft.instagramUrl}
+          onChange={e=>patchProfile({instagramUrl:e.target.value})}/></label>
+
+        <div className="profile-image-block">
+          <span className="field-label">About background image</span>
+          <p className="photo-crop-note">{profileDraft.aboutImageUrl
+            ?profileDraft.aboutImagePhotoId
+              ?"Using a photo from your sections. If it is hidden or moved to the private pool, About falls back to the automatic photo."
+              :"Using an uploaded image. It is not added to any section."
+            :"Automatic: the site picks the About background photo for you."}</p>
+          <div className="modal-actions">
+            <button type="button" className="btn-ghost"
+              onClick={()=>{setPickerQuery("");setPickerFor("about")}}>
+              Choose from photos</button>
+            <button type="button" className="btn-ghost"
+              disabled={!!profileUploading}
+              onClick={()=>{profileUploadFor.current="about";
+                profileFileRef.current?.click()}}>
+              {profileUploading==="about"?"Uploading…":"Upload image"}</button>
+            {profileDraft.aboutImageUrl&&
+              <button type="button" className="btn-ghost"
+                onClick={()=>patchProfile({aboutImageUrl:"",
+                  aboutImagePhotoId:"",aboutCrop:DEFAULT_CROP})}>
+                Use automatic</button>}
+          </div>
+          {profileDraft.aboutImageUrl&&
+            <FocalCrop url={profileDraft.aboutImageUrl}
+              value={profileDraft.aboutCrop}
+              onChange={c=>patchProfile({aboutCrop:c})}
+              label="About background crop focal point"/>}
+        </div>
+
+        <div className="profile-image-block">
+          <span className="field-label">Profile photo</span>
+          <p className="photo-crop-note">{profileDraft.profileImageUrl
+            ?profileDraft.profileImagePhotoId
+              ?"Using a photo from your sections, also shown on Contact. If it is hidden or moved to the private pool, the current profile image returns."
+              :"Using an uploaded image, also shown on Contact. It is not added to any section."
+            :"Using the current profile image."}</p>
+          <div className="modal-actions">
+            <button type="button" className="btn-ghost"
+              onClick={()=>{setPickerQuery("");setPickerFor("profile")}}>
+              Choose from photos</button>
+            <button type="button" className="btn-ghost"
+              disabled={!!profileUploading}
+              onClick={()=>{profileUploadFor.current="profile";
+                profileFileRef.current?.click()}}>
+              {profileUploading==="profile"?"Uploading…":"Upload image"}</button>
+            {profileDraft.profileImageUrl&&
+              <button type="button" className="btn-ghost"
+                onClick={()=>patchProfile({profileImageUrl:"",
+                  profileImagePhotoId:"",profileCrop:DEFAULT_CROP})}>
+                Use current image</button>}
+          </div>
+          {profileDraft.profileImageUrl&&
+            <FocalCrop url={profileDraft.profileImageUrl}
+              value={profileDraft.profileCrop}
+              onChange={c=>patchProfile({profileCrop:c})}
+              label="Profile photo crop focal point"/>}
+        </div>
+
+        <input ref={profileFileRef} type="file" accept="image/*" hidden
+          onChange={e=>{const f=e.target.files?.[0];
+            if(f)void uploadProfileImage(f);e.target.value=""}}/>
+        <div className="modal-actions">
+          <button className="btn-primary" onClick={saveProfile}
+            disabled={busy||!!profileUploading}>
+            {busy?"Saving…":"Save profile"}</button>
+          <button className="btn-ghost"
+            onClick={()=>setProfileOpen(false)}>Cancel</button>
+          <button className="btn-ghost"
+            onClick={()=>setProfileDraft(DEFAULT_PROFILE)}>
+            Reset to current defaults</button>
+        </div>
+      </div>
+    </div>
+  </div>}
+
+  {pickerFor&&<div className="modal-overlay picker-overlay"
+    onClick={e=>{if(e.target===e.currentTarget)setPickerFor(null)}}>
+    <div className="photo-modal picker-modal" role="dialog" aria-modal="true"
+      aria-label={pickerFor==="about"
+        ?"Choose About background photo":"Choose profile photo"}>
+      <button className="modal-x" aria-label="Close"
+        onClick={()=>setPickerFor(null)}><CloseIco/></button>
+      <div className="modal-fields">
+        <h3>{pickerFor==="about"
+          ?"Choose About background photo":"Choose profile photo"}</h3>
+        <p className="photo-crop-note">Only photos already shown on the
+          site are listed — private pool and hidden photos stay private.</p>
+        <span className="search-wrap"><SearchIco/>
+          <input className="search" type="search" autoFocus
+            placeholder="Search caption or location" value={pickerQuery}
+            onChange={e=>setPickerQuery(e.target.value)}
+            aria-label="Search photos"/></span>
+        {pickerPhotos.length===0
+          ?<p className="admin-empty">No public photos match.</p>
+          :<div className="picker-grid">
+            {pickerPhotos.map(ph=>(
+              <button key={ph.id} type="button" className="picker-item"
+                onClick={()=>pickProfilePhoto(ph)}
+                aria-label={`Use ${ph.caption||"photo"} from ${listTitle(ph.sectionId||POOL_ID)}`}>
+                <img src={ph.url} alt="" loading="lazy"
+                  style={{...cropImgStyle(ph),
+                    objectFit:isDefaultCrop(photoCrop(ph))?"contain":"cover"} as React.CSSProperties}/>
+                <span><b>{ph.caption||"No title"}</b>
+                  <small>{listTitle(ph.sectionId||POOL_ID)}
+                    {ph.location?` · ${ph.location}`:""}</small></span>
+              </button>))}
+          </div>}
+        <div className="modal-actions">
+          <button className="btn-ghost"
+            onClick={()=>setPickerFor(null)}>Cancel</button>
         </div>
       </div>
     </div>

@@ -90,6 +90,22 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    {id:"wix-france-6",field:"location",from:"France",to:"Antwerp, Belgium"},
    {id:"wix-machu-picchu-6",field:"caption",from:"Up and Close",to:"Up Close"},
    {id:"wix-italy-15",field:"location",from:"Lucca, Italy",to:"Italy"},
+   // Generic placeholders and duplicate titles renamed from the image
+   // itself (Dec 28, 2026). One of each duplicate keeps its title.
+   {id:"wix-florida-3",field:"caption",from:"Florida 3",to:"Folded Light"},
+   {id:"wix-florida-1",field:"caption",from:"Florida 1",to:"Steel and Sky"},
+   {id:"wix-florida-4",field:"caption",from:"Florida 4",to:"Under the Balcony"},
+   {id:"wix-florida-9",field:"caption",from:"Florida 9",to:"The Banquet"},
+   {id:"wix-florida-6",field:"caption",from:"Florida 6",to:"The Drawing Room"},
+   {id:"wix-florida-8",field:"caption",from:"Florida 8",to:"Lamplight"},
+   {id:"wix-florida-11",field:"caption",from:"Florida 11",to:"Gilded Chairs"},
+   {id:"wix-socal-23",field:"caption",from:"SoCal 23",to:"Chasing Light"},
+   {id:"wix-machu-picchu-3",field:"caption",from:"Machu Picchu",to:"Morning at Machu Picchu"},
+   {id:"wix-socal-3",field:"caption",from:"The Arc",to:"Arc at Dusk"},
+   {id:"wix-hawaii-2",field:"caption",from:"Weathering the Storm",to:"The Lone Tree"},
+   {id:"wix-hawaii-3",field:"caption",from:"Weathering the Storm",to:"Driftwood Shore"},
+   {id:"wix-socal-13",field:"caption",from:"Flight",to:"In Formation"},
+   {id:"wix-machu-picchu-7",field:"caption",from:"Peace",to:"Above the Clouds"},
  ] as const;
  for(const f of fixes){
    const row=ph.find((x:any)=>x.id===f.id);

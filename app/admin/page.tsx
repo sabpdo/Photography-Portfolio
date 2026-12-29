@@ -981,19 +981,22 @@ export default function Admin(){
         </div>
       </div>})()}
 
-    {mode!=="edit"&&flagged.length>0&&<section className="meta-flags"
-      aria-label="Photos needing a title or location">
-      <h3>Needs title or location ({flagged.length})</h3>
+    {mode!=="edit"&&(()=>{const flaggedHere=flagged.filter(
+      ph=>(ph.sectionId||POOL_ID)===sel);
+      if(!flaggedHere.length)return null;
+      return <section className="meta-flags"
+      aria-label={`Photos in ${currentTitle} needing a title or location`}>
+      <h3>Needs title or location in {currentTitle} ({flaggedHere.length})</h3>
       <p>Missing and generic titles are hidden on the public site.
         Click a photo to fill it in.</p>
-      <ul>{flagged.map(ph=>(
+      <ul>{flaggedHere.map(ph=>(
         <li key={ph.id}><button type="button" onClick={()=>openModal(ph)}>
           <img src={ph.url} alt="" loading="lazy"/>
           <span><b>{ph.caption||"No title"}</b>
             <small>{listTitle(ph.sectionId||POOL_ID)} · {(metaIssues.get(ph.id)||[]).join(", ")}</small>
           </span></button></li>))}
       </ul>
-    </section>}
+    </section>})()}
 
     {mode!=="edit"&&<div className="admin-toolbar">
       <span className="search-wrap"><SearchIco/>

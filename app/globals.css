@@ -2807,3 +2807,200 @@ body.is-dragging .row-drag-handle{cursor:grabbing}
 @media (max-width:760px){
  .photo-row .row-pick{order:4;margin-left:auto}
 }
+
+/* ===== Dec 29 admin tiles + profile modal scroll =====
+   Tile jank root causes fixed here:
+   - content-visibility with contain-intrinsic-size:auto 260px set a
+     260px intrinsic WIDTH too, so phone columns blew out past the
+     screen edge, and the 260px height guess shifted every tile below
+     as it scrolled into view (doc height grew ~344px over one
+     scroll-through at 390px). Tiles now render at exact height.
+   - Caption height varied 54-73px with title wrap / flag lines, so
+     grid rows jumped between photos and modes. Caption is now a
+     fixed two-line block; copy/delete live in it, reserved in every
+     mode, instead of overlaying (and overlapping) the action bar.
+   - The action bar wrapped to two rows of unequal pills (Move had no
+     icon) covering half the photo. One fixed-height pill bar now:
+     equal buttons, icon+label, never wraps.
+   - Picked tiles shrank the photo (scale .97), rearrange mode wiggled
+     every tile forever, hover scaled badges/buttons: constant
+     repaint. Selection/hover are outline/background only now. */
+.photo-grid{grid-template-columns:repeat(auto-fill,minmax(min(215px,100%),1fr));
+ gap:20px 18px}
+.photo-grid figure{content-visibility:visible;contain-intrinsic-size:none;
+ min-width:0}
+.tile-img{display:block;position:relative;aspect-ratio:4/3;
+ background:#F3EAD8;border-radius:12px;overflow:hidden}
+.photo-grid figure .tile-img img{position:absolute;inset:0;width:100%;
+ height:100%;aspect-ratio:auto;object-fit:contain;background:transparent;
+ border-radius:0;transition:none;animation:tileImgIn .28s ease both}
+@keyframes tileImgIn{from{opacity:0}to{opacity:1}}
+.photo-grid figure.picked .tile-img img{transform:scale(var(--crop-zoom,1))}
+.photo-grid figure.picked{outline:3px solid var(--gold);outline-offset:2px}
+.select-mode .photo-grid figure:hover{outline:2px solid rgba(201,168,106,.65);
+ outline-offset:2px}
+.select-mode .photo-grid figure.picked:hover{outline:3px solid var(--gold)}
+.editing .tile-img,.editing .photo-grid figure:nth-child(even) .tile-img{
+ animation:none}
+.pick-badge::before{transition:background .18s}
+.pick-badge:hover::before{transform:none}
+.tile-badges{max-width:calc(100% - 76px)}
+.tile-badges .cover-badge,.tile-badges .hidden-badge{white-space:nowrap;
+ overflow:hidden;text-overflow:ellipsis;max-width:100%;
+ font-size:10.5px;padding:4px 8px}
+/* One action bar for tiles and rows: a single quiet pill, equal
+   buttons, fixed height, no wrap, no per-button shadows. */
+.tile-bar,.row-actions{display:flex;flex-wrap:nowrap;gap:2px;padding:3px;
+ background:rgba(255,253,248,.97);border:1px solid var(--line-soft);
+ border-radius:999px;box-shadow:0 10px 24px -12px rgba(40,32,20,.45);
+ animation:tileImgIn .18s ease both}
+.tile-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:2}
+.row-actions{box-shadow:none;background:var(--cream)}
+.row-actions .tile-btn{padding:0 16px}
+.tile-bar .tile-btn,.row-actions .tile-btn{display:inline-flex;
+ align-items:center;justify-content:center;gap:5px;min-width:0;
+ height:44px;min-height:44px;padding:0 10px;border:0;border-radius:999px;
+ background:transparent;box-shadow:none;font:inherit;font-size:12px;
+ font-weight:600;line-height:1;color:var(--ink-soft);cursor:pointer;
+ white-space:nowrap;transition:background .15s,color .15s}
+.tile-bar .tile-btn{flex:1 1 0}
+.tile-bar .tile-btn:hover,.row-actions .tile-btn:hover{
+ background:#F1EAD9;color:var(--ink);border-color:transparent}
+.tile-bar .tile-btn:focus-visible,.row-actions .tile-btn:focus-visible{
+ outline:2px solid var(--gold);outline-offset:-2px}
+.tile-btn .ico{width:15px;height:15px;flex:0 0 auto}
+.tile-btn-label{overflow:hidden;text-overflow:ellipsis}
+/* Fixed two-line caption; copy/delete reserved at its right in every
+   mode so the title width never shifts when modes change. */
+.photo-grid figcaption{display:flex;flex-direction:row;align-items:flex-start;
+ gap:2px;margin-top:8px;min-height:48px;min-width:0}
+.cap-main{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;
+ gap:3px;padding-top:3px}
+.photo-grid .cap-text,.photo-grid .cap-loc,.photo-grid .cap-flag{
+ display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ line-height:1.35}
+.photo-grid .cap-loc,.photo-grid .cap-flag{font-size:12px}
+.cap-actions{flex:0 0 90px;width:90px;height:44px;display:flex;gap:2px;
+ justify-content:flex-end}
+.cap-actions .tile-copy,.cap-actions .tile-delete{position:static;
+ width:44px;height:44px;flex:0 0 auto;display:flex;align-items:center;
+ justify-content:center;border:0;border-radius:999px;background:transparent;
+ box-shadow:none;opacity:1;transform:none;color:var(--muted);cursor:pointer;
+ transition:background .15s,color .15s}
+.cap-actions .tile-copy:hover{background:#F1EAD9;color:var(--ink)}
+.cap-actions .tile-delete{color:#B08A7E}
+.cap-actions .tile-delete:hover{background:var(--danger);color:#FFF7F2}
+.cap-actions .tile-copy:focus-visible,.cap-actions .tile-delete:focus-visible{
+ outline:2px solid var(--gold);outline-offset:-2px;opacity:1;transform:none}
+/* Rows keep one height whether or not a photo has badges. */
+.row-badges{min-height:22px}
+.row-badges:empty{display:flex}
+.row-meta>*{min-width:0}
+.admin2 .seg-btn{transition:background .18s,color .18s,box-shadow .18s}
+@media (max-width:760px){
+ .photo-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 12px}
+ .tile-bar{left:6px;right:6px;bottom:6px}
+ /* Four labelled buttons cannot sit side by side in a half-screen
+    tile, so phone buttons stack icon over label in the same bar. */
+ .tile-bar .tile-btn{flex-direction:column;gap:2px;height:48px;
+  min-height:48px;padding:0 2px;font-size:10px}
+ .cap-actions{flex-basis:72px;width:72px}
+ .cap-actions .tile-copy,.cap-actions .tile-delete{width:36px}
+ .admin-main{padding:16px 14px}
+ .row-actions{order:5;flex:1 1 calc(100% - 44px);margin-left:44px;padding:3px}
+ .row-actions .tile-btn{flex:1 1 0;padding:0 4px}
+}
+@media (prefers-reduced-motion:reduce){
+ .photo-grid figure .tile-img img,.tile-bar,.row-actions{animation:none}
+ .tile-bar .tile-btn,.row-actions .tile-btn,
+ .cap-actions .tile-copy,.cap-actions .tile-delete{transition:none}}
+
+/* Profile / dialog scroll: grid rows were content-sized
+   (min-height:auto), so the fields column grew to its full 1595px
+   inside an 844px modal — clipped, no internal scroll, and the wheel
+   scrolled the page behind instead. Rows now shrink to the modal,
+   each column scrolls itself, phones get one scroller for the whole
+   profile sheet, header and Save stay pinned, and body scroll is
+   locked from JS while any dialog is open. */
+.modal-overlay{overscroll-behavior:contain;padding:16px}
+.photo-modal{max-height:calc(100dvh - 32px);
+ grid-template-rows:minmax(0,1fr)}
+.modal-fields,.profile-preview{min-height:0;min-width:0;overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+ touch-action:pan-y;scrollbar-gutter:stable;
+ scroll-padding-top:72px;scroll-padding-bottom:92px}
+.profile-modal{max-height:calc(100dvh - 32px)}
+.profile-fields{padding:0 28px}
+.profile-fields>h3{position:sticky;top:0;z-index:3;background:#FFFDF8;
+ margin:0 -28px;padding:24px 28px 12px}
+.profile-fields>.modal-actions.profile-save-bar:last-child{
+ position:sticky;bottom:0;z-index:3;background:#FFFDF8;
+ border-top:1px solid #EFE7D8;margin:4px -28px 0;
+ padding:14px 28px calc(16px + env(safe-area-inset-bottom))}
+.profile-save-bar .btn-primary:hover,.profile-save-bar .btn-ghost:hover,
+.edit-save-bar .btn-primary:hover,.edit-save-bar .btn-ghost:hover{
+ transform:none}
+.edit-photo-modal .modal-fields{padding-bottom:0}
+.edit-photo-modal .edit-save-bar{bottom:0;border-top:1px solid #EFE7D8;
+ margin:4px -28px 0;padding:14px 28px 16px}
+.picker-grid{max-height:none;overflow:visible}
+@media (max-width:760px){
+ .modal-overlay{padding:8px}
+ .photo-modal{width:100%;max-height:calc(100dvh - 16px);
+  grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);
+  overflow:hidden;border-radius:16px}
+ .modal-fields{padding:20px}
+ .edit-photo-modal{max-height:calc(100dvh - 16px)}
+ .edit-photo-modal .modal-fields{padding:18px 18px 0;overflow-y:auto}
+ .edit-photo-modal .edit-save-bar{bottom:0;margin:4px -18px 0;
+  padding:12px 18px calc(14px + env(safe-area-inset-bottom))}
+ /* One scroller for the whole profile sheet: preview, then fields.
+    Save pins to the bottom, the title pins once reached, and the
+    close button stays put instead of scrolling away with the sheet. */
+ .profile-modal{display:flex;flex-direction:column;overflow-y:auto;
+  overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;scroll-padding-top:64px;scroll-padding-bottom:92px}
+ .profile-preview{flex:0 0 auto;overflow:visible;padding:20px 20px 4px}
+ .profile-fields{flex:0 0 auto;overflow:visible;padding:0 20px}
+ .profile-fields>h3{margin:0 -20px;padding:16px 20px 10px}
+ .profile-fields>.modal-actions.profile-save-bar:last-child{
+  margin:4px -20px 0;
+  padding:12px 20px calc(14px + env(safe-area-inset-bottom))}
+ .profile-modal .modal-x{position:fixed;z-index:75;
+  top:calc(14px + env(safe-area-inset-top));right:14px}
+ /* 16px fields stop iOS zooming (and jumping) on focus. */
+ .admin2 input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+ .admin2 select,.admin2 textarea{font-size:16px}
+}
+/* List rows: meta shrinks (never wraps under the thumb), badges stay
+   on one line, phone actions take the full row width. */
+.photo-row{flex-wrap:wrap}
+.row-meta{flex:1 1 0;min-width:0}
+.row-badges{flex-wrap:nowrap;overflow:hidden}
+.row-badges .row-badge{white-space:nowrap;overflow:hidden;
+ text-overflow:ellipsis;min-width:0}
+@media (max-width:760px){
+ .row-actions{flex:1 1 100%;margin-left:0}
+ .cap-actions{flex-basis:68px;width:68px}
+ .cap-actions .tile-copy,.cap-actions .tile-delete{width:34px}
+}
+.row-badges{height:26px;align-items:center}
+.row-badges .row-badge{display:inline-flex;align-items:center;height:24px;
+ padding:0 8px;box-sizing:border-box}
+.row-badges .fav-badge{width:24px;padding:0;justify-content:center}
+.row-meta .cap-text{line-height:1.3}
+.row-meta .cap-loc,.row-meta .cap-flag{font-size:12px;line-height:1.3}
+.tile-bar .tile-btn{padding:0 4px;gap:4px;font-size:11.5px}
+.tile-bar .tile-btn .ico{width:14px;height:14px}
+.cap-actions{flex-basis:76px;width:76px}
+.cap-actions .tile-copy,.cap-actions .tile-delete{width:38px}
+.row-badges .row-badge{flex:0 0 auto}
+.row-badges .meta-badge{flex:1 1 auto;min-width:0}
+@media (max-width:760px){
+ .tile-bar .tile-btn{padding:0 2px;font-size:10px}
+ .cap-actions{flex-basis:68px;width:68px}
+ .cap-actions .tile-copy,.cap-actions .tile-delete{width:34px}
+}
+.tile-bar{left:6px;right:6px;bottom:6px;padding:2px;gap:1px}
+.tile-bar .tile-btn{padding:0 2px;gap:3px;font-size:11px}
+@media (max-width:760px){.tile-bar .tile-btn{font-size:10px;gap:2px}}

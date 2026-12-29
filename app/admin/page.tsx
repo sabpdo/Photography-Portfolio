@@ -720,8 +720,10 @@ export default function Admin(){
    lastPick.current=p.id;setSelected(next)}
  function paintPick(p:Photo){
    if(!paint.current?.on)return;
+   // Capture now: the updater can run after pointerup nulls paint.
+   const add=paint.current.add;
    setSelected(prev=>{const n=new Set(prev);
-     paint.current!.add?n.add(p.id):n.delete(p.id);return n})}
+     add?n.add(p.id):n.delete(p.id);return n})}
  // Drag to multiselect: press a checkbox (or an unselected tile in Select
  // mode) and drag across tiles. Works for mouse, touch and pen - tiles
  // under the pointer are found with elementFromPoint, since pointerenter
@@ -1091,6 +1093,23 @@ export default function Admin(){
    if(el){el.scrollIntoView({block:"center",behavior:"smooth"});
      el.focus({preventScroll:true})}
    setCropSpotlight(false)},[modal,cropSpotlight]);
+ // Dialogs scroll internally; the page behind them must not. Lock
+ // body scroll (compensating for the scrollbar so nothing shifts
+ // sideways) whenever any modal is open.
+ const anyDialog=!!(modal||profileOpen||pickerFor||bulkEdit||confirmDlg||
+   renameBatchOpen||dupeOpen||paletteOpen);
+ useEffect(()=>{if(!anyDialog)return;
+   const html=document.documentElement,body=document.body;
+   const prev={htmlOverflow:html.style.overflow,bodyOverflow:body.style.overflow,
+     paddingRight:body.style.paddingRight,overscroll:body.style.overscrollBehavior};
+   const bar=innerWidth-html.clientWidth;
+   html.style.overflow="hidden";body.style.overflow="hidden";
+   body.style.overscrollBehavior="none";
+   if(bar>0)body.style.paddingRight=`${bar}px`;
+   return ()=>{html.style.overflow=prev.htmlOverflow;
+     body.style.overflow=prev.bodyOverflow;
+     body.style.paddingRight=prev.paddingRight;
+     body.style.overscrollBehavior=prev.overscroll}},[anyDialog]);
  useEffect(()=>{const h=(e:KeyboardEvent)=>{if(e.key==="Escape"){setModal(null);setBulkEdit(false);
      setPickerFor(null);setProfileOpen(false);
    setMoveOpen(false);setSortOpen(false);setConfirmDlg(null);setRenameOpen(false);setSecMenu(null);
@@ -1108,26 +1127,29 @@ export default function Admin(){
     vanished, so there was no obvious way to edit that photo. */
  const renderPhotoActions=(photo:Photo,variant:"tile"|"row")=>(
   <span className={variant==="tile"?"tile-bar":"row-actions"}>
-   <button type="button" className="tile-move"
+   <button type="button" className="tile-btn tile-move"
      aria-label={`Move photo ${photo.caption||"Untitled"} to another section`}
      aria-haspopup="menu" aria-expanded={moveMenu?.id===photo.id}
      onPointerDown={e=>e.stopPropagation()}
      onClick={e=>{e.stopPropagation();
-       toggleMoveMenu(photo,e.currentTarget as HTMLElement)}}>Move</button>
-   <button type="button" aria-label={`Edit ${photo.caption||"photo"}`}
+       toggleMoveMenu(photo,e.currentTarget as HTMLElement)}}>
+     <MoveIco/><span className="tile-btn-label">Move</span></button>
+   <button type="button" className="tile-btn"
+     aria-label={`Edit ${photo.caption||"photo"}`}
      onPointerDown={e=>e.stopPropagation()}
      onClick={e=>{e.stopPropagation();openModal(photo)}}>
-     <PencilIco/> Edit</button>
-   <button type="button" aria-label={`Adjust crop for ${photo.caption||"photo"}`}
+     <PencilIco/><span className="tile-btn-label">Edit</span></button>
+   <button type="button" className="tile-btn"
+     aria-label={`Adjust crop for ${photo.caption||"photo"}`}
      onPointerDown={e=>e.stopPropagation()}
      onClick={e=>{e.stopPropagation();openModal(photo,true)}}>
-     <CropIco/> Crop</button>
-   {!isPool&&photo.id!==coverId&&<button type="button"
+     <CropIco/><span className="tile-btn-label">Crop</span></button>
+   {!isPool&&photo.id!==coverId&&<button type="button" className="tile-btn"
      aria-label={`Set ${photo.caption||"photo"} as section cover`}
      onPointerDown={e=>e.stopPropagation()}
      onClick={async e=>{e.stopPropagation();
        await act("setCover",{id:photo.id,sectionId:sel},"Set as section cover")}}>
-     <StarIco/> Cover</button>}
+     <StarIco/><span className="tile-btn-label">Cover</span></button>}
   </span>);
 
  /* ---------- About / profile settings ---------- */
@@ -1716,28 +1738,31 @@ export default function Admin(){
             {isPool&&mode!=="edit"
               ?<span className="hidden-badge pool-badge"><LockIco/> Private</span>
               :p.hidden&&<span className="hidden-badge">Hidden</span>}
-            {metaIssues.has(p.id)&&<span className="meta-badge">
-              {(metaIssues.get(p.id)||[]).join(" · ")}</span>}
             </span>
-            {mode==="normal"&&<button type="button" className="tile-copy"
-              aria-label={`Copy photo ${p.caption||"Untitled"}`}
-              title="Copy photo (paste into a section or the pool)"
-              onPointerDown={e=>e.stopPropagation()}
-              onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>}
             {mode!=="edit"&&renderPhotoActions(p,"tile")}
-            {mode==="normal"&&<button type="button" className="tile-delete"
-              aria-label={`Delete photo ${p.caption||"Untitled"}`}
-              title="Delete photo"
-              onPointerDown={e=>e.stopPropagation()}
-              onClick={e=>{e.stopPropagation();deletePhotos([p])}}><TrashIco/></button>}
           </span>
           <figcaption>
-            <span className="cap-text">{p.caption||"No title"}</span>
-            {p.location
-              ?<small className="cap-loc">{p.location}</small>
-              :<small className="cap-flag">Missing location</small>}
-            {metaIssues.has(p.id)&&<small className="cap-flag">
-              {(metaIssues.get(p.id)||[]).join(", ")}</small>}
+            <span className="cap-main">
+              <span className="cap-text">{p.caption||"No title"}</span>
+              <small className={metaIssues.has(p.id)?"cap-flag":"cap-loc"}>
+                {[p.location||"Missing location",
+                  ...(metaIssues.get(p.id)||[])
+                    .filter(x=>x!=="Missing location")].join(" · ")}</small>
+            </span>
+            <span className="cap-actions">
+              {mode==="normal"&&<>
+              <button type="button" className="tile-copy"
+                aria-label={`Copy photo ${p.caption||"Untitled"}`}
+                title="Copy photo (paste into a section or the pool)"
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>
+              <button type="button" className="tile-delete"
+                aria-label={`Delete photo ${p.caption||"Untitled"}`}
+                title="Delete photo"
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();deletePhotos([p])}}><TrashIco/></button>
+              </>}
+            </span>
           </figcaption>
         </figure>)})}
     </div>}
@@ -2161,7 +2186,7 @@ export default function Admin(){
     </div>
   </div>}
 
-  {profileOpen&&<div className="modal-overlay"
+  {profileOpen&&<div className="modal-overlay profile-overlay"
     onClick={e=>{if(e.target===e.currentTarget)setProfileOpen(false)}}>
     <div className="photo-modal profile-modal" role="dialog" aria-modal="true"
       aria-label="About and profile settings">
@@ -2312,14 +2337,16 @@ export default function Admin(){
           onChange={e=>{const f=e.target.files?.[0];
             if(f)void uploadProfileImage(f);e.target.value=""}}/>
         <div className="modal-actions">
+          <button className="btn-ghost"
+            onClick={()=>setProfileDraft(DEFAULT_PROFILE)}>
+            Reset to current defaults</button>
+        </div>
+        <div className="modal-actions profile-save-bar">
           <button className="btn-primary" onClick={saveProfile}
             disabled={busy||!!profileUploading}>
             {busy?"Saving…":"Save profile"}</button>
           <button className="btn-ghost"
             onClick={()=>setProfileOpen(false)}>Cancel</button>
-          <button className="btn-ghost"
-            onClick={()=>setProfileDraft(DEFAULT_PROFILE)}>
-            Reset to current defaults</button>
         </div>
       </div>
     </div>

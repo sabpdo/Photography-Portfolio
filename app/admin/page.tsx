@@ -182,6 +182,20 @@ export default function Admin(){
  const loadInquiries=async()=>{const r=await fetch("/api/admin/inquiries");
    if(r.ok){const d=await r.json();setInquiries(d.inquiries||[])}};
  useEffect(()=>{if(authed)loadInquiries()},[authed]);
+ // Tile Move menu is fixed-position: close it when the page scrolls
+ // under it (scrolling inside the menu itself stays), on resize, Esc.
+ useEffect(()=>{if(!moveMenu)return;
+   const onScroll=(e:Event)=>{
+     if((e.target as HTMLElement)?.closest?.(".tile-move-menu"))return;
+     setMoveMenu(null)};
+   const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setMoveMenu(null)};
+   const onResize=()=>setMoveMenu(null);
+   addEventListener("scroll",onScroll,true);
+   addEventListener("keydown",onKey);
+   addEventListener("resize",onResize);
+   return ()=>{removeEventListener("scroll",onScroll,true);
+     removeEventListener("keydown",onKey);
+     removeEventListener("resize",onResize)}},[moveMenu]);
  // Subtitle editor follows the selected chapter (blank = none shown).
  useEffect(()=>{const sec=(data?.sections||[]).find(x=>x.id===sel);
    setSubVal(meaningfulSubtitle(sec?.subtitle));
@@ -289,8 +303,9 @@ export default function Admin(){
    const map=f.kind==="photo"?photoEls.current:secEls.current;
    map.forEach((el,id)=>{const old=f.rects.get(id);if(!old)return;
      const now=el.getBoundingClientRect();const dx=old.left-now.left,dy=old.top-now.top;
-     if(dx||dy)el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],
-       {duration:340,easing:"cubic-bezier(.22,1.35,.36,1)"})})});
+     if(dx||dy){el.getAnimations().forEach(a=>a.cancel());
+       el.animate([{transform:`translate(${dx}px,${dy}px)`},{transform:"none"}],
+       {duration:240,easing:"cubic-bezier(.22,1,.36,1)"})}})});
  function moveDraft(kind:string,id:string,toIndex:number,ids:string[]=[id]){
    if(kind==="photo"&&draftPhotosRef.current){
      const cur=selRef.current;
@@ -349,23 +364,43 @@ export default function Admin(){
      lx:e.clientX,ly:e.clientY,
      rects:new Map<string,DOMRect>(),secRects:new Map<string,DOMRect>(),
      rectsDirty:true,lastSwap:0,hoverTarget:null as string|null,hoverTimer:0 as any};
+   const layoutRect=(node:HTMLElement)=>{
+     const r=node.getBoundingClientRect();
+     const t=getComputedStyle(node).transform;
+     if(!t||t==="none")return r;
+     const m=t.match(/matrix\(([^)]+)\)/);if(!m)return r;
+     const parts=m[1].split(",").map(Number);
+     const tx=parts[4]||0,ty=parts[5]||0;
+     return new DOMRect(r.left-tx,r.top-ty,r.width,r.height)};
    const captureRects=()=>{
      st.rects.clear();st.secRects.clear();
      if(kind==="photo"){
-       photoEls.current.forEach((node,tid)=>st.rects.set(tid,node.getBoundingClientRect()));
-       secEls.current.forEach((node,tid)=>st.secRects.set(tid,node.getBoundingClientRect()));
+       photoEls.current.forEach((node,tid)=>st.rects.set(tid,layoutRect(node)));
+       secEls.current.forEach((node,tid)=>st.secRects.set(tid,layoutRect(node)));
      }else{
        secEls.current.forEach((node,tid)=>{if(tid!==POOL_ID)
-         st.rects.set(tid,node.getBoundingClientRect())});
+         st.rects.set(tid,layoutRect(node))});
      }
      st.rectsDirty=false};
-   const tick=()=>{if(!st.active)return;
-     const k=reduced?1:.34;
+   let lastTick=0,tiltNow=1.5;
+   const tick=(now:number)=>{if(!st.active)return;
+     const dt=lastTick?Math.min(50,now-lastTick):16;lastTick=now;
+     const k=reduced?1:1-Math.exp(-dt/55);
      const px=st.cx;st.cx+=(st.tx-st.cx)*k;st.cy+=(st.ty-st.cy)*k;
-     const tilt=reduced?0:Math.max(-4,Math.min(4,(st.cx-px)*.55))+1.5;
+     const tiltTarget=reduced?0:
+       Math.max(-3.5,Math.min(3.5,(st.cx-px)*.45))+1.5;
+     tiltNow+=(tiltTarget-tiltNow)*(reduced?1:1-Math.exp(-dt/90));
      const g=ghostRef.current;
      if(g)g.style.transform=
-       `translate3d(${st.cx}px,${st.cy}px,0) rotate(${tilt}deg) scale(1.04)`;
+       `translate3d(${st.cx}px,${st.cy}px,0) rotate(${tiltNow}deg) scale(1.04)`;
+     // Edge auto-scroll runs every frame, so holding still at the edge
+     // keeps scrolling at a steady, distance-based speed.
+     const edge=90;
+     if(st.ly<edge||st.ly>innerHeight-edge){
+       const depth=st.ly<edge?edge-st.ly:st.ly-(innerHeight-edge);
+       const dir=st.ly<edge?-1:1;
+       window.scrollBy(0,dir*Math.min(18,depth*.22)*(dt/16));
+       st.rectsDirty=true}
      st.raf=requestAnimationFrame(tick)};
    const activate=(x:number,y:number)=>{if(st.active)return;st.active=true;
      clearTimeout(longPress.current);
@@ -375,11 +410,15 @@ export default function Admin(){
        setDraftSecs(snap.secs);setDraftPhotos(snap.photos);
        setQuery("");setFilter("all");setSortBy("manual");setMode("edit")}
      st.tx=st.cx=x-grabX;st.ty=st.cy=y-grabY;captureRects();
+     // Entering rearrange mode re-renders and shifts the grid; recapture
+     // hit rects once that layout lands or swaps aim at stale positions.
+     requestAnimationFrame(()=>requestAnimationFrame(()=>{
+       if(st.active)captureRects()}));
      document.body.classList.add("is-dragging");
      setDrag({kind,id,ids,x:st.cx,y:st.cy,w:r.width,
        h:kind==="photo"?r.width*0.82:r.height,img,
        title:ids.length>1?`${ids.length} photos`:title});
-     st.raf=requestAnimationFrame(tick)};
+     lastTick=0;tiltNow=1.5;st.raf=requestAnimationFrame(tick)};
    if(e.pointerType!=="mouse")st.timer=setTimeout(()=>activate(e.clientX,e.clientY),220);
    const revert=()=>{
      draftSecsRef.current=snap.secs;draftPhotosRef.current=snap.photos;
@@ -388,6 +427,7 @@ export default function Admin(){
    const onKey=(ev:KeyboardEvent)=>{
      if(ev.key==="Escape"&&st.active){st.cancelled=true;finish()}};
    const move=(ev:PointerEvent)=>{
+     const pvx=st.lx,pvy=st.ly;
      st.lx=ev.clientX;st.ly=ev.clientY;
      if(!st.active){
        if(e.pointerType==="mouse"&&Math.hypot(ev.clientX-st.sx,ev.clientY-st.sy)>7)activate(ev.clientX,ev.clientY);
@@ -395,7 +435,6 @@ export default function Admin(){
        else return}
      ev.preventDefault();
      st.tx=ev.clientX-grabX;st.ty=ev.clientY-grabY;
-     if(ev.clientY<90)window.scrollBy(0,-14);else if(ev.clientY>innerHeight-90)window.scrollBy(0,14);
      if(st.rectsDirty)captureRects();
      if(kind==="photo"){
        let hover:string|null=null;
@@ -411,9 +450,13 @@ export default function Admin(){
      }
      const list=kind==="photo"?(draftPhotosRef.current?.[selRef.current]||[]):(draftSecsRef.current||[]);
      st.rects.forEach((b,tid)=>{if(ids.includes(tid))return;
-       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY>b.bottom){
+       if(ev.clientX>b.left&&ev.clientX<b.right&&ev.clientY>b.top&&ev.clientY<b.bottom){
+         const cx=b.left+b.width/2,cy=b.top+b.height/2;
+         const past=(ev.clientX>pvx&&ev.clientX>cx)||(ev.clientX<pvx&&ev.clientX<cx)||
+           (ev.clientY>pvy&&ev.clientY>cy)||(ev.clientY<pvy&&ev.clientY<cy);
+         if(!past)return;
          const now=performance.now();
-         if(now-st.lastSwap<90)return;
+         if(now-st.lastSwap<110)return;
          st.lastSwap=now;moveDraft(kind,id,list.indexOf(tid),ids);
          st.rectsDirty=true}})};
    const finish=async()=>{
@@ -1044,7 +1087,7 @@ export default function Admin(){
     </div>}
 
     <h3 className="photos-head">{visible.length} of {secPhotos(sel).length} photos
-      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to select · drag onto a section to move · Edit / Set as cover on the tile"}</span></h3>
+      <span>{mode==="edit"?" drag to rearrange":mode==="select"?" tap to select · shift-click for a range · drag selected photos to move them together":" click to select more · drag onto a section to move · Move / Edit / Cover on the tile"}</span></h3>
     {visible.length===0&&(secPhotos(sel).length===0
       ?<p className="admin-empty">{isPool?`The ${POOL_TITLE.toLowerCase()} is empty — upload photos above to keep them private, or drag photos here from a section.`:`No photos in ${currentTitle} yet — add some above, or drag some in from the ${POOL_TITLE.toLowerCase()} .`}</p>
       :<p className="admin-empty">No photos match your search or filter.{" "}
@@ -1081,25 +1124,33 @@ export default function Admin(){
           <span className="tile-img">
             <img src={p.url} alt={p.caption} loading="lazy" draggable={false}/>
             {mode==="edit"&&<span className="order-badge">{idx+1}</span>}
-            {mode==="select"&&<span className={"pick-badge"+(isSel?" on":"")}>{isSel?<CheckIco/>:""}</span>}
+            {mode!=="edit"&&<button type="button"
+              className={"pick-badge"+(isSel?" on":"")}
+              aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
+              aria-pressed={isSel}
+              onPointerDown={e=>e.stopPropagation()}
+              onClick={e=>{e.stopPropagation();togglePick(p,e);
+                if(mode==="normal")setMode("select")}}>{isSel?<CheckIco/>:""}</button>}
+            <span className="tile-badges">
+            {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
             {p.id===coverId&&mode!=="edit"&&<span className="cover-badge"><StarIco filled/> Cover</span>}
             {isPool&&mode!=="edit"
               ?<span className="hidden-badge pool-badge"><LockIco/> Private</span>
               :p.hidden&&<span className="hidden-badge">Hidden</span>}
-            {p.favorite&&<span className="fav-badge">{heart(true)}</span>}
             {metaIssues.has(p.id)&&<span className="meta-badge">
               {(metaIssues.get(p.id)||[]).join(" · ")}</span>}
+            </span>
             {mode==="normal"&&<button type="button" className="tile-copy"
               aria-label={`Copy photo ${p.caption||"Untitled"}`}
               title="Copy photo (paste into a section or the pool)"
               onPointerDown={e=>e.stopPropagation()}
               onClick={e=>{e.stopPropagation();copyPhotos([p])}}><CopyIco/></button>}
-            {mode==="normal"&&<button type="button" className="tile-move"
-              aria-label={`Move photo ${p.caption||"Untitled"} to another section`}
-              onPointerDown={e=>e.stopPropagation()}
-              onClick={e=>{e.stopPropagation();const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
-                setMoveMenu({id:p.id,caption:p.caption||"Untitled",x:r.left,y:r.bottom+6})}}>Move to…</button>}
-            {mode==="normal"&&<span className="tile-actions">
+            {mode==="normal"&&<span className="tile-bar">
+              <button type="button" className="tile-move"
+                aria-label={`Move photo ${p.caption||"Untitled"} to another section`}
+                onPointerDown={e=>e.stopPropagation()}
+                onClick={e=>{e.stopPropagation();const r=(e.currentTarget as HTMLElement).getBoundingClientRect();
+                  setMoveMenu({id:p.id,caption:p.caption||"Untitled",x:r.left,y:r.bottom+6})}}>Move</button>
               <button type="button" aria-label={`Edit ${p.caption||"photo"}`}
                 onPointerDown={e=>e.stopPropagation()}
                 onClick={e=>{e.stopPropagation();openModal(p)}}>Edit</button>
@@ -1107,7 +1158,7 @@ export default function Admin(){
                 aria-label={`Set ${p.caption||"photo"} as section cover`}
                 onPointerDown={e=>e.stopPropagation()}
                 onClick={async e=>{e.stopPropagation();
-                  await act("setCover",{id:p.id,sectionId:sel},"Set as section cover")}}><StarIco/> Set as cover</button>}
+                  await act("setCover",{id:p.id,sectionId:sel},"Set as section cover")}}><StarIco/> Cover</button>}
             </span>}
             {mode==="normal"&&<button type="button" className="tile-delete"
               aria-label={`Delete photo ${p.caption||"Untitled"}`}
@@ -1174,6 +1225,12 @@ export default function Admin(){
 
   {mode==="select"&&<div className="bulk-bar">
     <b>{selected.size} selected</b>
+    <button className="btn-ghost"
+      disabled={visible.length>0&&visible.every(p=>selected.has(p.id))}
+      onClick={()=>setSelected(prev=>new Set([...prev,...visible.map(p=>p.id)]))}>
+      Select all shown</button>
+    <button className="btn-ghost" disabled={!selected.size}
+      onClick={clearSel}>Clear</button>
     <span className="move-wrap">
       <button className="btn-ghost" disabled={!selected.size||busy}
         aria-haspopup="listbox" aria-expanded={moveOpen}
@@ -1226,7 +1283,9 @@ export default function Admin(){
   </div>}
 
   {moveMenu&&<div className="tile-move-menu" role="menu" aria-label={`Move ${moveMenu.caption} to`}
-    style={{left:Math.max(8,Math.min(moveMenu.x,innerWidth-240)),top:moveMenu.y}}>
+    style={{left:Math.max(8,Math.min(moveMenu.x,innerWidth-240)),
+      top:Math.max(12,Math.min(moveMenu.y,innerHeight-180)),
+      maxHeight:`calc(100dvh - ${Math.max(12,Math.min(moveMenu.y,innerHeight-180))+12}px)`}}>
     <p>Move “{moveMenu.caption}” to</p>
     {[{id:POOL_ID,title:POOL_TITLE},...secs].filter(x=>x.id!==sel).map(x=>(
       <button key={x.id} role="menuitem" onClick={()=>{const id=moveMenu.id;setMoveMenu(null);movePhotoTo(id,x.id)}}>{x.title}</button>))}

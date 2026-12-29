@@ -2279,3 +2279,50 @@ html,body{overflow-x:clip}
 .loc-option small{flex:0 0 auto;font-size:11.5px;font-weight:600;color:var(--muted)}
 .loc-option.on{background:#F1EAD9}
 @media (prefers-reduced-motion:reduce){.loc-menu{animation:none}}
+
+/* Tile badges stack + single bottom action bar: Move/Edit/Cover and
+   Cover/Hidden/meta badges can no longer overlap each other. */
+.tile-badges{position:absolute;top:8px;left:8px;z-index:2;display:flex;
+ flex-direction:column;align-items:flex-start;gap:6px;max-width:calc(100% - 104px)}
+.tile-badges .fav-badge,.tile-badges .cover-badge,
+.tile-badges .hidden-badge,.tile-badges .meta-badge{position:static}
+.tile-badges .meta-badge{max-width:100%}
+.editing .tile-badges{top:44px}
+.editing .fav-badge{left:auto}
+.tile-bar{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;
+ display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tile-bar button{display:inline-flex;align-items:center;gap:5px;
+ background:rgba(255,253,248,.94);border:1px solid var(--line-soft);
+ border-radius:999px;padding:7px 11px;font:inherit;font-size:12px;
+ font-weight:600;color:var(--ink-soft);cursor:pointer;min-height:34px;
+ box-shadow:0 8px 20px -10px rgba(40,32,20,.5);white-space:nowrap}
+.tile-bar button:hover{color:var(--ink);border-color:var(--ink)}
+.tile-bar .tile-move{position:static;min-height:34px;padding:7px 11px}
+
+/* Move menu: every section reachable — menu scrolls internally and
+   never runs past the bottom of the screen (Animals was cut off). */
+.tile-move-menu{max-height:calc(100dvh - 24px);overflow-y:auto;
+ overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.move-menu{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+
+/* Bulk bar: one scrollable row on phones instead of a tall wrapped
+   block covering the grid; page gets bottom room while selecting. */
+.selecting{padding-bottom:120px}
+@media (max-width:760px){
+ .bulk-bar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;
+  overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;
+  scrollbar-width:none;padding:10px 12px}
+ .bulk-bar::-webkit-scrollbar{display:none}
+ .bulk-bar>*{flex:0 0 auto}
+ .selecting{padding-bottom:104px}}
+
+/* Big 44px select checkbox on every tile (was a 28px badge, select
+   mode only). Copy/delete shift below it so nothing overlaps. */
+.pick-badge{width:44px;height:44px;top:8px;right:8px;z-index:3;
+ border:2px solid rgba(255,253,248,.95);background:rgba(43,38,32,.38);
+ cursor:pointer;transition:background .18s,transform .18s}
+.pick-badge:hover{transform:scale(1.06);background:rgba(43,38,32,.55)}
+.pick-badge.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.pick-badge .ico{width:20px;height:20px}
+.tile-delete{top:60px}
+.tile-copy{top:60px}

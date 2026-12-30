@@ -451,7 +451,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        style={{opacity:i===0?1:0}}>
       <Img src={sized(photo.url,640)} srcSet={srcSet(photo.url,[400,560,800])}
         sizes="(max-width:640px) 56vw, 420px" alt="" crop={cropOf(photo)}
-        loading={i===0?"eager":"lazy"}
+        loading="lazy" fetchPriority="low"
         deferred={Math.min(Math.abs(i-active),n-Math.abs(i-active))>1}/>
      </span>))}
     <span className="bk-ring-veil" aria-hidden="true"/>

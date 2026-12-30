@@ -3,6 +3,7 @@ import type {NextConfig} from "next";
 // (server-side, by the /api/photo proxy) — no open remote pattern.
 // Widths match the proxy buckets so capped copies resize exactly.
 const c:NextConfig={
+ poweredByHeader:false,
  images:{
   remotePatterns:[
    {protocol:"https",hostname:"static.wixstatic.com"},

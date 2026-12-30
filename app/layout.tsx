@@ -17,8 +17,5 @@ export const metadata:Metadata={
   images:["/og-photo"]}};
 export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#0a0a0a"};
 export default function L({children}:{children:React.ReactNode}){
- return <html lang="en" className={`${serif.variable} ${sans.variable}`}><head>
-   {/* Photos live on Wix's CDN; warm the connection before first paint. */}
-   <link rel="preconnect" href="https://static.wixstatic.com"/>
-   <link rel="dns-prefetch" href="https://static.wixstatic.com"/>
-  </head><body>{children}</body></html>}
+ return <html lang="en" className={`${serif.variable} ${sans.variable}`}>
+  <body>{children}</body></html>}

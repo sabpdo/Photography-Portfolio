@@ -1,4 +1,13 @@
+import {unstable_cache} from "next/cache";
 import {getContent} from "@/lib/store";
+
+// Same cached content the page/API use: without this every image
+// request paid a Neon round-trip before the upstream fetch even
+// started, and a grid of photos meant a grid of DB queries.
+const cachedContent=unstable_cache(
+ async()=>getContent(false),
+ ["photo-content"],
+ {revalidate:60,tags:["photo-content"]});
 
 // Protected public photo proxy (Dec 29, 2026). Public pages reference
 // /api/photo/<id>?w=<width> instead of the original Wix/Blob URL, so:
@@ -63,6 +72,7 @@ function guard(req: Request): boolean {
 
 const IMAGE_HEADERS = {
   "cache-control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
+  "vercel-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
   "x-robots-tag": "noindex, noimageindex, noai, noimageai",
   "x-content-type-options": "nosniff",
   // Same-site only: other sites cannot embed these in a browser.
@@ -111,9 +121,13 @@ async function serveSource(req: Request, source: string, width: number) {
   const type = upstream.headers.get("content-type") || "image/jpeg";
   if (!type.startsWith("image/"))
     return new Response("Photo unavailable", {status: 502});
-  return new Response(upstream.body, {
-    headers: {...IMAGE_HEADERS, "content-type": type},
-  });
+  const headers: Record<string, string> = {
+    ...IMAGE_HEADERS,
+    "content-type": type,
+  };
+  const length = upstream.headers.get("content-length");
+  if (length) headers["content-length"] = length;
+  return new Response(upstream.body, {headers});
 }
 
 export async function GET(
@@ -123,7 +137,7 @@ export async function GET(
   if (!guard(req)) return forbidden();
   const {id} = await params;
   const width = snapWidth(new URL(req.url).searchParams.get("w"));
-  const content = await getContent(false);
+  const content = await cachedContent();
   let source = "";
   if (id === "__profile") source = content.profile?.profileImageUrl || "";
   else if (id === "__about") source = content.profile?.aboutImageUrl || "";

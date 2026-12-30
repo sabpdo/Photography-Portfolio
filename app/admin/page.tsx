@@ -1178,7 +1178,8 @@ export default function Admin(){
    }catch(e){say(e instanceof Error?e.message:"Upload failed. Please retry.")}
    setProfileUploading("")}
  const isDefaultProfileImage=
-   profileDraft.profileImageUrl===DEFAULT_PROFILE.profileImageUrl&&
+   (profileDraft.profileImageUrl===DEFAULT_PROFILE.profileImageUrl||
+    profileDraft.profileImageUrl.startsWith("data:image/"))&&
    !profileDraft.profileImagePhotoId;
  // Empty profileImageUrl falls back to the embedded default in
  // normalizeProfile, so "revert" must set the default explicitly or the

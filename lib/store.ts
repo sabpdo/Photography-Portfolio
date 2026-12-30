@@ -5,6 +5,7 @@ import {ensureSchema,getContentWith,mutateWith} from "./content";
 import type {Seed,Sql} from "./content";
 import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 import {DEFAULT_PROFILE} from "./profile";
+import {PROFILE_PHOTO} from "./profile-photo";
 export type {Photo,Section} from "./pool";
 
 const seed=seedJson as Seed;
@@ -27,7 +28,7 @@ export async function getContent(includePrivate=false){
    const sections=includePrivate?allSections:publicSections(allSections);
    const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId),
      cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
-   return {configured:false,sections,profile:{...DEFAULT_PROFILE},
+   return {configured:false,sections,profile:{...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO},
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  }
  return getContentWith(s,seed,includePrivate);

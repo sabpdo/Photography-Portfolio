@@ -10,6 +10,12 @@ import type {Photo,Section} from "./pool";
 import {THEME_SECTIONS,THEME_ASSIGN,PLACE_OVERRIDES} from "./themes";
 import {DEFAULT_PROFILE,normalizeProfile} from "./profile";
 import type {Profile} from "./profile";
+import {PROFILE_PHOTO} from "./profile-photo";
+// Client-safe default names the proxy path; server reads swap in the
+// embedded bytes so /api/photo/__profile can serve them (and admin
+// still sees the real default). Public payloads re-protect it.
+const serverDefaultProfile=():Profile=>
+ ({...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO});
 
 export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
 export type Seed={sections:Section[];photos:Photo[]};
@@ -57,7 +63,7 @@ async function readProfile(s:Sql):Promise<Profile>{
   const rows=await s`SELECT value FROM sabrina_photo_settings WHERE key='profile'`;
   if(rows.length)return normalizeProfile(JSON.parse(rows[0].value||"{}"));
  }catch{/* settings table not created yet: defaults */}
- return {...DEFAULT_PROFILE}}
+ return serverDefaultProfile()}
 // A picked existing photo resolves by id at read time: if it has since
 // been pooled, hidden, or deleted, the public About falls back to its
 // automatic image instead of leaking a private photo. Admin keeps the
@@ -73,6 +79,8 @@ function resolveProfile(profile:Profile,photos:Photo[],sections:Section[],
   return includePrivate?url:""};
  out.aboutImageUrl=resolve(out.aboutImagePhotoId,out.aboutImageUrl);
  out.profileImageUrl=resolve(out.profileImagePhotoId,out.profileImageUrl);
+ if(out.profileImageUrl==="/api/photo/__profile")
+   out.profileImageUrl=PROFILE_PHOTO;
  return out}
 
 export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promise<Content>{
@@ -129,7 +137,7 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    const sections=includePrivate?allSections:publicSections(allSections);
    const photos=seedPhotos.map(p=>({...p,sectionId:toSectionId(p.sectionId),
      cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
-   return {configured:true,sections,profile:{...DEFAULT_PROFILE},
+   return {configured:true,sections,profile:serverDefaultProfile(),
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  }
  // Sabrina's Dec 28, 2026 metadata corrections. Exact-id, idempotent:

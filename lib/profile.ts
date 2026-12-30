@@ -8,7 +8,9 @@
 // snapshot for the admin preview. Empty = current automatic choice
 // (About background photo / /headshot.svg).
 import type {Crop} from "./pool";
-import {PROFILE_PHOTO} from "./profile-photo";
+// The default headshot's bytes live server-side only (lib/profile-photo,
+// substituted in lib/content.ts): importing the 146KB data URI here put
+// it in every client bundle and twice in the homepage HTML.
 
 export type Profile={
  name:string;title:string;bio:string;
@@ -25,7 +27,7 @@ export const DEFAULT_PROFILE:Profile={
   "I studied computer science at MIT and now work as a software engineer in New York. Outside of photography, I enjoy science, running, baking, research, and social activism.",
  ].join("\n\n"),
  aboutImageUrl:"",aboutImagePhotoId:"",aboutCrop:{x:50,y:50,zoom:1},
- profileImageUrl:PROFILE_PHOTO,profileImagePhotoId:"",profileCrop:{x:55,y:36,zoom:1},
+ profileImageUrl:"/api/photo/__profile",profileImagePhotoId:"",profileCrop:{x:55,y:36,zoom:1},
  instagramUrl:"https://www.instagram.com/sabrinaa.do",
  email:"sabpdo@gmail.com"};
 

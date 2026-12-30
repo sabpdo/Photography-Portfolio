@@ -65,10 +65,16 @@ const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="
 /* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
    fills the frame, tiny blurred copy over it, sharp image crossfades
    in after decode. Shimmer only near viewport. One retry on Wix 400s. */
-function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio,crop}:
+function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio,crop,deferred}:
  {src:string;srcSet?:string;sizes?:string;alt:string;className?:string;
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";
-  naturalAspect?:boolean;aspectRatio?:number;crop?:Crop}){
+  naturalAspect?:boolean;aspectRatio?:number;crop?:Crop;deferred?:boolean}){
+ /* Stacked crossfade layers sit in the viewport at opacity 0, so
+    native lazy loading fetches every cover up front. Deferred layers
+    render only the blur thumb until they near the front; once shown
+    they stay loaded. */
+ const [seen,setSeen]=useState(!deferred);
+ useEffect(()=>{if(!deferred)setSeen(true)},[deferred]);
  const [retry,setRetry]=useState(0);
  const [ratio,setRatio]=useState<number|null>(null);
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
@@ -93,14 +99,14 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
    {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
      style={crop?cropStyle(crop):undefined}
      decoding="async" draggable={false} loading={loading}/>}
-   <img ref={refCb} className={`blur-main${className?" "+className:""}`}
+   {seen&&<img ref={refCb} className={`blur-main${className?" "+className:""}`}
      style={crop?cropStyle(crop):undefined}
      data-crop-zoom={crop?crop.zoom:undefined}
      src={retry?`${src}${src.includes("?")?"&":"?"}retry=${retry}`:src}
      srcSet={retry?undefined:ss} sizes={sizes} alt={alt} loading={loading}
      fetchPriority={fetchPriority} draggable={false} decoding="async"
      onError={()=>{if(retry<1)setTimeout(()=>setRetry(1),600)}}
-     onLoad={e=>reveal(e.currentTarget)}/>
+     onLoad={e=>reveal(e.currentTarget)}/>}
  </span>;
 }
 const warmed=new Set<string>();
@@ -445,7 +451,8 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        style={{opacity:i===0?1:0}}>
       <Img src={sized(photo.url,640)} srcSet={srcSet(photo.url,[400,560,800])}
         sizes="(max-width:640px) 56vw, 420px" alt="" crop={cropOf(photo)}
-        loading={i===0?"eager":"lazy"}/>
+        loading={i===0?"eager":"lazy"}
+        deferred={Math.min(Math.abs(i-active),n-Math.abs(i-active))>1}/>
      </span>))}
     <span className="bk-ring-veil" aria-hidden="true"/>
     {items.map(({sec},i)=>(
@@ -539,7 +546,7 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
         srcSet={srcSet(photo.url,[560,800,1100,1400,1800])}
         sizes="(max-width:640px) calc(100vw - 32px), 55vw"
         alt="" crop={cropOf(photo)} loading={i===0?"eager":"lazy"}
-        fetchPriority={i===0?"high":"low"}/>
+        fetchPriority={i===0?"high":"low"} deferred={Math.abs(i-shown)>1}/>
     </a>))}
    <div className="bk-showcase-veil" aria-hidden="true"/>
    <div className="bk-showcase-top">

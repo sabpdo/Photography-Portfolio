@@ -32,7 +32,7 @@ I've been photographing for as long as I can remember, and I specialize in lands
 
 Chapters include Belize, Japan, France, Italy, Peru, Machu Picchu, Hawaii, Jamaica, Florida, and SoCal. Behind the public gallery is a private admin for importing, arranging, cropping, and captioning photos, so the portfolio can be maintained from the browser without touching code.
 
-Live at [sabrina-photography.vercel.app](https://sabrina-photography.vercel.app). Edited photos can also be published here directly from [Darkroom](https://sabrina-lightroom.vercel.app), my browser photo editor.
+Live at [sabrina-photography.vercel.app](https://sabrina-photography.vercel.app). Edited photos can also be published here directly from [Darkroom](https://photo-darkroom.vercel.app), my browser photo editor.
 
 ### Key Capabilities
 

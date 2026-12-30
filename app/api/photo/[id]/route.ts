@@ -51,22 +51,26 @@ function guard(req: Request): boolean {
   if (BLOCKED_UA.test(ua)) return false;
   // Browsers send Sec-Fetch-Site on image loads: same-origin for this
   // site's own pages, cross-site for a hotlink embed elsewhere.
-  const fetchSite = req.headers.get("sec-fetch-site");
-  if (fetchSite === "cross-site") return false;
   const referer = req.headers.get("referer");
+  let refAllowed = false;
   if (referer) {
     try {
       const refHost = new URL(referer).host;
       const ownHost = new URL(req.url).host;
-      const allowed =
+      refAllowed =
         refHost === ownHost ||
         refHost === "sabrina-photography.vercel.app" ||
+        // Sabrina's own personal site embeds these capped copies.
         refHost === "sabrina-do.vercel.app";
-      if (!allowed) return false;
+      if (!refAllowed) return false;
     } catch {
       return false;
     }
   }
+  // vercel.app subdomains are cross-site to each other, so an
+  // allowlisted referer must win over the cross-site check.
+  const fetchSite = req.headers.get("sec-fetch-site");
+  if (fetchSite === "cross-site" && !refAllowed) return false;
   return true;
 }
 
@@ -75,8 +79,11 @@ const IMAGE_HEADERS = {
   "vercel-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
   "x-robots-tag": "noindex, noimageindex, noai, noimageai",
   "x-content-type-options": "nosniff",
-  // Same-site only: other sites cannot embed these in a browser.
-  "cross-origin-resource-policy": "same-site",
+  // Embeddable only where guard() allows the referer (this site and
+  // sabrina-do.vercel.app); CORP cannot allowlist a single host.
+  "cross-origin-resource-policy": "cross-origin",
+  // Lets sabrina-do's WebGL room use these as textures.
+  "access-control-allow-origin": "https://sabrina-do.vercel.app",
   "content-disposition": 'inline; filename="sabrina-do-photo.jpg"',
 };
 

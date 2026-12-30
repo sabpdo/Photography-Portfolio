@@ -108,8 +108,8 @@ Live at [sabrina-photography.vercel.app](https://sabrina-photography.vercel.app)
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/sabpdo/sabrina-photography.git
-cd sabrina-photography
+git clone https://github.com/sabpdo/Photography-Portfolio.git
+cd Photography-Portfolio
 ```
 
 ### 2. Install Dependencies
@@ -147,7 +147,7 @@ Set these in Vercel under Project Settings, Environment Variables (Production), 
 ## Project Structure
 
 ```
-sabrina-photography/
+Photography-Portfolio/
 ├── app/
 │   ├── page.tsx            # Server entry, initial content
 │   ├── HomeClient.tsx      # Gallery: showcase, wheel, Single/Grid, lightbox
@@ -183,7 +183,7 @@ npm run typecheck  # TypeScript check
 
 ## Deployment
 
-Deployed on Vercel from this repo (`sabpdo/sabrina-photography`). Pushes to `main` auto-deploy. The admin needs the three environment variables above set in Production; without them the public gallery still serves from seed data.
+Deployed on Vercel from this repo (`sabpdo/Photography-Portfolio`). Pushes to `main` auto-deploy. The admin needs the three environment variables above set in Production; without them the public gallery still serves from seed data.
 
 ---
 

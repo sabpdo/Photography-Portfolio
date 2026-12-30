@@ -25,7 +25,7 @@ type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;cov
 // never exposed); width rides the query and caps at 1600px. Wix URLs
 // only appear in admin preview, which keeps direct sizing.
 const sized=(u:string,w:number)=>u.startsWith("/api/photo/")
- ?`${u}?w=${Math.min(w,1600)}`
+ ?`${u.split("?")[0]}?w=${Math.min(w,1600)}`
  :u.includes("static.wixstatic.com")
  ?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`).replace(/q_\d+/g,"q_82"):u;
 // Responsive variants: phones download a phone-sized photo, not the

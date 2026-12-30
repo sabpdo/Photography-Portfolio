@@ -21,12 +21,19 @@ import type {Profile} from "../lib/profile";
 type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string;
  cropX?:number;cropY?:number;cropZoom?:number};
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number;hidden?:boolean};
-const sized=(u:string,w:number)=>u.includes("static.wixstatic.com")
+// Public photos arrive as /api/photo/<id> proxy URLs (originals are
+// never exposed); width rides the query and caps at 1600px. Wix URLs
+// only appear in admin preview, which keeps direct sizing.
+const sized=(u:string,w:number)=>u.startsWith("/api/photo/")
+ ?`${u}?w=${Math.min(w,1600)}`
+ :u.includes("static.wixstatic.com")
  ?u.replace(/w_\d+,h_\d+/g,`w_${w},h_${w}`).replace(/q_\d+/g,"q_82"):u;
 // Responsive variants: phones download a phone-sized photo, not the
 // desktop one (hero was 1600px/~420KB on a 390px screen, Dec 28 2026).
-const srcSet=(u:string,ws:number[])=>u.includes("static.wixstatic.com")
- ?ws.map(w=>`${sized(u,w)} ${w}w`).join(", "):undefined;
+const srcSet=(u:string,ws:number[])=>{
+ const capped=[...new Set(ws.map(w=>Math.min(w,1600)))];
+ return u.startsWith("/api/photo/")||u.includes("static.wixstatic.com")
+ ?capped.map(w=>`${sized(u,w)} ${w}w`).join(", "):undefined};
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
 // Chapter/photo links are real anchors (correct hash to copy or open
 // in a new tab); a plain click is handled in-page for the managed
@@ -66,7 +73,7 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
  const [ratio,setRatio]=useState<number|null>(null);
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
  const wrapRef=useRef<HTMLSpanElement>(null);
- const thumb=src.includes("static.wixstatic.com")?sized(src,48):undefined;
+ const thumb=src.startsWith("/api/photo/")||src.includes("static.wixstatic.com")?sized(src,48):undefined;
  const reveal=useCallback((el:HTMLImageElement)=>{
    if(naturalAspect&&el.naturalWidth>0&&el.naturalHeight>0)
      setRatio(el.naturalWidth/el.naturalHeight);
@@ -889,7 +896,9 @@ export default function Home({initial=null,preview=null}:
    if(openSec&&openPhotos[idx])
      replaceRoute(hashForPhoto(openSec.id,openPhotos[idx].id))};
 
- return <main className="bk" aria-busy={!loaded}>
+ return <main className="bk" aria-busy={!loaded}
+  onContextMenu={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}
+  onDragStart={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}>
   <h1 className="bk-sr">{profile.name} Photography</h1>
   {/* Main showcase: chapter titles, background follows scroll */}
   {loaded&&secs.length>0
@@ -932,7 +941,7 @@ export default function Home({initial=null,preview=null}:
           <a href={profile.instagramUrl}>{instagramHandle(profile.instagramUrl)}</a></p>
       </div>
       <figure>
-        <img className="bk-headshot"
+        <img className="bk-headshot" draggable={false}
           src={profile.profileImageUrl||"/headshot.svg"}
           alt={profile.name} loading="lazy"
           style={profile.profileImageUrl?{

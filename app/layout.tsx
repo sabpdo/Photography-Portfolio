@@ -6,6 +6,8 @@ export const metadata:Metadata={
  metadataBase:new URL("https://sabrina-photography.vercel.app"),
  title:"Sabrina Do Photography",
  description:"Travel, landscape and portrait photos by Sabrina Do.",
+ robots:{index:true,follow:true,noimageindex:true,
+  googleBot:{index:true,follow:true,noimageindex:true}},
  icons:{icon:[{url:"/icon.svg",type:"image/svg+xml"},{url:"/favicon-32.png",sizes:"32x32",type:"image/png"}],apple:[{url:"/apple-touch-icon.png",sizes:"180x180",type:"image/png"}]},
  openGraph:{title:"Sabrina Do Photography",type:"website",url:"/",siteName:"Sabrina Do Photography",
   description:"Travel, landscape and portrait photos.",

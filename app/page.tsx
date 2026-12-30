@@ -1,5 +1,6 @@
 import {unstable_cache} from "next/cache";
 import {getContent} from "@/lib/store";
+import {protectPublicContent} from "@/lib/protected-content";
 import HomeClient from "./HomeClient";
 import type {InitialContent} from "./HomeClient";
 
@@ -14,6 +15,6 @@ const cachedContent=unstable_cache(
  {revalidate:60,tags:["photo-content"]});
 export default async function Page(){
  let initial:InitialContent=null;
- try{initial=await cachedContent() as InitialContent}catch{initial=null}
+ try{initial=protectPublicContent(await cachedContent()) as InitialContent}catch{initial=null}
  return <HomeClient initial={initial}/>;
 }

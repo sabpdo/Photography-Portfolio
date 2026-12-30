@@ -1123,3 +1123,9 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 @media (max-width:420px){
  .talk-page .bk-top{gap:16px}
  .talk-page .bk-top nav{gap:18px}}
+
+/* Photo save deterrents (Dec 29, 2026): no long-press save callout,
+   drag-out, or selection on photos. Deterrent only — the real limits
+   are the /api/photo proxy cap and crawler rules. */
+.bk img,.contact-photo img{-webkit-touch-callout:none;user-select:none;
+ -webkit-user-select:none;-webkit-user-drag:none}

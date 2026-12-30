@@ -87,7 +87,7 @@ export default function Contact(){
           <a href={profile.instagramUrl}><IgIco/> {instagramHandle(profile.instagramUrl)}</a></p>
       </div>
       <figure className="contact-photo">
-        <img src={profile.profileImageUrl||"/headshot.svg"}
+        <img src={profile.profileImageUrl||"/headshot.svg"} draggable={false} onContextMenu={e=>e.preventDefault()}
           alt={profile.name}
           style={profile.profileImageUrl?{
             objectPosition:`${profile.profileCrop.x}% ${profile.profileCrop.y}%`,

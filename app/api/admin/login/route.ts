@@ -4,9 +4,12 @@ export const dynamic="force-dynamic";
 export async function POST(req:Request){
  const key=`admin-login:${clientIp(req)}`;
  const limit=await rateLimitPersistent(key,5,15*60*1000);
- if(!limit.ok)
+ // Global cap too: rotating IPs cannot brute-force unbounded.
+ const global=limit.ok
+  ?await rateLimitPersistent("admin-login:global",30,15*60*1000):limit;
+ if(!limit.ok||!global.ok)
   return Response.json({error:"Too many tries. Wait a few minutes and try again."},
-   {status:429,headers:{"retry-after":String(limit.retryAfter)}});
+   {status:429,headers:{"retry-after":String(Math.max(limit.retryAfter,global.retryAfter))}});
  const {password}=await req.json().catch(()=>({}));
  if(!process.env.ADMIN_PASSWORD) return Response.json({error:"Photo admin isn't ready yet. Please try again later."},{status:501});
  if(!passwordMatches(password)) return Response.json({error:"Wrong password"},{status:401});

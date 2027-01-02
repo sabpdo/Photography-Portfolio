@@ -4,8 +4,12 @@
 type Hit={count:number;reset:number;blockedUntil:number};
 const buckets=new Map<string,Hit>();
 export function clientIp(req:Request){
- const fwd=req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
- return fwd||req.headers.get("x-real-ip")||"unknown";
+ // x-real-ip is set by Vercel; the first x-forwarded-for entry is
+ // client-supplied and spoofable, so only trust the last hop.
+ const real=req.headers.get("x-real-ip")?.trim();
+ if(real)return real;
+ const parts=req.headers.get("x-forwarded-for")?.split(",")||[];
+ return parts[parts.length-1]?.trim()||"unknown";
 }
 export function rateLimit(key:string,limit:number,windowMs:number){
  const now=Date.now();

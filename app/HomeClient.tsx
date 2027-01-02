@@ -976,13 +976,6 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
      replaceRoute(hashForPhoto(openSec.id,openPhotos[idx].id))};
 
  const favorites=photos.filter(x=>x.favorite).slice(0,12);
- const places=useMemo(()=>{
-  const m=new Map<string,P[]>();
-  for(const ph of photos){
-   const loc=(ph.location||"").trim();if(!loc)continue;
-   if(!m.has(loc))m.set(loc,[]);m.get(loc)!.push(ph)}
-  return [...m.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
- },[photos]);
 
  return <main className="bk" aria-busy={!loaded}
   onContextMenu={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}
@@ -1065,45 +1058,14 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
     </div>
   </section>}
 
-  {/* Index: real text for readers and crawlers — chapters, places,
-      competition entries, prints. Locations are Sabrina's own labels;
-      no map pins are invented from them. */}
-  {loaded&&secs.length>0&&<section className="bk-index reveal" id="index"
-    aria-label="Index">
-    <div className="bk-index-grid">
-     <div>
-      <h2>Chapters</h2>
-      <ul>{secs.map(sec=>(
-       <li key={sec.id}>
-        <a href={`/chapter/${chapterSlug(sec.title)}`}
-          onClick={e=>{if(plainClick(e)){e.preventDefault();openCategory(sec.id)}}}>
-         {sec.title}</a>
-        <span> {bySec(sec.id).length} photographs</span>
-        <p>{bySec(sec.id).map(ph=>displayTitle(ph)).filter(Boolean).join(" · ")}</p>
-       </li>))}</ul>
-     </div>
-     <div>
-      <h2>Places</h2>
-      <ul>{places.map(([loc,list])=>(
-       <li key={loc}><details>
-        <summary>{loc} <span>{list.length}</span></summary>
-        <p>{list.map(ph=>displayTitle(ph)).filter(Boolean).join(" · ")}</p>
-       </details></li>))}</ul>
-     </div>
-     <div>
-      <h2>Competition entries</h2>
-      <ul>
-       <li>Sony World Photography Awards — Single Image</li>
-       <li>Siena International Photo Awards</li>
-       <li>Share the Experience</li>
-      </ul>
-      <h2>Prints &amp; licensing</h2>
-      <p>Most photographs are available as prints, and licensing is
-       available for editorial and commercial use.</p>
-      <p><a href="/prints">Order a print or license a photo</a></p>
-     </div>
-    </div>
-  </section>}
+  {/* Prints stay reachable from home; chapter browsing above and the
+      Prints page carry the rest. */}
+  <section className="bk-home-prints reveal" aria-label="Prints and licensing">
+    <h2>Prints &amp; licensing</h2>
+    <p>Most photographs are available as prints, and licensing is
+     available for editorial and commercial use.</p>
+    <p><a href="/prints">Order a print or license a photo</a></p>
+  </section>
 
   <SiteFooter name={profile.name} instagramUrl={profile.instagramUrl}/>
 

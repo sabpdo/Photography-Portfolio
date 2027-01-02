@@ -1,6 +1,6 @@
 import type {MetadataRoute} from "next";
 import {cachedPublicContent} from "@/lib/cached-content";
-import {chapterSlug} from "@/lib/chapter-route";
+import {chapterPath} from "@/lib/chapter-route";
 
 export const revalidate=3600;
 export default async function sitemap():Promise<MetadataRoute.Sitemap>{
@@ -14,7 +14,7 @@ export default async function sitemap():Promise<MetadataRoute.Sitemap>{
   const withPhotos=new Set(content.photos.map(p=>p.sectionId));
   for(const sec of content.sections)
    if(withPhotos.has(sec.id))
-    urls.push({url:`${base}/chapter/${chapterSlug(sec.title)}`,
+    urls.push({url:`${base}${chapterPath(sec,content.sections)}`,
      changeFrequency:"weekly",priority:.8});
  }catch{/* base urls still ship */}
  return urls;

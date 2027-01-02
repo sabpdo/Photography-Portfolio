@@ -219,6 +219,7 @@ function FocalCrop({url,value,onChange,label,previewId}:{
 
 export default function Admin(){
  const [pw,setPw]=useState(""); const [authed,setAuthed]=useState(false);
+ const [checkingSession,setCheckingSession]=useState(true);
  const [data,setData]=useState<{configured:boolean;sections:Sec[];photos:Photo[];profile?:Profile}|null>(null);
  const [sel,setSel]=useState(""); const [toast,setToast]=useState("");
  const [busy,setBusy]=useState(false); const [pending,setPending]=useState<Pending[]>([]);
@@ -268,6 +269,9 @@ export default function Admin(){
  const [crop,setCrop]=useState({x:50,y:50,zoom:1});
  const cropDrag=useRef<{x:number;y:number;cx:number;cy:number;w:number;h:number}|null>(null);
  const [inquiries,setInquiries]=useState<Inquiry[]|null>(null);
+ const [inquiryTotal,setInquiryTotal]=useState(0);
+ const [inquiryHasMore,setInquiryHasMore]=useState(false);
+ const [newInquiries,setNewInquiries]=useState(0);
  const [clip,setClip]=useState<string[]|null>(null);
  const [paletteOpen,setPaletteOpen]=useState(false);
  const [paletteQuery,setPaletteQuery]=useState("");
@@ -309,14 +313,35 @@ export default function Admin(){
  const say=(m:string)=>{if(!m)return;setToast(m);setTimeout(()=>setToast(""),3600)};
  const keepSel=(d:any)=>(s:string)=>
    s&&(s===POOL_ID||d.sections.some((x:Sec)=>x.id===s))?s:(d.sections[0]?.id||"");
- const load=async()=>{const r=await fetch("/api/content");const d=await r.json();
-   setData(d);setSel(keepSel(d))};
  const loadAdmin=async()=>{const r=await fetch("/api/admin/content");
    if(r.ok){const d=await r.json();setData(d);
      setSel(keepSel(d));return true}return false};
- useEffect(()=>{load()},[]);
- const loadInquiries=async()=>{const r=await fetch("/api/admin/inquiries");
-   if(r.ok){const d=await r.json();setInquiries(d.inquiries||[])}};
+ // Restore an existing session on arrival: the cookie is checked
+ // server-side, so reloading /admin no longer demands the password
+ // again while the session is alive.
+ useEffect(()=>{(async()=>{
+   try{if(await loadAdmin())setAuthed(true)}catch{}
+   setCheckingSession(false)})()},[]); // eslint-disable-line
+ // Paginated inbox (25/page) with a new-since-last-visit count:
+ // the last-seen timestamp lives in this browser, so arriving at
+ // admin flags inquiries that landed while Sabrina was away.
+ const loadInquiries=async(offset=0)=>{
+   const r=await fetch(`/api/admin/inquiries?limit=25&offset=${offset}`);
+   if(!r.ok)return;
+   const d=await r.json();
+   const page:Inquiry[]=d.inquiries||[];
+   setInquiryTotal(d.total||page.length);
+   setInquiryHasMore(!!d.hasMore);
+   if(offset===0){
+     try{
+       const seen=Number(localStorage.getItem("photo-inbox-seen")||0);
+       if(seen)setNewInquiries(page.filter(q=>
+         new Date(q.createdAt).getTime()>seen).length);
+       localStorage.setItem("photo-inbox-seen",String(Date.now()));
+     }catch{}
+     setInquiries(page);
+   }else setInquiries(cur=>[...(cur||[]),...page]);
+ };
  useEffect(()=>{if(authed)loadInquiries()},[authed]);
  // Tile Move menu is fixed-position: close it when the page scrolls
  // under it (scrolling inside the menu itself stays), on resize, Esc.
@@ -340,7 +365,11 @@ export default function Admin(){
  async function login(e?:React.FormEvent){e?.preventDefault();setBusy(true);
    const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},
      body:JSON.stringify({password:pw})});const d=await r.json();setBusy(false);
-   if(r.ok){setAuthed(true);await loadAdmin();say("Welcome back, Sabrina")}else say(d.error||"Wrong password — try again")}
+   if(r.ok){setAuthed(true);setPw("");await loadAdmin();say("Welcome back, Sabrina")}else say(d.error||"Wrong password — try again")}
+ async function logout(){
+   try{await fetch("/api/admin/logout",{method:"POST"})}catch{}
+   setAuthed(false);setData(null);setPw("");setInquiries(null);setNewInquiries(0);
+   say("Logged out")}
  async function act(action:string,payload:any,ok="Saved"){
    setBusy(true);
    try{
@@ -1210,14 +1239,15 @@ export default function Admin(){
    (!pickerQuery.trim()||(ph.caption+" "+ph.location).toLowerCase()
      .includes(pickerQuery.trim().toLowerCase())));
 
- if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
+ if(checkingSession) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
  if(!authed) return <div className="admin2 admin-login-wrap">
    <form className="admin-login" onSubmit={login}>
      <p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
      <h1>Photo admin</h1>
      <p className="admin-sub">Log in to add photos and sections.</p>
      <label>Password
-       <input type="password" autoFocus value={pw} onChange={e=>setPw(e.target.value)}
+       <input type="password" autoFocus autoComplete="current-password"
+        value={pw} onChange={e=>setPw(e.target.value)}
          placeholder="Your admin password"/></label>
      <button className="btn-primary" disabled={busy||!pw}>{busy?"Checking…":"Log in"}</button>
      <a className="admin-back" href="/"><ArrowLeftIco/> Back to gallery</a>
@@ -1225,6 +1255,7 @@ export default function Admin(){
    {toast&&<div className="toast" role="status">{toast}</div>}
  </div>;
 
+ if(!data) return <div className="admin2"><p className="admin-loading" role="status">Loading your photos…</p></div>;
  return <div data-lenis-prevent className={"admin2"+(mode==="edit"?" editing":"")+(mode==="select"?" select-mode":"")+(mode==="select"&&selected.size?" selecting":"")}>
   <header className="admin-head">
     <div><p className="eyebrow"><a className="brand-home admin-brand" href="/" aria-label="Sabrina Do Photography — home">Sabrina Do Photography</a></p>
@@ -1243,6 +1274,7 @@ export default function Admin(){
       <button className="btn-ghost" onClick={openProfile}>
         <CoverIco/> About / profile</button>
       <a className="btn-ghost" href="/"><ExternalIco/> View site</a>
+      <button className="btn-ghost" onClick={logout}>Log out</button>
     </div>
   </header>
 
@@ -1778,8 +1810,10 @@ export default function Admin(){
 
   <section className="inbox" aria-label="Messages">
     <div className="inbox-head">
-      <h2>Messages{inquiries&&inquiries.length?` (${inquiries.length})`:""}</h2>
-      <button className="btn-ghost" onClick={loadInquiries}>Refresh</button>
+      <h2>Messages{inquiryTotal?` (${inquiryTotal})`:""}
+       {newInquiries>0&&<span className="inbox-new">
+        {newInquiries} new since your last visit</span>}</h2>
+      <button className="btn-ghost" onClick={()=>loadInquiries()}>Refresh</button>
     </div>
     {inquiries===null&&<p className="admin-empty">Loading messages…</p>}
     {inquiries!==null&&inquiries.length===0&&
@@ -1811,12 +1845,15 @@ export default function Admin(){
                   const r=await fetch("/api/admin/inquiries",{method:"POST",
                     headers:{"content-type":"application/json"},
                     body:JSON.stringify({action:"deleteInquiry",id:q.id})});
-                  if(r.ok){const d=await r.json();setInquiries(d.inquiries||[]);say("Message deleted")}
+                  if(r.ok){const d=await r.json();setInquiries(d.inquiries||[]);setInquiryTotal(d.total||0);setInquiryHasMore(!!d.hasMore);say("Message deleted")}
                   else say("Couldn't delete that message")})()}})}>
               <TrashIco/> Delete</button>
           </div>
         </li>))}
     </ul>}
+    {inquiryHasMore&&<button className="btn-ghost"
+      onClick={()=>loadInquiries(inquiries?.length||0)}>
+      Load older messages ({inquiries?.length||0} of {inquiryTotal})</button>}
   </section>
 
   {mode==="select"&&selected.size>0&&<div className="bulk-bar">

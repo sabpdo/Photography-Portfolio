@@ -3,7 +3,7 @@ import {useCallback,useEffect,useMemo,useRef,useState} from "react";
 import type Lenis from "lenis";
 import "./book.css";
 import {displayTitle,displayLocation} from "../lib/metadata";
-import {parseRoute,resolveChapter,chapterHash,chapterSlug} from "../lib/chapter-route";
+import {parseRoute,resolveChapter,chapterHash,chapterPath} from "../lib/chapter-route";
 import {SiteHeader,SiteFooter} from "./SiteChrome";
 import photoRatios from "../lib/photo-dimensions.json";
 import {DEFAULT_PROFILE,normalizeProfile,instagramHandle}
@@ -56,6 +56,16 @@ const cropOf=(ph:P):Crop=>({x:ph.cropX??50,y:ph.cropY??50,
 const cropStyle=(c:Crop)=>({objectPosition:`${c.x}% ${c.y}%`,
  transformOrigin:`${c.x}% ${c.y}%`,
  "--crop-zoom":String(c.zoom)} as React.CSSProperties);
+/* Chapter cover crop set in admin (section coverX/Y/Zoom) wins over
+   the cover photo's own crop wherever the chapter is represented by
+   its cover — showcase, ring, expand transition. A default cover
+   crop means "not set", so the photo crop applies, matching admin. */
+const coverCropOf=(sec:S,ph:P):Crop=>{
+ const c:Crop={x:sec.coverX??50,y:sec.coverY??50,
+  zoom:Math.min(2.5,Math.max(1,sec.coverZoom??1))};
+ const isDefault=Math.abs(c.x-50)<.01&&Math.abs(c.y-50)<.01&&
+  Math.abs(c.zoom-1)<.001;
+ return isDefault?cropOf(ph):c};
 const Ico=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 24" fill="none"
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
@@ -119,8 +129,8 @@ const warmImage=(url:string,ss?:string,sizes?:string)=>{
  if(ss){im.srcset=ss;if(sizes)im.sizes=sizes}
  im.src=url;if(im.decode)im.decode().catch(()=>{})};
 
-/* Dominant color of a photo, sampled from its 48px variant (Wix CDN
-   sends CORS *), cached per URL. The chapter/lightbox ground is this
+/* Dominant color of a photo, sampled from its 48px variant,
+   cached per URL. The chapter/lightbox ground is this
    color pulled most of the way to near-black: a subtle tint that
    changes as you move through the plates, never an accent. */
 type RGB=[number,number,number];
@@ -130,7 +140,15 @@ function useDominant(photo:P|null):RGB|null{
  useEffect(()=>{if(!photo){setRgb(null);return}
    const hit=colorCache.get(photo.url);
    if(hit){setRgb(hit);return}
-   let live=true;const im=new Image();im.crossOrigin="anonymous";
+   let live=true;const im=new Image();
+   // Public photos are same-origin proxy URLs: no CORS mode, or the
+   // browser demands an Access-Control-Allow-Origin the proxy only
+   // grants sabrina-do, and sampling silently never happens. Only
+   // absolute cross-origin originals (admin preview, Wix) need it.
+   try{
+     const u=new URL(photo.url,location.origin);
+     if(u.origin!==location.origin)im.crossOrigin="anonymous";
+   }catch{/* relative proxy path: same-origin */}
    im.onload=()=>{try{
      const c=document.createElement("canvas");c.width=c.height=24;
      const x=c.getContext("2d");if(!x)return;
@@ -432,17 +450,18 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
       ref={el=>{itemRefs.current[i]=el}}
       className={`bk-ring-item${i===active?" on":""}`}
       style={{"--a":`${i*step}deg`} as React.CSSProperties}
+      tabIndex={i===active?0:-1}
       aria-label={i===active?`Open ${sec.title}`:`Spin to ${sec.title}`}
       onClick={()=>{if(Date.now()-draggedAt.current<250)return;
         if(i===activeRef.current)onOpen(sec.id);else spinTo(i)}}>
       <span className="bk-ring-item-inner">
-        <Img src={sized(photo.url,400)} srcSet={srcSet(photo.url,[256,400,560])} sizes="(max-width:640px) 34vw, 220px" alt="" loading="lazy" fetchPriority="low" crop={cropOf(photo)}/>
+        <Img src={sized(photo.url,400)} srcSet={srcSet(photo.url,[256,400,560])} sizes="(max-width:640px) 34vw, 220px" alt="" loading="lazy" fetchPriority="low" crop={coverCropOf(sec,photo)}/>
         <span className="bk-ring-item-label">{sec.title}</span>
       </span>
     </button>))}
   </div>
   <a className="bk-ring-center"
-    href={chapterHash(cur.sec,items.map(i=>i.sec))}
+    href={chapterPath(cur.sec,items.map(i=>i.sec))}
     aria-label={`Open ${cur.sec.title} chapter`}
     onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(cur.sec.id)}}}>
     {items.map(({sec,photo},i)=>(
@@ -450,7 +469,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        ref={el=>{centerRefs.current[i]=el}}
        style={{opacity:i===0?1:0}}>
       <Img src={sized(photo.url,640)} srcSet={srcSet(photo.url,[400,560,800])}
-        sizes="(max-width:640px) 56vw, 420px" alt="" crop={cropOf(photo)}
+        sizes="(max-width:640px) 56vw, 420px" alt="" crop={coverCropOf(sec,photo)}
         loading="lazy" fetchPriority="low"
         deferred={Math.min(Math.abs(i-active),n-Math.abs(i-active))>1}/>
      </span>))}
@@ -463,14 +482,6 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  </div>
  <p className={`bk-ring-hint${interacted?" faded":""}`} aria-hidden={interacted}>
    Drag to spin · tap the center to open</p>
- <nav className="bk-chapter-list" aria-label="All chapters">
-  {items.map(({sec},i)=>(
-   <button key={sec.id} type="button"
-     className={i===active?"on":""} aria-current={i===active?"true":undefined}
-     onClick={()=>{setInteracted(true);
-       if(i===activeRef.current)onOpen(sec.id);else spinTo(i)}}>
-    {sec.title}</button>))}
- </nav>
  </>;
 }
 
@@ -546,9 +557,9 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
    aria-label="Chapters">
   <div className="bk-showcase-sticky">
    {items.map(({sec,photo},i)=>(
-    <a key={sec.id} aria-hidden={i!==shown}
-      href={chapterHash(sec,items.map(x=>x.sec))}
-      tabIndex={i===shown?0:-1}
+    <a key={sec.id} aria-hidden="true"
+      href={chapterPath(sec,items.map(x=>x.sec))}
+      tabIndex={-1}
       aria-label={`Open ${sec.title} chapter`}
       onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(sec.id)}}}
       ref={el=>{bgRefs.current[i]=el}}
@@ -556,7 +567,7 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
       <Img src={sized(photo.url,1000)}
         srcSet={srcSet(photo.url,[560,800,1100,1400,1800])}
         sizes="(max-width:640px) calc(100vw - 32px), 55vw"
-        alt="" crop={cropOf(photo)} loading={i===0?"eager":"lazy"}
+        alt="" crop={coverCropOf(sec,photo)} loading={i===0?"eager":"lazy"}
         fetchPriority={i===0?"high":"low"} deferred={Math.abs(i-shown)>1}/>
     </a>))}
    <div className="bk-showcase-veil" aria-hidden="true"/>
@@ -567,7 +578,7 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
     {items.map(({sec},i)=>(
      <li key={sec.id}>
       <a className={i===shown?"on":""}
-        href={chapterHash(sec,items.map(x=>x.sec))}
+        href={chapterPath(sec,items.map(x=>x.sec))}
         ref={el=>{titleRefs.current[i]=el}}
         aria-current={i===shown?"true":undefined}
         onMouseEnter={()=>setHoverBoth(i)} onMouseLeave={()=>setHoverBoth(null)}
@@ -641,7 +652,7 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
   </div>
   <span className="bk-caption-actions">
    <button type="button" onClick={share}>{shared?"Link copied":"Share"}</button>
-   <a href={`/prints?photo=${encodeURIComponent(title||photo.id)}`}>Order a print</a>
+   <a href={`/prints?photo=${encodeURIComponent(title||photo.id)}&id=${encodeURIComponent(photo.id)}`}>Order a print</a>
   </span>
   <span key={`c-${photo.id}`} className="bk-counter bk-caption-in"
     role="status" aria-live="polite"
@@ -700,8 +711,8 @@ const publicOnly=(d:InitialContent)=>{
  const ids=new Set(visible.map(x=>x.id));
  const pub=d.photos.filter(x=>!x.hidden&&!!x.sectionId&&ids.has(x.sectionId));
  return{secs:visible.filter(x=>pub.some(y=>y.sectionId===x.id)),photos:pub}};
-export default function Home({initial=null,preview=null,initialChapterId=null}:
- {initial?:InitialContent;preview?:PreviewInfo|null;initialChapterId?:string|null}){
+export default function Home({initial=null,preview=null}:
+ {initial?:InitialContent;preview?:PreviewInfo|null}){
  const [seeded]=useState(()=>publicOnly(initial));
  const [profile,setProfile]=useState<Profile>(
   ()=>normalizeProfile(initial?.profile??DEFAULT_PROFILE));
@@ -709,7 +720,7 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
  const [photos,setPhotos]=useState<P[]>(seeded.photos);
  const [loaded,setLoaded]=useState(seeded.secs.length>0);
  const [loadError,setLoadError]=useState(false);
- const [openId,setOpenId]=useState<string|null>(initialChapterId);
+ const [openId,setOpenId]=useState<string|null>(null);
  const [chaptersOpen,setChaptersOpen]=useState(false);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [currentIdx,setCurrentIdx]=useState(0);
@@ -720,7 +731,8 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
  const chapterSwitchTimer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [zoomPct,setZoomPct]=useState(100);
  const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
- const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
+ const [expand,setExpand]=useState<{id:string;photo:P;title:string;crop:Crop}|null>(null);
+ const homeBgRef=useRef<HTMLDivElement>(null);
  const chapterRef=useRef<HTMLDivElement>(null);
  const chaptersRef=useRef<HTMLDivElement>(null);
  const lightRefEl=useRef<HTMLDivElement>(null);
@@ -893,8 +905,16 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
    if(preview&&!location.hash.startsWith("#/")){
      const sec=secsRef.current.find(s=>s.id===preview.sectionId);
      if(sec){applyRoute(chapterHash(sec,secsRef.current),true);return}}
-   if(initialChapterId&&!location.hash.startsWith("#/"))return;
-   applyRoute(location.hash,true)},[loaded,applyRoute,preview,initialChapterId]);
+   applyRoute(location.hash,true)},[loaded,applyRoute,preview]);
+ // Modal layers: the home background leaves the accessibility tree
+ // and tab order entirely while a dialog is open, instead of
+ // duplicate nav/content sitting behind aria-modal.
+ useEffect(()=>{const el=homeBgRef.current;if(!el)return;
+   const overlay=!!(openId||light||chaptersOpen);
+   (el as any).inert=overlay;
+   if(overlay)el.setAttribute("aria-hidden","true");
+   else el.removeAttribute("aria-hidden")},
+  [openId,light,chaptersOpen]);
  useEffect(()=>{document.documentElement.style.overflow=(openId||light||chaptersOpen)?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId,light,chaptersOpen]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
@@ -980,6 +1000,7 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
  return <main className="bk" aria-busy={!loaded}
   onContextMenu={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}
   onDragStart={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}>
+  <div ref={homeBgRef} className="bk-home-bg">
   <h1 className="bk-sr">{profile.name} Photography</h1>
   {/* Main showcase: chapter titles, background follows scroll */}
   {loaded&&secs.length>0
@@ -995,13 +1016,15 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
 
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
-    <SiteHeader name={profile.name} onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
+    <SiteHeader name={profile.name} navLabel="Contents" onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
     <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}
           onOpen={id=>{const ph=bySec(id)[0];
             if(reduced()||!ph){openCategory(id);return}
-            setExpand({id,photo:ph,title:secTitle(id)});
+            const secObj=secs.find(x=>x.id===id);
+            setExpand({id,photo:ph,title:secTitle(id),
+              crop:secObj?coverCropOf(secObj,ph):cropOf(ph)});
             setTimeout(()=>{openCategory(id);
               setTimeout(()=>setExpand(null),450)},720)}}/>
       :<div className="bk-ring bk-ring-loading" aria-hidden="true"/>}
@@ -1068,11 +1091,12 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
   </section>
 
   <SiteFooter name={profile.name} instagramUrl={profile.instagramUrl}/>
+  </div>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
     <Img src={sized(expand.photo.url,1200)}
       srcSet={srcSet(expand.photo.url,[640,960,1280,1600])} sizes="100vw"
-      alt="" crop={cropOf(expand.photo)} loading="eager" fetchPriority="high"/>
+      alt="" crop={expand.crop} loading="eager" fetchPriority="high"/>
     <span className="bk-expand-title">{expand.title}</span>
   </div>}
 
@@ -1156,7 +1180,7 @@ export default function Home({initial=null,preview=null,initialChapterId=null}:
     <ul>{secs.map(sec=>(
       <li key={sec.id} style={{animationDelay:`${secs.indexOf(sec)*60}ms`}}>
         <a className={sec.id===openId?"on":""}
-          href={hashForChapter(sec.id)}
+          href={chapterPath(sec,secs)}
           aria-current={sec.id===openId?"true":undefined}
           onClick={e=>{if(!plainClick(e))return;e.preventDefault();
             if(openId)switchChapter(sec.id);

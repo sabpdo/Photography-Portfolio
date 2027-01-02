@@ -19,15 +19,27 @@ export function rateLimit(key:string,limit:number,windowMs:number){
  let hit=buckets.get(key);
  if(!hit||hit.reset<now){hit={count:0,reset:now+windowMs,blockedUntil:0};buckets.set(key,hit)}
  if(hit.blockedUntil>now)
-  return {ok:false,retryAfter:Math.ceil((hit.blockedUntil-now)/1000)};
+  return {ok:false,retryAfter:Math.ceil((hit.blockedUntil-now)/1000),count:hit.count};
  hit.count++;
  if(hit.count>limit){
   hit.blockedUntil=now+windowMs;
-  return {ok:false,retryAfter:Math.ceil(windowMs/1000)};
+  return {ok:false,retryAfter:Math.ceil(windowMs/1000),count:hit.count};
  }
- return {ok:true,retryAfter:0};
+ return {ok:true,retryAfter:0,count:hit.count};
 }
 export function clearRateLimit(key:string){buckets.delete(key)}
+// Peek without counting: login checks the per-IP failure bucket
+// before verifying, and only failures increment it — a correct
+// password is never counted against Sabrina.
+export function rateLimitPeek(key:string,limit:number){
+ const now=Date.now();const hit=buckets.get(key);
+ if(!hit||hit.reset<now)return{ok:true,retryAfter:0,count:0};
+ if(hit.blockedUntil>now||hit.count>=limit)
+  return{ok:false,count:hit.count,
+   retryAfter:Math.max(1,Math.ceil(
+    (Math.max(hit.blockedUntil,hit.reset)-now)/1000))};
+ return{ok:true,retryAfter:0,count:hit.count};
+}
 
 import crypto from "crypto";
 import {neon} from "@neondatabase/serverless";
@@ -45,15 +57,29 @@ async function ensureTable(sql:Sql){
    await sql`CREATE TABLE IF NOT EXISTS sabrina_photo_rate_limits(
      key text primary key,count int NOT NULL DEFAULT 0,
      reset_at timestamptz NOT NULL)`;
+   // Rotating-IP abuse leaves one expired row per source; sweep them
+   // on cold start so the table cannot grow without bound.
+   await sql`DELETE FROM sabrina_photo_rate_limits
+     WHERE reset_at<now()-interval '1 day'`;
    return true;
   })().catch(()=>{tableReady=null;return false});
  }
  return tableReady;
 }
 const hashed=(key:string)=>crypto.createHash("sha256").update(key).digest("hex");
-export async function rateLimitPersistent(key:string,limit:number,windowMs:number){
+export type RateResult={ok:boolean;retryAfter:number;count:number;
+ unavailable?:boolean};
+// failClosed: when the persistent store is unreachable, refuse
+// instead of silently degrading to a per-instance in-memory bucket
+// an attacker can reset by spreading requests across instances.
+// Login uses it; inquiries keep the softer fallback so a database
+// blip does not eat real messages.
+export async function rateLimitPersistent(key:string,limit:number,windowMs:number,
+ opts:{failClosed?:boolean}={}):Promise<RateResult>{
  const sql=db();
- if(!sql||!(await ensureTable(sql)))return rateLimit(key,limit,windowMs);
+ if(!sql||!(await ensureTable(sql))){
+  if(opts.failClosed)return{ok:false,retryAfter:60,count:0,unavailable:true};
+  return rateLimit(key,limit,windowMs);}
  try{
   const rows=await sql`
    INSERT INTO sabrina_photo_rate_limits(key,count,reset_at)
@@ -69,10 +95,32 @@ export async function rateLimitPersistent(key:string,limit:number,windowMs:numbe
   if(count>limit){
    const retry=Math.max(1,Math.ceil(
     (new Date(rows[0].reset_at).getTime()-Date.now())/1000));
-   return {ok:false,retryAfter:retry};
+   return {ok:false,retryAfter:retry,count};
   }
-  return {ok:true,retryAfter:0};
- }catch{return rateLimit(key,limit,windowMs)}
+  return {ok:true,retryAfter:0,count};
+ }catch{
+  if(opts.failClosed)return{ok:false,retryAfter:60,count:0,unavailable:true};
+  return {...rateLimit(key,limit,windowMs),count:0}}
+}
+export async function rateLimitPeekPersistent(key:string,limit:number,
+ opts:{failClosed?:boolean}={}):Promise<RateResult>{
+ const sql=db();
+ if(!sql||!(await ensureTable(sql))){
+  if(opts.failClosed)return{ok:false,retryAfter:60,count:0,unavailable:true};
+  return rateLimitPeek(key,limit);}
+ try{
+  const rows=await sql`SELECT count,reset_at
+    FROM sabrina_photo_rate_limits WHERE key=${hashed(key)}`;
+  if(!rows.length)return{ok:true,retryAfter:0,count:0};
+  const count=Number(rows[0].count||0);
+  const reset=new Date(rows[0].reset_at).getTime();
+  if(reset<Date.now())return{ok:true,retryAfter:0,count:0};
+  if(count>=limit)return{ok:false,count,
+   retryAfter:Math.max(1,Math.ceil((reset-Date.now())/1000))};
+  return{ok:true,retryAfter:0,count};
+ }catch{
+  if(opts.failClosed)return{ok:false,retryAfter:60,count:0,unavailable:true};
+  return rateLimitPeek(key,limit)}
 }
 export async function clearRateLimitPersistent(key:string){
  clearRateLimit(key);

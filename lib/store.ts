@@ -1,7 +1,8 @@
 
-import {neon} from "@neondatabase/serverless";
+import {neon,Pool} from "@neondatabase/serverless";
+import {del} from "@vercel/blob";
 import seedJson from "./seed.json";
-import {ensureSchema,getContentWith,mutateWith} from "./content";
+import {ensureSchema,getContentWith,mutateWith,isBlobUrl} from "./content";
 import type {Seed,Sql} from "./content";
 import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 import {DEFAULT_PROFILE} from "./profile";
@@ -33,9 +34,73 @@ export async function getContent(includePrivate=false){
  }
  return getContentWith(s,seed,includePrivate);
 }
+// Mutations run in one Postgres transaction (single pooled client,
+// BEGIN/COMMIT) so a multi-row edit — reorder, bulk delete, section
+// delete — can never half-apply. If the pooled connection itself
+// cannot be established, fall back to the HTTP driver rather than
+// refusing the edit; validation still runs before any SQL.
 export async function mutate(action:string,p:any){
  const s=await sql(); if(!s) throw new Error("Saving isn't available right now. Please try again later.");
- return mutateWith(s,seed,action,p);
+ let client:any=null,pool:any=null,started=false;
+ try{
+  pool=new Pool({connectionString:dbUrl(),max:1});
+  client=await pool.connect();
+  await client.query("BEGIN");started=true;
+  const tx:Sql=async(strings,...values)=>{
+   let text=strings[0];
+   values.forEach((v,i)=>{text+=`$${i+1}`+strings[i+1]});
+   const r=await client.query(text,
+     values.map(v=>v===undefined?null:v));
+   return r.rows;};
+  const out=await mutateWith(tx,seed,action,p);
+  await client.query("COMMIT");started=false;
+  await purgeDueBlobDeletes().catch(()=>{});
+  return out;
+ }catch(e){
+  if(started&&client){try{await client.query("ROLLBACK")}catch{}}
+  if(started)throw e;
+  // Connection never started: HTTP fallback.
+  const out=await mutateWith(s,seed,action,p);
+  await purgeDueBlobDeletes().catch(()=>{});
+  return out;
+ }finally{
+  try{client?.release()}catch{}
+  try{await pool?.end()}catch{}
+ }
+}
+
+// Permanently delete queued Blob originals whose undo grace period
+// has passed and which nothing references anymore. Runs
+// opportunistically on admin login/mutation/content reads; a
+// queued original is an unguessable random-suffix URL in the
+// meantime, and is never linked from any public payload.
+export async function purgeDueBlobDeletes():Promise<number>{
+ const s=await sql(); if(!s||!process.env.BLOB_READ_WRITE_TOKEN)return 0;
+ let rows:any[]=[];
+ try{rows=await s`SELECT url FROM sabrina_photo_pending_blob_deletes
+   WHERE delete_after<now() LIMIT 50`}catch{return 0}
+ let done=0;
+ for(const r of rows){
+  const url=String(r.url||"");
+  try{
+   if(!isBlobUrl(url)){
+    await s`DELETE FROM sabrina_photo_pending_blob_deletes
+      WHERE url=${url}`;continue}
+   const refs=await s`SELECT id FROM sabrina_photo_photos
+     WHERE url=${url} LIMIT 1`;
+   const prof=await s`SELECT value FROM sabrina_photo_settings
+     WHERE key='profile'`;
+   if(refs.length||(prof.length&&
+       String(prof[0].value||"").includes(url))){
+    await s`DELETE FROM sabrina_photo_pending_blob_deletes
+      WHERE url=${url}`;continue}
+   await del(url);
+   await s`DELETE FROM sabrina_photo_pending_blob_deletes
+     WHERE url=${url}`;
+   done++;
+  }catch{/* keep the row; next admin visit retries */}
+ }
+ return done;
 }
 
 export type Inquiry={id:string;kind:string;name:string;email:string;topic:string;message:string;
@@ -50,12 +115,23 @@ export async function createInquiry(p:any):Promise<Inquiry>{
  return {id:r.id,kind:r.kind,name:r.name,email:r.email,topic:r.topic,message:r.message,
   photoId:r.photo_id,photoCaption:r.photo_caption,printSize:r.print_size,createdAt:String(r.created_at)};
 }
-export async function listInquiries():Promise<Inquiry[]>{
- const s=await sql(); if(!s) return [];
- const rows=await s`SELECT * FROM sabrina_photo_inquiries ORDER BY created_at DESC LIMIT 100`;
- return rows.map((r:any)=>({id:r.id,kind:r.kind,name:r.name,email:r.email,topic:r.topic,
-  message:r.message,photoId:r.photo_id,photoCaption:r.photo_caption,printSize:r.print_size,
-  createdAt:String(r.created_at)}));
+const mapInquiry=(r:any):Inquiry=>({id:r.id,kind:r.kind,name:r.name,
+ email:r.email,topic:r.topic,message:r.message,photoId:r.photo_id,
+ photoCaption:r.photo_caption,printSize:r.print_size,
+ createdAt:String(r.created_at)});
+// Paginated: the inbox used to silently cap at the newest 100, so
+// older inquiries became unreachable. Page size is clamped server-side.
+export async function listInquiries(limit=25,offset=0):
+ Promise<{inquiries:Inquiry[];total:number;hasMore:boolean}>{
+ const s=await sql(); if(!s) return {inquiries:[],total:0,hasMore:false};
+ const lim=Math.min(100,Math.max(1,Math.floor(limit)||25));
+ const off=Math.max(0,Math.floor(offset)||0);
+ const rows=await s`SELECT *,count(*) OVER() AS total
+   FROM sabrina_photo_inquiries ORDER BY created_at DESC
+   LIMIT ${lim} OFFSET ${off}`;
+ const total=rows.length?Number(rows[0].total):0;
+ return {inquiries:rows.map(mapInquiry),total,
+  hasMore:off+rows.length<total};
 }
 export async function deleteInquiry(id:string){
  const s=await sql(); if(!s) throw new Error("not-configured");

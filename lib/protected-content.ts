@@ -37,6 +37,10 @@ export function protectPublicContent<T extends AnyContent>(content: T): T {
     if (profile.aboutImageUrl) profile.aboutImageUrl = "/api/photo/__about";
     if (profile.profileImageUrl)
       profile.profileImageUrl = "/api/photo/__profile";
+    // Email is assembled client-side from split parts on the
+    // contact/prints pages; it never ships in a public payload
+    // for scrapers to harvest.
+    delete profile.email;
   }
   return {...content, photos, profile};
 }

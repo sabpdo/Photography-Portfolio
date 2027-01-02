@@ -1,4 +1,4 @@
-import {isAdmin} from "@/lib/auth";
+import {isAdmin,sameOrigin,csrfRejected} from "@/lib/auth";
 import {put} from "@vercel/blob";
 import {handleUpload} from "@vercel/blob/client";
 import type {HandleUploadBody} from "@vercel/blob/client";
@@ -33,6 +33,7 @@ export async function POST(req: Request) {
   const contentType = req.headers.get("content-type") || "";
 
   if (contentType.includes("multipart/form-data")) {
+    if (!sameOrigin(req)) return csrfRejected();
     if (!(await isAdmin())) return jsonError("Not logged in", 401);
     let file: File | null = null;
     try {
@@ -72,6 +73,11 @@ export async function POST(req: Request) {
   } catch {
     return jsonError("That upload request wasn't understood. Please retry.", 400);
   }
+  // Token minting is a browser request and must be same-origin;
+  // the completion callback is Vercel Blob calling back and is
+  // verified inside handleUpload instead.
+  if ((body as any)?.type === "blob.generate-client-token" &&
+      !sameOrigin(req)) return csrfRejected();
   try {
     const result = await handleUpload({
       request: req,

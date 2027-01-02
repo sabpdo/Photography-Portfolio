@@ -22,11 +22,7 @@ button{font:inherit;color:inherit}
 
 /* Cover plate: one photo, full screen, nothing written on it but the
    plate caption in the corner. Tap or scroll to reach the ring. */
-.bk-cover{display:block;width:100%;height:100vh;height:100svh;padding:0;
- border:0;background:#0a0a0a;cursor:pointer;position:relative;overflow:hidden}
-.bk-cover img{width:100%;height:100%;object-fit:cover;display:block}
-.bk-cover figcaption{position:absolute;left:18px;bottom:16px;color:#fff;
- font-size:11px;text-shadow:0 1px 10px rgba(0,0,0,.55);text-align:left}
+
 .bk-cover-empty{height:100vh;height:100svh;background:#0a0a0a}
 .bk-retry{position:absolute;left:18px;bottom:18px;background:none;border:0;
  color:#fff;font-size:13px;cursor:pointer;padding:10px 0;text-decoration:underline;
@@ -92,11 +88,6 @@ button{font:inherit;color:inherit}
  .bk-contents{padding-bottom:7vh}
  .bk-ring{margin-top:5vh}
  .bk-ring-item-label{font-size:10px}}
-.bk-foot{background:#fff;color:#666;font-size:12px;padding:0 4vw 40px;
- display:flex;gap:26px;flex-wrap:wrap}
-.bk-foot a{text-decoration:none;padding:8px 0}
-.bk-foot a:hover{text-decoration:underline;text-underline-offset:4px}
-.bk-foot span{padding:8px 0;margin-right:auto}
 
 /* Chapter: a spread sequence on a ground tinted by the current photo.
    Rhythm per seven plates: one large, two small, one wide, one offset
@@ -114,24 +105,9 @@ button{font:inherit;color:inherit}
 .bk-chapter-head{padding:14vh 4vw 10vh;max-width:1240px;margin:0 auto}
 .bk-chapter-head h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;
  font-size:clamp(38px,6vw,68px);line-height:1.05;margin:0}
-.bk-spreads{display:grid;grid-template-columns:repeat(12,1fr);
- column-gap:3vw;row-gap:15vh;padding:0 4vw 6vh;max-width:1500px;margin:0 auto;
- align-items:start}
-.bk-plate{margin:0;padding:0;border:0;background:none;cursor:pointer;
- text-align:left;color:#fff;min-width:0}
-.bk-plate img{display:block;width:100%;height:auto;background:rgba(255,255,255,.07)}
-.bk-plate figcaption{margin-top:10px;font-size:11px;line-height:1.5;
- color:rgba(255,255,255,.85)}
+
 .bk-plate figcaption .bk-where{color:rgba(255,255,255,.5)}
-.bk-slot-large{grid-column:2/12}
-.bk-slot-wide{grid-column:1/13}
-.bk-slot-pair-a{grid-column:2/7}
-.bk-slot-pair-b{grid-column:7/12}
-.bk-slot-pair-a-m{grid-column:1/6}
-.bk-slot-pair-b-m{grid-column:6/11}
-.bk-slot-single-r{grid-column:7/12}
-.bk-slot-single-l{grid-column:2/7}
-.bk-stagger{margin-top:12vh}
+
 .bk-chapter-end{padding:16vh 4vw 14vh;max-width:1240px;margin:0 auto}
 .bk-chapter-end button{display:block;background:none;border:0;padding:0;
  cursor:pointer;color:#fff;text-align:left}
@@ -143,16 +119,16 @@ button{font:inherit;color:inherit}
  text-underline-offset:6px}
 .bk-empty{padding:0 4vw 14vh;font-size:15px;color:rgba(255,255,255,.7)}
 @media (max-width:640px){
- .bk-spreads{column-gap:16px;row-gap:11vh;padding:0 16px 4vh}
- .bk-slot-large{grid-column:1/13}
- .bk-slot-wide{grid-column:1/13;margin:0 -16px}
- .bk-slot-pair-a{grid-column:1/7}
- .bk-slot-pair-b{grid-column:7/13}
- .bk-slot-pair-a-m{grid-column:1/7}
- .bk-slot-pair-b-m{grid-column:7/13}
- .bk-slot-single-r{grid-column:4/13}
- .bk-slot-single-l{grid-column:1/10}
- .bk-stagger{margin-top:8vh}
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
+ 
  .bk-chapter-head{padding:10vh 16px 8vh}
  .bk-chapter-bar{padding:12px 16px;gap:20px}
  .bk-chapter-end{padding:12vh 16px 12vh}}
@@ -189,18 +165,10 @@ button{font:inherit;color:inherit}
 .bk-lb-stage.zoomed{cursor:grabbing}
 .bk-lb-stage img.bk-lb-main{max-width:100%;max-height:100%;object-fit:contain;
  display:block;will-change:transform}
-.bk-lb-blur{position:absolute;max-width:60%;max-height:60%;filter:blur(24px);
- opacity:.5}
-.bk-lb-meta{padding:10px 4vw 26px;display:flex;gap:24px;align-items:baseline;
- font-size:12px}
+
 .bk-lb-caption{margin:0;font-size:13px}
 .bk-lb-exif{margin:0;color:rgba(255,255,255,.55)}
-.bk-lb-zoom{position:absolute;right:4vw;bottom:64px;z-index:3;display:flex;
- align-items:center;gap:2px;mix-blend-mode:difference}
-.bk-lb-zoom button{background:none;border:0;color:#fff;cursor:pointer;
- min-width:40px;height:40px;display:inline-flex;align-items:center;
- justify-content:center;font-size:12px}
-.bk-lb-zoom button:disabled{opacity:.35;cursor:default}
+
 @media (prefers-reduced-motion:reduce){
  .bk-chapter,.bk-lightbox{transition:none}}
 
@@ -252,18 +220,17 @@ body:has(.talk-page){background:#fff}
 .bk-top nav{align-items:center;gap:22px}
 .bk-top nav a,.bk-top nav button{display:inline-flex;align-items:center;
  min-height:40px}
-.bk-nav-ico{padding:8px 2px}
+
 .bk-top-dark{color:#fff}
 .bk-top-dark .bk-name,.bk-top-dark nav a,.bk-top-dark nav button{color:#fff}
-.bk-bar-title{font-weight:600;display:inline-flex;align-items:center;
- min-height:40px}
+
 .bk-chapter .bk-top{position:sticky;top:0;z-index:3;padding:14px 4vw 6px;
  mix-blend-mode:difference}
 @media (max-width:640px){
  .bk-top nav{gap:16px}
  .bk-chapter .bk-top{padding:10px 16px 4px}
  .bk-chapter .bk-nav-extra,.bk-chapter .bk-nav-ico{display:none}
- .bk-bar-title{display:none}}
+ }
 
 /* Ring affordances: obvious without explanatory text. */
 .bk-ring-item{cursor:pointer}
@@ -278,22 +245,11 @@ body:has(.talk-page){background:#fff}
 
 /* Chapter preview: full-screen photo, caption, filmstrip below. */
 .bk-chapter-preview{overflow:hidden;display:flex;flex-direction:column}
-.bk-preview{flex:1;min-height:0;display:flex;flex-direction:column;
- position:relative}
+
 .bk-preview .bk-lb-stage{padding:8px 4vw 4px}
-.bk-preview .bk-lb-zoom{bottom:118px}
-.bk-filmstrip{display:flex;gap:8px;overflow-x:auto;padding:6px 4vw 18px;
- scrollbar-width:none;-webkit-overflow-scrolling:touch}
-.bk-filmstrip::-webkit-scrollbar{display:none}
-.bk-film-thumb{flex:0 0 auto;padding:0;border:0;background:none;cursor:pointer;
- opacity:.45}
-.bk-film-thumb img{display:block;width:64px;height:48px;object-fit:cover}
-.bk-film-thumb:hover{opacity:.85}
+
 .bk-film-thumb.on{opacity:1;outline:2px solid #fff;outline-offset:2px}
-@media (max-width:640px){
- .bk-filmstrip{padding:6px 16px 14px}
- .bk-film-thumb img{width:54px;height:42px}
- .bk-preview .bk-lb-zoom{bottom:104px}}
+
 .talk-page .bk-top .on{font-weight:600;display:inline-flex;align-items:center;
  min-height:40px}
 .talk-page .bk-top nav a{color:#111}
@@ -326,8 +282,7 @@ body:has(.talk-page){background:#fff}
 .bk-plate .blur-wrap{background:rgba(255,255,255,.07)}
 .bk-plate .blur-main{height:auto;transition:opacity .7s ease,transform .8s cubic-bezier(.22,1,.36,1)}
 .bk-plate:hover .blur-main{transform:scale(calc(1.03*var(--crop-zoom,1)))}
-.bk-plate figcaption{transition:opacity .4s ease,transform .4s ease}
-.bk-plate:hover figcaption{transform:translateY(-2px)}
+
 .bk-ring-item-inner{transition:opacity .45s ease}
 .bk-ring-item img{transition:outline-color .3s ease}
 .bk-ring-item:hover .bk-ring-item-inner{opacity:1}
@@ -342,21 +297,16 @@ body:has(.talk-page){background:#fff}
 .lb-shimmer{position:absolute;inset:8% 6%;overflow:hidden;
  background:linear-gradient(100deg,rgba(255,255,255,.05) 30%,rgba(255,255,255,.14) 50%,rgba(255,255,255,.05) 70%);
  background-size:220% 100%;animation:bk-shimmer 1.6s linear infinite}
-.bk-lb-meta{animation:bk-fade-up .45s ease both}
-.bk-film-thumb{transition:opacity .35s ease,transform .35s ease}
-.bk-film-thumb:hover{transform:translateY(-3px)}
+
 .bk-film-thumb.on{transform:translateY(-3px)}
 .bk-chapters{animation:bk-chapter-in .4s ease}
 .bk-chapters li{animation:bk-fade-up .55s cubic-bezier(.22,1,.36,1) both}
 .bk-chapters li a{transition:transform .35s ease,color .35s ease}
 .bk-chapters li a:hover{transform:translateX(10px)}
 .bk-lightbox{animation:bk-chapter-in .4s ease}
-.bk-cover figcaption{animation:bk-fade-up .9s .3s ease both}
+
 @media (prefers-reduced-motion:reduce){
- .blur-wrap.shimmering .blur-shimmer,.lb-shimmer,.bk-ring-center .blur-wrap,
- .bk-ring-title,.bk-chapter,.bk-preview .bk-lb-stage,
- .bk-lightbox .bk-lb-stage,.bk-lb-meta,.bk-chapters,.bk-chapters li,
- .bk-lightbox,.bk-cover figcaption{animation:none}
+ .blur-wrap.shimmering .blur-shimmer,.lb-shimmer,.bk-ring-center .blur-wrap,.bk-ring-title,.bk-chapter,.bk-preview .bk-lb-stage,.bk-lightbox .bk-lb-stage,.bk-chapters,.bk-chapters li,.bk-lightbox{animation:none}
  .blur-wrap .blur-main,.bk-plate .blur-main,.bk-lb-main{transition:none;opacity:1}}
 
 /* Section headers + scrolling stream restored Dec 28, 2026
@@ -368,48 +318,24 @@ body:has(.talk-page){background:#fff}
 .bk-sec-head span{font-size:12px;color:#777}
 .bk-about h2{font-family:Georgia,"Times New Roman",serif;font-weight:400;
  font-size:clamp(32px,4.4vw,48px);line-height:1.1}
-.bk-view-seg{display:inline-flex;gap:2px}
-.bk-view-seg button{opacity:.55}
+
 .bk-view-seg button.on{opacity:1;text-decoration:underline;
  text-underline-offset:5px}
 .bk-chapter-stream{overflow:hidden;display:flex;flex-direction:column}
-.bk-stream-view{flex:1;min-height:0;display:flex;flex-direction:column}
-.bk-stream-head{padding:4vh 4vw 1vh;width:100%}
-.bk-stream-head h2{font-size:clamp(34px,5vw,56px)}
-.bk-stream{flex:1;min-height:0;display:flex;gap:clamp(28px,4vw,60px);
- overflow-x:auto;overflow-y:hidden;align-items:center;
- padding:2vh 12vw 3vh;scroll-snap-type:x proximity;
- scrollbar-width:none;-webkit-overflow-scrolling:touch;cursor:grab;
- overscroll-behavior-x:contain}
-.bk-stream::-webkit-scrollbar{display:none}
-.bk-stream:active{cursor:grabbing}
-.bk-stream-item{flex:0 0 auto;width:min(74vw,700px);margin:0;padding:0;
- border:0;background:none;cursor:pointer;text-align:left;color:#fff;
- scroll-snap-align:center}
-.bk-stream-inner{display:block;will-change:transform,opacity}
+
 .bk-stream-item .blur-wrap{height:min(56vh,560px);background:rgba(255,255,255,.07)}
-.bk-stream-item figcaption{margin-top:12px;font-size:12px;
- color:rgba(255,255,255,.88)}
+
 .bk-stream-item figcaption .bk-where{color:rgba(255,255,255,.5)}
-.bk-stream-foot{display:flex;align-items:center;gap:24px;padding:0 4vw 22px}
-.bk-stream-progress{flex:1;height:1px;background:rgba(255,255,255,.18);
- overflow:hidden}
-.bk-stream-progress-fill{height:100%;background:rgba(255,255,255,.85);
- transform:scaleX(0);transform-origin:left}
-.bk-stream-arrows{display:inline-flex;gap:6px}
-.bk-stream-arrows button{background:none;border:0;color:#fff;cursor:pointer;
- padding:10px;min-width:44px;min-height:44px}
+
 .bk-stream-arrows .ico{width:22px;height:22px}
 @media (max-width:640px){
  .bk-sec-head{margin-top:6vh}
- .bk-stream{padding:2vh 11vw 3vh;gap:24px}
- .bk-stream-item{width:78vw}
+ 
+ 
  .bk-stream-item .blur-wrap{height:48vh}
- .bk-stream-head{padding:2vh 16px 0}
- .bk-stream-foot{padding:0 16px 16px}
- .bk-view-seg button{padding:8px 4px}}
-@media (prefers-reduced-motion:reduce){
- .bk-stream{scroll-snap-type:none}}
+ 
+ 
+ }
 
 /* Main showcase: inset photo panel, titles on solid ground beside/below
    it, scroll crossfades. Photo stays well inside the viewport so the
@@ -446,8 +372,7 @@ body:has(.talk-page){background:#fff}
  text-underline-offset:8px;text-decoration-thickness:1px}
 .bk-showcase-foot{position:absolute;z-index:2;left:4vw;right:4vw;bottom:4.5vh;
  display:flex;align-items:center;gap:26px;font-size:11px}
-.bk-showcase-caption{animation:bk-fade-up .55s ease both;
- text-shadow:0 1px 10px rgba(0,0,0,.6)}
+
 .bk-showcase-progress{flex:1;height:1px;background:rgba(255,255,255,.28);
  overflow:hidden}
 .bk-showcase-progress span{display:block;height:100%;background:#fff;
@@ -459,8 +384,7 @@ body:has(.talk-page){background:#fff}
  .bk-showcase-name{font-size:clamp(26px,7.8vw,34px)}
  .bk-showcase-foot{left:16px;right:16px}}
 @media (prefers-reduced-motion:reduce){
- .bk-showcase-bg,.bk-showcase-bg .blur-main,
- .bk-showcase-titles a,.bk-showcase-progress span{transition:none}}
+ .bk-showcase-bg,.bk-showcase-bg .blur-main,.bk-showcase-titles a,.bk-showcase-progress span{transition:none}}
 
 /* Spinning circle opening: center circle expands into the chapter */
 .bk-expand{position:fixed;inset:0;z-index:9;overflow:hidden;color:#fff;
@@ -508,7 +432,7 @@ body:has(.talk-page){background:#fff}
 .bk-bottom-bar span{margin-right:auto}
 .bk-bottom-bar a{color:#fff;text-decoration:none;padding:12px 0}
 .bk-bottom-bar a:hover{text-decoration:underline;text-underline-offset:4px}
-.bk-admin-link{font-weight:600}
+
 .bk-about{padding-bottom:calc(14vh + 46px)}
 .bk-chapter{display:flex;flex-direction:column;padding-bottom:46px}
 .bk-chapter-single{overflow:hidden}
@@ -594,7 +518,7 @@ body:has(.talk-page){background:#fff}
 .bk-showcase-titles a{opacity:.86}
 .bk-showcase-titles a.on{opacity:1}
 .bk-showcase-name{text-shadow:0 1px 14px rgba(0,0,0,.65)}
-.bk-showcase-caption{text-shadow:0 1px 10px rgba(0,0,0,.8)}
+
 .bk-showcase-top{text-shadow:0 1px 10px rgba(0,0,0,.65)}
 @media (max-width:640px){
  .bk-showcase-sticky{--pt:0px;--pr:0px;--pb:0px;--pl:0px}
@@ -623,7 +547,7 @@ body:has(.talk-page){background:#fff}
   0 4px 28px rgba(0,0,0,.75),0 0 64px rgba(0,0,0,.55)}
 .bk-showcase-titles a.on .bk-showcase-name{
  text-decoration-color:rgba(255,255,255,.95)}
-.bk-showcase-top,.bk-showcase-caption{
+.bk-showcase-top{
  text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 12px rgba(0,0,0,.85),
   0 0 36px rgba(0,0,0,.6)}
 .bk-showcase-progress{background:rgba(255,255,255,.45);
@@ -669,12 +593,11 @@ body:has(.talk-page){background:#fff}
 .bk-chapter .bk-top{mix-blend-mode:normal;position:sticky;top:0;z-index:6;
  background:rgba(10,10,10,.94);color:#fff;backdrop-filter:blur(8px);
  padding-top:8px;padding-bottom:8px}
-.bk-chapter .bk-top .bk-name,.bk-chapter .bk-top nav a,
-.bk-chapter .bk-top nav button{color:#fff}
+.bk-chapter .bk-top .bk-name,.bk-chapter .bk-top nav a,.bk-chapter .bk-top nav button{color:#fff}
 .bk-showcase-top{background:rgba(10,10,10,.94);color:#fff;
  padding-top:8px;padding-bottom:8px;backdrop-filter:blur(8px)}
 .bk-showcase-top a,.bk-showcase-top button{color:#fff;text-shadow:none}
-.bk-lb-nav,.bk-lb-close,.bk-lb-zoom{mix-blend-mode:normal}
+.bk-lb-nav,.bk-lb-close{mix-blend-mode:normal}
 .bk-lb-nav{background:rgba(10,10,10,.72);color:#fff;border-radius:50%;
  width:48px;height:48px;padding:0;display:inline-flex;align-items:center;
  justify-content:center;backdrop-filter:blur(6px)}
@@ -697,9 +620,7 @@ body:has(.talk-page){background:#fff}
  padding:8px var(--edge);overflow:hidden}
 .bk-chapter-single .bk-lb-stage img.bk-lb-main{width:auto;height:auto;
  max-width:100%;max-height:100%;object-fit:contain}
-.bk-lb-blur{position:absolute;inset:0;width:100%;height:100%;max-width:none;
- max-height:none;object-fit:cover;filter:blur(42px) brightness(.42);
- opacity:.65;transform:scale(1.15);pointer-events:none}
+
 .bk-chapter-single .bk-chapter-head{position:relative;z-index:3;
  pointer-events:auto;text-shadow:none;padding-top:14px;padding-bottom:10px}
 .bk-chapter-single .bk-caption-bar{position:relative;left:auto;right:auto;
@@ -725,8 +646,7 @@ body:has(.talk-page){background:#fff}
    cuts it), nicer type (Fraunces + Inter via next/font), About is
    black and its cover photo fades in as the background on hover. */
 body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif}
-.bk-showcase-name,.bk-sec-head h2,.bk-about h2,.bk-chapter-head h2,
-.bk-chapter-end .bk-next-title,.bk-ring-title,.bk-expand-title{
+.bk-showcase-name,.bk-sec-head h2,.bk-about h2,.bk-chapter-head h2,.bk-chapter-end .bk-next-title,.bk-ring-title,.bk-expand-title{
  font-family:var(--font-serif),Georgia,"Times New Roman",serif;
  letter-spacing:-.01em}
 .bk-showcase-bg{inset:56px 0 0}
@@ -784,8 +704,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  display:flex;flex-direction:column}
 .contact-top{position:static;flex:0 0 auto;width:100%;margin:0}
 .talk-page .bk-top{background:transparent;min-height:0;padding:0;margin:0}
-.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,
-.talk-page .bk-top nav .on{color:#fff}
+.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,.talk-page .bk-top nav .on{color:#fff}
 .talk-page .bk-top nav .on{font-weight:600;display:inline-flex;
  align-items:center;min-height:40px}
 .talk-page .contact-body{flex:1;width:100%;box-sizing:border-box;
@@ -801,16 +720,13 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .talk-page .talk-title{font-family:var(--font-serif),Georgia,"Times New Roman",serif;
  font-weight:400;font-size:clamp(36px,5.4vw,60px);line-height:1.05;
  letter-spacing:-.01em;margin:0 0 22px}
-.talk-page .contact-form input::placeholder,
-.talk-page .contact-form textarea::placeholder{color:#595959;opacity:1}
-.talk-page .contact-form input[aria-invalid="true"],
-.talk-page .contact-form textarea[aria-invalid="true"]{border-color:#b3261e}
+.talk-page .contact-form input::placeholder,.talk-page .contact-form textarea::placeholder{color:#595959;opacity:1}
+.talk-page .contact-form input[aria-invalid="true"],.talk-page .contact-form textarea[aria-invalid="true"]{border-color:#b3261e}
 .contact-field-error{display:block;color:#9f1d14;font-size:13px;
  line-height:1.45;letter-spacing:0;text-transform:none}
 .contact-status{margin:0;color:#333;font-size:14px;line-height:1.5}
 .talk-page .btn-primary,.talk-page .btn-ghost{box-shadow:none}
-.talk-page .btn-primary:hover:not(:disabled),
-.talk-page .btn-ghost:hover:not(:disabled){box-shadow:none;transform:none}
+.talk-page .btn-primary:hover:not(:disabled),.talk-page .btn-ghost:hover:not(:disabled){box-shadow:none;transform:none}
 .talk-page .bk-bottom-bar{width:100%;margin:auto 0 0;box-sizing:border-box}
 @media (max-width:900px){
  .talk-page .contact-body{grid-template-columns:1fr;
@@ -899,9 +815,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 /* Dark chapters: same sheen, tuned down so it reads as light moving
    across the frame, not a grey box. */
 .bk-grid-item .blur-wrap,.bk-plate .blur-wrap{background:rgba(255,255,255,.05)}
-.bk-grid-item .blur-shimmer,.bk-plate .blur-shimmer,
-.bk-showcase-bg .blur-shimmer,.bk-expand .blur-shimmer,
-.bk-about-bg .blur-shimmer,.bk-ring-center .blur-shimmer{
+.bk-grid-item .blur-shimmer,.bk-plate .blur-shimmer,.bk-showcase-bg .blur-shimmer,.bk-expand .blur-shimmer,.bk-about-bg .blur-shimmer,.bk-ring-center .blur-shimmer{
  background:
   radial-gradient(120% 90% at 18% 8%,rgba(255,255,255,.10),rgba(255,255,255,0) 55%),
   linear-gradient(102deg,rgba(255,255,255,.035) 22%,rgba(255,255,255,.11) 46%,
@@ -941,9 +855,9 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-lb-outgoing.leaving.dir-prev{transform:translateX(26px) scale(.996)}
 .bk-lb-outgoing.leaving.dir-none{transform:scale(.996)}
 /* Blurred ground crossfades with the photo instead of snapping. */
-.bk-lb-blur-in{opacity:0;transition:opacity .8s ease}
+
 .bk-lb-stage.entered .bk-lb-blur-in{opacity:.65}
-.bk-lb-blur-out{opacity:.65;transition:opacity .8s ease}
+
 .bk-lb-stage.entered .bk-lb-blur-out{opacity:0}
 /* Stage shimmer: soft sheen, fades out once the photo is in. When a
    previous photo is still showing it stays barely-there. */
@@ -972,9 +886,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 @keyframes bk-caption-prev{from{opacity:0;transform:translateX(-16px)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){
  .blur-wrap.shimmering .blur-shimmer,.lb-shimmer{animation:none}
- .blur-wrap .blur-main,.blur-thumb,.blur-shimmer,.bk-grid-item,
- .bk-lb-enter,.bk-lb-outgoing,.bk-lb-blur-in,.bk-lb-blur-out,
- .lb-shimmer,.bk-lb-nav{transition:none}
+ .blur-wrap .blur-main,.blur-thumb,.blur-shimmer,.bk-grid-item,.bk-lb-enter,.bk-lb-outgoing,.lb-shimmer,.bk-lb-nav{transition:none}
  .bk-lb-enter{opacity:1;transform:none}
  .bk-caption-in{animation:none}}
 
@@ -1054,15 +966,12 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-showcase.is-hovering .bk-showcase-progress span{
  transition:transform .5s cubic-bezier(.22,1,.36,1)}
 .bk-showcase-top{backdrop-filter:none;-webkit-backdrop-filter:none}
-.bk-showcase-caption{text-shadow:0 1px 2px rgba(0,0,0,.95),0 2px 10px rgba(0,0,0,.8)}
+
 @media (min-width:641px) and (max-height:700px){
  .bk-showcase-name{font-size:clamp(24px,5.4vh,40px)}
  .bk-showcase-titles{bottom:76px}}
 @media (prefers-reduced-motion:reduce){
- .bk-showcase-titles a,
- .bk-showcase.is-hovering .bk-showcase-bg,
- .bk-showcase.is-hovering .bk-showcase-titles a,
- .bk-showcase.is-hovering .bk-showcase-progress span{transition:none}}
+ .bk-showcase-titles a,.bk-showcase.is-hovering .bk-showcase-bg,.bk-showcase.is-hovering .bk-showcase-titles a,.bk-showcase.is-hovering .bk-showcase-progress span{transition:none}}
 
 /* Dec 28, 2026: the active chapter title is bold only — no underline —
    and the bottom location caption is gone; just the progress line. */
@@ -1104,8 +1013,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
    Copy, colors and layout unchanged; placeholder contrast (#595959
    on white) preserved. */
 .talk-page .bk-top{align-items:center}
-.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,
-.talk-page .bk-top nav button,.talk-page .bk-top nav .on{
+.talk-page .bk-top .bk-name,.talk-page .bk-top nav a,.talk-page .bk-top nav button,.talk-page .bk-top nav .on{
  display:inline-flex;align-items:center;min-height:44px}
 .talk-page .talk-meta a{min-height:44px}
 .talk-page .bk-bottom-bar a{display:inline-flex;align-items:center;
@@ -1114,8 +1022,7 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  padding-bottom:env(safe-area-inset-bottom)}
 .talk-page .contact-submit{min-height:48px}
 .talk-page .contact-error a{min-height:44px}
-.talk-page .contact-sent-actions a,
-.talk-page .contact-sent-actions button{
+.talk-page .contact-sent-actions a,.talk-page .contact-sent-actions button{
  display:inline-flex;align-items:center;min-height:44px}
 @media (max-width:900px){
  .talk-page .contact-form input,.talk-page .contact-form textarea{
@@ -1159,12 +1066,6 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
 .bk-ring-hint{text-align:center;font-size:12px;color:#666;margin:18px 0 0;
  transition:opacity .6s ease}
 .bk-ring-hint.faded{opacity:0}
-.bk-chapter-list{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:center;
- margin:16px auto 0;max-width:760px;padding:0 16px}
-.bk-chapter-list button{background:none;border:0;padding:10px 2px;min-height:44px;
- font:inherit;font-size:13px;color:#555;cursor:pointer}
-.bk-chapter-list button:hover{color:#111;text-decoration:underline;text-underline-offset:4px}
-.bk-chapter-list button.on{color:#111;font-weight:600}
 .bk-caption-actions{display:flex;gap:18px;align-items:center;white-space:nowrap}
 .bk-caption-actions button,.bk-caption-actions a{background:none;border:0;padding:10px 0;
  min-height:44px;font:inherit;font-size:12px;color:inherit;cursor:pointer;
@@ -1190,3 +1091,75 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .prints-body{grid-template-columns:1fr}
  .bk-caption-actions{gap:12px}
 }
+
+/* Audit Jan 1, 2027 (round 2): chapter pages, mobile chrome. */
+.chapter-page{background:#0a0a0a;color:#fff;min-height:100svh;
+ display:flex;flex-direction:column}
+.chapter-page-top{padding:0 var(--edge)}
+.chapter-page-head{padding:5vh var(--edge) 3vh}
+.chapter-page-head h1{font-family:var(--font-serif),Georgia,serif;
+ font-weight:500;font-size:clamp(36px,6vw,64px);line-height:1.05;
+ margin:0 0 14px}
+.chapter-page-head p{font-size:14px;line-height:1.6;color:rgba(255,255,255,.82);
+ margin:0}
+.chapter-page-head a{color:#fff;text-underline-offset:4px}
+.chapter-page-grid{display:grid;grid-template-columns:repeat(3,1fr);
+ gap:28px 20px;padding:2vh var(--edge) 8vh;flex:1}
+.chapter-page-item{margin:0;min-width:0}
+.chapter-page-item>a{display:block;background:rgba(255,255,255,.06)}
+.chapter-page-item img{width:100%;height:auto;display:block}
+.chapter-page-item figcaption{margin-top:10px;display:flex;
+ flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.chapter-page-title{font-size:13px;font-weight:600}
+.chapter-page-meta{font-size:12px;color:rgba(255,255,255,.68)}
+.chapter-page-actions{margin:4px 0 0}
+.chapter-page-actions a{color:rgba(255,255,255,.88);font-size:12px;
+ display:inline-flex;align-items:center;min-height:44px;
+ text-underline-offset:4px}
+.contact-field-note{display:block;color:#555;font-size:13px;
+ line-height:1.5;margin-top:6px}
+.hp-field input{width:1px;height:1px;opacity:0;pointer-events:none;
+ border:0;padding:0}
+@media (max-width:1024px){
+ .chapter-page-grid{grid-template-columns:repeat(2,1fr)}}
+/* Mobile header + caption: name and four nav items share one row
+   without squeezing, and the caption bar wraps into title row +
+   actions row instead of crushing everything onto one line. */
+@media (max-width:640px){
+ .chapter-page-grid{grid-template-columns:1fr;gap:24px}
+ .bk-top{gap:14px;flex-wrap:wrap}
+ .bk-top .bk-name{font-size:13px;white-space:nowrap}
+ .bk-top nav{gap:14px;flex-wrap:wrap;margin-left:auto}
+ .bk-top nav a,.bk-top nav button{font-size:12.5px;white-space:nowrap}
+ .bk-caption-bar{flex-wrap:wrap;gap:2px 14px;
+  padding-top:6px;padding-bottom:10px}
+ .bk-caption-text{flex:1 1 100%;margin-right:0;gap:2px 12px}
+ .bk-caption-actions{order:2;margin-right:auto}
+ .bk-counter{order:3}
+ .bk-zoom{order:4}
+ .bk-chapter-head h2{font-size:clamp(28px,9vw,40px)}
+ .bk-bottom-bar{gap:16px;flex-wrap:wrap}}
+
+/* Audit Jan 2, 2027: prints sizes/thumbnail, 320-390px header and
+   form zoom. Select joins input/textarea at 16px so iOS does not
+   zoom on focus; the header wraps cleanly instead of squeezing. */
+.prints-sizes-title{font-size:13px;font-weight:600;margin:28px 0 8px}
+.prints-sizes{list-style:none;margin:0;padding:0;max-width:340px}
+.prints-sizes li{display:flex;justify-content:space-between;gap:24px;
+ padding:7px 0;border-top:1px solid rgba(255,255,255,.18);
+ font-size:13px}
+.prints-sizes li span:last-child{opacity:.75}
+.prints-sizes-note{font-size:13px;line-height:1.6;opacity:.8;
+ max-width:340px}
+.prints-thumb{margin:24px 0 0;max-width:340px}
+.prints-thumb img{display:block;width:100%;height:auto}
+.prints-thumb figcaption{font-size:12px;opacity:.75;margin-top:8px}
+@media (max-width:900px){
+ .talk-page .contact-form select{font-size:16px}}
+@media (max-width:420px){
+ .bk-top{gap:8px 14px}
+ .bk-top .bk-name{font-size:12.5px}
+ .bk-top nav{gap:12px;margin-left:0}
+ .bk-top nav a,.bk-top nav button{font-size:12px}
+ .talk-page .bk-top{gap:8px 14px}
+ .talk-page .bk-top nav{gap:12px}}

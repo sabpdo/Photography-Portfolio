@@ -6,13 +6,13 @@ export const ChromeIco=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 2
  stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"
  aria-hidden="true"><path d={d}/></svg>);
 
-export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current,name="Sabrina Do"}:
+export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current,name="Sabrina Do",navLabel="Primary"}:
  {dark?:boolean;onHome?:()=>void;onAbout?:()=>void;
-  onChapters?:()=>void;onClose?:()=>void;current?:"contact"|"prints";name?:string}){
+  onChapters?:()=>void;onClose?:()=>void;current?:"contact"|"prints";name?:string;navLabel?:string}){
  return <div className={`bk-top${dark?" bk-top-dark":""}`}>
   <a className="bk-name" href="/" aria-label={`${name} — home`}
     onClick={onHome?e=>{e.preventDefault();onHome()}:undefined}>{name}</a>
-  <nav aria-label="Primary">
+  <nav aria-label={navLabel}>
    {onChapters
     ?<button onClick={onChapters}>Chapters</button>
     :<a href="/#work">Chapters</a>}

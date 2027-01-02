@@ -11,164 +11,117 @@
 
 ---
 
-## Table of Contents
-
-- [Overview](#overview)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Prerequisites](#prerequisites)
-- [Getting Started](#getting-started)
-- [Environment Variables](#environment-variables)
-- [Project Structure](#project-structure)
-- [Development](#development)
-- [Deployment](#deployment)
-- [How It Works](#how-it-works)
-
----
-
 ## Overview
 
-I've been photographing for as long as I can remember, and I specialize in landscape photography. This site is where those photos live: full-screen chapters of travel, landscape, and wildlife work, presented as matted gallery prints on a cream editorial ground with serif display type and thin rules.
+I'm Sabrina, a landscape and wildlife photographer; I also shoot portraits, street, and still life. This site is where those photos live: chapters presented full-screen on a near-black ground, with a spinning chapter ring, an About section, selected works, and print/licensing inquiries.
 
-Chapters include Belize, Japan, France, Italy, Peru, Machu Picchu, Hawaii, Jamaica, Florida, and SoCal. Behind the public gallery is a private admin for importing, arranging, cropping, and captioning photos, so the portfolio can be maintained from the browser without touching code.
+Behind the public gallery is a private admin for importing, arranging, cropping, and captioning photos, so the portfolio can be maintained from the browser without touching code. Edited photos can also be published here directly from [Darkroom](https://photo-darkroom.vercel.app), my browser photo editor.
 
-Live at [sabrina-photography.vercel.app](https://sabrina-photography.vercel.app). Edited photos can also be published here directly from [Darkroom](https://photo-darkroom.vercel.app), my browser photo editor.
+Live at [sabrina-photography.vercel.app](https://sabrina-photography.vercel.app).
 
-### Key Capabilities
+## Public Gallery
 
-- **Chapter galleries**: each place is a chapter that opens full screen, with a spinning chapter wheel to move between them
-- **Single and Grid views**: read a chapter one print at a time, or see it all at once in uncropped columns
-- **Lightbox**: pinch, double-tap, and wheel zoom with a filmstrip and honest captions
-- **Private admin**: import previews, drag multi-select, crop and sort, hidden sections, and an About/profile editor
-- **Print inquiries**: visitors can ask about a print (photo and size) through a contact form stored in the database
+- **Showcase**: scrolling moves through chapter titles while the cover photo crossfades behind them; clicking a title opens the chapter.
+- **Chapter ring**: chapter covers ride a spinning circle — drag to spin, tap the center to open. Keyboard: arrow keys spin the ring, Enter opens the chapter.
+- **Chapter view**: Single (one photo at a time, swipe/arrow keys, pinch and wheel zoom, share and order-a-print actions in the caption bar) and Grid (the whole chapter at once). The caption ground is tinted by the current photo's dominant color.
+- **Chapter pages**: each chapter also has its own page at `/chapter/<slug>` listing that chapter's photographs with captions; "View larger" opens the photo in the gallery.
+- **Deep links**: `#/chapter/<slug>`, `#/chapter/<slug>/photo/<id>`, `?view=grid`, and `#/selected/photo/<id>`, with Back/Forward support. Older name-based links still resolve and are canonicalized to the slug.
+- **Selected works**: only photos marked as favorites in admin; the section is absent when none are marked.
+- **About**: bio, portrait, and contact/Instagram links, all editable in admin.
+- **Prints and licensing** (`/prints`): arriving from a photo's "Order a print" button carries that exact photo's id, so the inquiry names the precise photograph. **Contact** (`/contact`) is a general message form. Both store inquiries in Neon for the admin inbox, with a mailto fallback on the contact page.
+- **Honest metadata**: titles, locations, dates, camera, EXIF, and alt text are shown only when present in the data. Missing or generic titles render nothing publicly and are flagged in admin instead of being invented.
 
----
+The home page intentionally has no competition-entries, chapters-index, or places section; chapter browsing is the showcase and ring.
 
-## Features
+## Photo Protection
 
-### Public Gallery
+Public pages never reference original files. Every photo is served through `/api/photo/<id>`, which:
 
-- **Full-screen opening**: the home showcase settles one chapter at a time with a morphing serif chapter title and a progress hairline; scrolling is never trapped at either end
-- **Chapter wheel**: a spinning circle of chapters for moving around the portfolio
-- **Single view**: one matted print at a time with a caption row and a bottom filmstrip (click or arrow keys to jump)
-- **Grid view**: many uncropped photos at once in natural shapes; click one to see it single
-- **Deep links**: chapters and photos are linkable (`#/chapter/<id>`, `#/chapter/<id>/photo/<id>`, `?view=grid`) with Back/Forward support
-- **Selected strip**: favorite photos up front (admin favorites, or each chapter's first photo)
-- **Lightbox**: swipe navigation, pinch/double-tap/wheel zoom, and caption plus chapter, location, date, and camera when present in the data — missing fields are omitted, never invented
-- **Blur-up loading**: images fade in from a tiny blurred copy of the same photo, no spinners
-- **About**: portrait, a stylized SVG chapter map drawn from chapter locations (no external map service), and a chapter timeline
-- **Contact and print inquiries**: a form for messages and print requests (photo + size, no payment), stored in Neon with a mailto fallback
-- **Atmosphere**: subtle Three.js warm dust motes with slow parallax drift, and a reduced-motion fallback throughout
+- caps the widest copy at 1600px (admin can lower it to 1200px and/or enable a small watermark; both default to off/1600),
+- refuses hotlinks from other sites (Sabrina's personal site is allowlisted) and known AI/image-scraper crawlers, at the edge and in the route,
+- sends `noindex, noimageindex, noai, noimageai` on photo responses while pages stay indexable,
+- 404s hidden, pooled, and deleted photos, and revalidates on every request so hiding a photo stops its URL serving it,
+- resizes and strips EXIF from embedded profile/about images the same way.
 
-### Admin
+This is deterrence, not DRM: anything a browser can display can be screenshotted. It removes the easy bulk path of harvesting original-resolution URLs.
 
-- **Import with preview**: uploads are previewed before they land, with metadata checks flagging missing titles or locations
-- **Drag multi-select**: select many photos at once and drag them between sections, or into the private pool
-- **Crop and sort**: per-photo focal-point crop editor (drag to reposition, zoom, aspect choices) and view sorting by title, location, or date
-- **Rearrange**: drag to reorder within a list or move between lists; copy and paste (buttons or Ctrl/Cmd+C and Ctrl/Cmd+V) duplicates photos
-- **Hide sections**: a chapter can be hidden from the public site without deleting it
-- **Private pool**: unassigned photos (`section_id IS NULL`) live in the admin only, excluded from the public site, API, and Selected strip; deleting a section moves its photos to the pool instead of deleting them
-- **About and profile editor**: edit the About text, profile photo, and background image and crop from the admin
-- **Messages inbox**: contact and print inquiries land in an admin inbox
-- **Command palette**: Cmd/Ctrl+K for quick admin actions
-- **Batch rename**: rename from a pattern (`{n}`, `{n:02}`, `{chapter}`, `{caption}`, `{location}`) with preview
-- **Duplicate finder**: finds the same image file, then matching caption/location — review-only, never auto-deletes
+## Admin
 
----
+- **Login**: single password, per-IP failure rate limit, server-side session row in Neon behind a signed HttpOnly cookie. Sessions restore on reload and **Log out** revokes the session immediately.
+- **Import with preview**: uploads are previewed and shrunk in the browser before they land, with metadata checks flagging missing titles or locations.
+- **Arrange**: drag multi-select between sections or into the private pool, rearrange mode with undo, copy/paste duplicates, batch rename from a pattern, duplicate finder (review-only).
+- **Crop**: per-photo focal-point crop plus a per-section cover crop; both are non-destructive and the cover crop drives the showcase, ring, and chapter transition.
+- **Visibility**: hidden photos, hidden sections, and the private unassigned pool (`section_id IS NULL`) never reach the public site, API, Selected works, or chapter pages. Deleting a section moves its photos to the pool. Deleting every section stays deleted — the seed portfolio does not resurrect.
+- **Delete**: removing a photo queues its Vercel Blob original for permanent deletion after a 15-minute undo grace period, once nothing else references it. Wix originals are not deleted.
+- **About/profile editor**: bio, portrait, background image and crops, contact details, and the public-copy settings (width cap, watermark).
+- **Messages inbox**: contact, print, and licensing inquiries, with the exact photo id when the inquiry came from a photo.
+- **Command palette**: Cmd/Ctrl+K for quick admin actions.
+- **Mutations** are payload-validated and run in a single Postgres transaction.
 
 ## Tech Stack
 
-### Frontend
-
-- **Framework**: Next.js 15 (App Router)
-- **Language**: TypeScript
-- **UI**: React 19, hand-written CSS, GSAP for animation, Lenis for smooth scrolling
-- **3D**: Three.js for the ambient dust-mote layer
-
-### Backend and Services
-
-- **Database**: Neon Postgres (`sabrina_photo_sections`, `sabrina_photo_photos`, `sabrina_photo_inquiries`), seeded on first read
-- **Storage**: Vercel Blob for uploaded photos
-- **Authentication**: single-admin login, signed HttpOnly cookie
+- **Framework**: Next.js 15 (App Router), React 19, TypeScript
+- **UI**: hand-written CSS, GSAP + Lenis for scroll motion (reduced-motion respected)
+- **Database**: Neon Postgres — sections, photos, settings, inquiries, rate limits, admin sessions, pending Blob deletions. Seeded once on a fresh database.
+- **Storage**: Vercel Blob for uploaded originals (admin-only access; public copies go through the proxy)
 - **Hosting**: Vercel
 
----
-
-## Prerequisites
-
-- **Node.js**: v18 or higher
-- **npm**: package manager
-- **Neon account**: for the database (optional locally — the public site runs from seed data without it)
-- **Vercel Blob store**: for admin uploads (optional locally)
-
----
-
 ## Getting Started
-
-### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/sabpdo/Photography-Portfolio.git
 cd Photography-Portfolio
-```
-
-### 2. Install Dependencies
-
-```bash
 npm install
-```
-
-### 3. Set Up Environment Variables
-
-Create a `.env.local` file (see [Environment Variables](#environment-variables)). Without them, the public site works from seed data; login, upload, and edits return setup instructions instead of pretending to persist.
-
-### 4. Run the Development Server
-
-```bash
 npm run dev
 ```
 
-The site will be available at `http://localhost:3000`.
-
----
+The site runs at `http://localhost:3000`. Without environment variables the public gallery serves seed data; login, uploads, edits, and inquiries need the services below.
 
 ## Environment Variables
 
 | Variable | Description | Required |
 |----------|-------------|----------|
-| `ADMIN_PASSWORD` | Single-admin login password (signed HttpOnly cookie) | For admin |
-| `DATABASE_URL` | Neon Postgres connection string (tables seeded on first read) | For edits and inquiries |
-| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store token for photo uploads | For uploads |
+| `ADMIN_PASSWORD` | Single-admin login password | For admin |
+| `ADMIN_SESSION_SECRET` | Separate session-signing secret (falls back to `ADMIN_PASSWORD`) | Recommended |
+| `INQUIRY_NOTIFY_WEBHOOK_URL` | Optional webhook POSTed on each new inquiry | Optional |
+| `DATABASE_URL` | Neon Postgres connection string (`POSTGRES_URL` also accepted) | For edits, sessions, inquiries |
+| `BLOB_READ_WRITE_TOKEN` | Vercel Blob store token for uploads and original deletion | For uploads |
 
 Set these in Vercel under Project Settings, Environment Variables (Production), then redeploy. Never commit real values to the repo.
-
----
 
 ## Project Structure
 
 ```
 Photography-Portfolio/
 ├── app/
-│   ├── page.tsx            # Server entry, initial content
-│   ├── HomeClient.tsx      # Gallery: showcase, wheel, Single/Grid, lightbox
-│   ├── SiteChrome.tsx      # Header and site frame
-│   ├── admin/              # Private admin (import, arrange, crop, profile)
-│   ├── api/                # Content, upload, auth, and inquiry routes
-│   ├── contact/            # Contact page
-│   ├── opengraph-image.tsx # Social preview image
-│   └── globals.css         # Site styles
+│   ├── page.tsx              # Home (SSR initial content, JSON-LD)
+│   ├── HomeClient.tsx        # Showcase, ring, chapter view, lightbox
+│   ├── SiteChrome.tsx        # Shared header/footer
+│   ├── chapter/[slug]/       # Per-chapter page
+│   ├── prints/               # Print + licensing inquiries
+│   ├── contact/              # Contact form
+│   ├── admin/                # Private admin (+ section preview)
+│   ├── api/
+│   │   ├── photo/[id]/       # Protected public photo proxy
+│   │   ├── content/          # Public portfolio payload (proxied URLs)
+│   │   ├── profile/          # Profile-only payload for contact/prints
+│   │   ├── inquiry/          # Contact/print/licensing submissions
+│   │   └── admin/            # Login, logout, content, inquiries, upload
+│   ├── book.css              # Public gallery styles
+│   └── globals.css           # Admin + contact/prints styles
 ├── lib/
-│   ├── store.ts            # Neon data layer and seeding
-│   ├── seed.json           # Seed chapters and photos
-│   ├── pool.ts             # Private pool and crop types
-│   ├── profile.ts          # About/profile content model
-│   ├── metadata.ts         # Title/location completeness checks
-│   ├── chapter-route.ts    # Deep-link routing for chapters and photos
-│   └── auth.ts             # Admin session handling
-└── public/                 # Static assets
+│   ├── content.ts            # Content queries/mutations, validation
+│   ├── store.ts              # Neon layer, transactions, Blob purge
+│   ├── auth.ts               # Admin sessions (revocable)
+│   ├── rate-limit.ts         # Persistent per-IP limits
+│   ├── protected-content.ts  # Rewrites public URLs to the proxy
+│   ├── chapter-route.ts      # Chapter slug/hash routing
+│   ├── pool.ts               # Private pool + crop rules
+│   ├── profile.ts            # About/profile model
+│   ├── metadata.ts           # Title/location hygiene
+│   └── seed.json             # First-run seed chapters and photos
+└── middleware.ts             # Edge guard for the photo proxy
 ```
-
----
 
 ## Development
 
@@ -179,24 +132,6 @@ npm start          # production server
 npm run typecheck  # TypeScript check
 ```
 
----
-
 ## Deployment
 
-Deployed on Vercel from this repo (`sabpdo/Photography-Portfolio`). Pushes to `main` auto-deploy. The admin needs the three environment variables above set in Production; without them the public gallery still serves from seed data.
-
----
-
-## How It Works
-
-### Chapters, Two Ways
-
-A chapter is a place, and it can be read two ways. Single view treats each photo as a matted print with a caption and a filmstrip for jumping around. Grid view drops the matting and shows the whole chapter uncropped in columns. The view choice survives navigation, and both views are deep-linkable.
-
-### The Private Pool
-
-New and unassigned photos never appear in public by accident. Anything without a section sits in the admin's private pool, invisible to the public site and API, until it is deliberately dragged into a chapter. Deleting a chapter sends its photos back to the pool rather than destroying them.
-
-### Honest Metadata
-
-Captions, locations, dates, and camera details are shown only when they exist in the data. The admin flags photos that still need a title or location, but the public site never fills gaps with invented text.
+Deployed on Vercel from this repo (`sabpdo/Photography-Portfolio`); pushes to `main` auto-deploy. The three environment variables above must be set in Production for the admin, inquiries, and uploads.

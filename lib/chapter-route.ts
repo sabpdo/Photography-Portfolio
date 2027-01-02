@@ -1,13 +1,11 @@
-// Chapter deep links: #/chapter/<name> · #/chapter/<name>/photo/<id>
+// Chapter deep links: #/chapter/<slug> · #/chapter/<slug>/photo/<id>
 //                      #/selected/photo/<id>  (opened from favorites)
-// The chapter segment is the chapter's name, URL-encoded (so
-// "Black & White" is #/chapter/Black%20%26%20White and "Animals" is
-// #/chapter/Animals; the lowercase slug #/chapter/animals resolves
-// too). Parsing is forgiving: a chapter id, the exact name in any
-// case, a slug of the name ("black-and-white"), and the pre-rename
-// names ("B&W", "In Lucca") all resolve to the same chapter, so old
-// links keep working; the caller canonicalizes the URL to the
-// encoded current name.
+// The chapter segment is the title slug ("black-and-white"), the
+// same segment as the /chapter/<slug> page. Parsing is forgiving:
+// a chapter id, the exact name in any case, an encoded name, and
+// the pre-rename names ("B&W", "In Lucca") all resolve to the same
+// chapter, so old links keep working; the caller canonicalizes the
+// URL to the slug.
 export type RouteChapter={id:string;title:string};
 export type Route={kind:"home"|"chapter"|"selected";chapterRef?:string;
  photoId?:string;view?:"single"|"grid"};
@@ -32,12 +30,16 @@ export function resolveChapter<T extends RouteChapter>(
  const lower=name.trim().toLowerCase();
  return all.find(s=>s.title.trim().toLowerCase()===lower)
   ||all.find(s=>chapterSlug(s.title)===chapterSlug(name))||null}
-// Canonical segment: the encoded name, unless the name is blank or
-// shared by another chapter — then the stable id, which always parses.
+// Canonical segment: the title slug — the same segment the
+// /chapter/<slug> page uses, so hash links and chapter URLs never
+// disagree. Blank or slug-colliding titles fall back to the stable
+// id, which always parses. Old encoded-name links still resolve
+// (resolveChapter above) and are canonicalized to the slug.
 export const chapterSegment=(sec:RouteChapter,all:RouteChapter[])=>{
- const title=sec.title.trim();
- const dup=all.some(s=>s.id!==sec.id&&
-  s.title.trim().toLowerCase()===title.toLowerCase());
- return encodeURIComponent(title&&!dup?title:sec.id)};
+ const slug=chapterSlug(sec.title);
+ const dup=all.some(s=>s.id!==sec.id&&chapterSlug(s.title)===slug);
+ return encodeURIComponent(slug&&!dup?slug:sec.id)};
 export const chapterHash=(sec:RouteChapter,all:RouteChapter[])=>
  `#/chapter/${chapterSegment(sec,all)}`;
+export const chapterPath=(sec:RouteChapter,all:RouteChapter[])=>
+ `/chapter/${chapterSegment(sec,all)}`;

@@ -1,7 +1,9 @@
 import type {Metadata} from "next";
 import {cachedPublicContent} from "@/lib/cached-content";
 import {protectPublicContent} from "@/lib/protected-content";
-import {chapterSlug} from "@/lib/chapter-route";
+import {chapterPath} from "@/lib/chapter-route";
+import {jsonLdScript} from "@/lib/json-ld";
+import {headers} from "next/headers";
 import HomeClient from "./HomeClient";
 import type {InitialContent} from "./HomeClient";
 
@@ -25,10 +27,11 @@ export default async function Page(){
     url:"https://sabrina-photography.vercel.app",
     description:"Landscape and wildlife photography by Sabrina Do, with portraits, street, and still life.",
     hasPart:secs.map(s=>({"@type":"ImageGallery",name:s.title,
-      url:`https://sabrina-photography.vercel.app/chapter/${chapterSlug(s.title)}`}))}]};
+      url:`https://sabrina-photography.vercel.app${chapterPath(s,secs)}`}))}]};
+ const nonce=(await headers()).get("x-nonce")||undefined;
  return <>
-  <script type="application/ld+json"
-   dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
+  <script type="application/ld+json" nonce={nonce}
+   dangerouslySetInnerHTML={{__html:jsonLdScript(jsonLd)}}/>
   <HomeClient initial={initial}/>
  </>;
 }

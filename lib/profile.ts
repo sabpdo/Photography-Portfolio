@@ -32,7 +32,10 @@ export const DEFAULT_PROFILE:Profile={
  aboutImageUrl:"",aboutImagePhotoId:"",aboutCrop:{x:50,y:50,zoom:1},
  profileImageUrl:"/api/photo/__profile",profileImagePhotoId:"",profileCrop:{x:55,y:36,zoom:1},
  instagramUrl:"https://www.instagram.com/sabrinaa.do",
- email:"sabpdo@gmail.com",photoMaxWidth:1600,photoWatermark:false};
+ // Blank on purpose: the real address is filled in server-side
+ // (lib/content.ts) and stripped from public payloads, so it is
+ // not sitting in the client bundle for scrapers.
+ email:"",photoMaxWidth:1600,photoWatermark:false};
 
 const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
 const crop=(v:any):Crop=>{
@@ -66,7 +69,7 @@ export function normalizeProfile(raw:any):Profile{
   profileImagePhotoId:str(raw.profileImagePhotoId,120).trim(),
   profileCrop:crop(raw.profileCrop),
   instagramUrl:safeUrl(raw.instagramUrl)||d.instagramUrl,
-  email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:d.email,
+  email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"",
   photoMaxWidth:raw.photoMaxWidth===1200?1200:1600,
   photoWatermark:raw.photoWatermark===true}}
 // "@sabrinaa.do" from the Instagram URL, for link text.

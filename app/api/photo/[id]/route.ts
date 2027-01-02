@@ -1,4 +1,6 @@
+import crypto from "crypto";
 import {cachedPublicContent as cachedContent} from "@/lib/cached-content";
+import {clientIp,rateLimit} from "@/lib/rate-limit";
 
 // Protected public photo proxy (Dec 29, 2026). Public pages reference
 // /api/photo/<id>?w=<width> instead of the original Wix/Blob URL, so:
@@ -13,6 +15,11 @@ import {cachedPublicContent as cachedContent} from "@/lib/cached-content";
 // spoof a same-site referer or screenshot — this raises the cost and
 // caps the resolution, it cannot make a displayed photo uncopyable.
 export const dynamic = "force-dynamic";
+// Upstream guards: a hung or oversized origin must not pin a
+// function or balloon memory. Capped copies are well under the
+// size ceiling; anything bigger is not a legitimate variant.
+const UPSTREAM_TIMEOUT_MS = 10000;
+const MAX_UPSTREAM_BYTES = 12_000_000;
 
 // Default cap; admin can lower it to 1200 (profile.photoMaxWidth).
 const MAX_WIDTH = 1600;
@@ -66,9 +73,16 @@ function guard(req: Request): boolean {
   return true;
 }
 
+// No shared/CDN caching and browsers must revalidate: the handler
+// re-checks that the photo is still public before answering (304
+// included), so hiding or deleting a photo stops this URL serving
+// it instead of a week-long CDN copy outliving the change. The
+// upstream fetch is data-cached server-side, so revalidation stays
+// cheap.
 const IMAGE_HEADERS = {
-  "cache-control": "public, max-age=86400, s-maxage=86400, stale-while-revalidate=604800",
-  "vercel-cdn-cache-control": "public, s-maxage=86400, stale-while-revalidate=604800",
+  "cache-control": "private, max-age=0, must-revalidate",
+  "vercel-cdn-cache-control": "no-store",
+  vary: "Referer, Sec-Fetch-Site, Origin",
   "x-robots-tag": "noindex, noimageindex, noai, noimageai",
   "x-content-type-options": "nosniff",
   // Embeddable only where guard() allows the referer (this site and
@@ -79,14 +93,31 @@ const IMAGE_HEADERS = {
   "content-disposition": 'inline; filename="sabrina-do-photo.jpg"',
 };
 
-async function serveSource(req: Request, source: string, width: number, watermark = false) {
+async function serveSource(req: Request, source: string, width: number, watermark = false, etag = "") {
+  const baseHeaders = etag ? {...IMAGE_HEADERS, etag} : IMAGE_HEADERS;
   // Embedded profile/about image: decode server-side so the data URI
-  // itself never ships in a public payload.
+  // itself never ships in a public payload — and run it through the
+  // same resize/strip pipeline as every other photo. Returning the
+  // raw bytes bypassed the width cap and shipped embedded EXIF.
   const dataMatch = source.match(/^data:(image\/(?:jpeg|png|webp));base64,([\s\S]+)$/);
   if (dataMatch) {
-    return new Response(Buffer.from(dataMatch[2], "base64"), {
-      headers: {...IMAGE_HEADERS, "content-type": dataMatch[1]},
-    });
+    if (dataMatch[2].length > MAX_UPSTREAM_BYTES * 1.4)
+      return new Response("Photo unavailable", {status: 502});
+    try {
+      const sharp = (await import("sharp")).default;
+      const out = await sharp(Buffer.from(dataMatch[2], "base64"),
+          {limitInputPixels: 40_000_000})
+        .rotate()
+        .resize({width, withoutEnlargement: true})
+        .webp({quality: 82})
+        .toBuffer();
+      return new Response(new Uint8Array(out), {
+        headers: {...baseHeaders, "content-type": "image/webp",
+          "content-length": String(out.length)},
+      });
+    } catch {
+      return new Response("Photo unavailable", {status: 502});
+    }
   }
   let url: URL;
   try {
@@ -113,21 +144,30 @@ async function serveSource(req: Request, source: string, width: number, watermar
       `&w=${width}&q=82`;
   }
   const upstream = await fetch(upstreamUrl, {
+    signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
     headers: {accept: "image/avif,image/webp,image/jpeg,image/png,*/*"},
-  }).catch(() => null);
+    // Server-side data cache only; visibility is checked in GET
+    // before this runs, so a hidden photo never reaches here.
+    next: {revalidate: 86400},
+  } as RequestInit).catch(() => null);
   if (!upstream || !upstream.ok || !upstream.body)
     return new Response("Photo unavailable", {status: 502});
   const type = upstream.headers.get("content-type") || "image/jpeg";
   if (!type.startsWith("image/"))
     return new Response("Photo unavailable", {status: 502});
+  const declared = Number(upstream.headers.get("content-length") || 0);
+  if (declared > MAX_UPSTREAM_BYTES)
+    return new Response("Photo unavailable", {status: 502});
   const headers: Record<string, string> = {
-    ...IMAGE_HEADERS,
+    ...baseHeaders,
     "content-type": type,
   };
   if (watermark) {
     // Optional, off by default (admin profile setting). Burns a small
     // credit into the served copy only; originals are untouched.
     const input = Buffer.from(await upstream.arrayBuffer());
+    if (input.length > MAX_UPSTREAM_BYTES)
+      return new Response("Photo unavailable", {status: 502});
     try {
       const sharp = (await import("sharp")).default;
       const meta = await sharp(input).metadata();
@@ -150,9 +190,22 @@ async function serveSource(req: Request, source: string, width: number, watermar
       return new Response(new Uint8Array(input), {headers});
     }
   }
-  const length = upstream.headers.get("content-length");
-  if (length) headers["content-length"] = length;
-  return new Response(upstream.body, {headers});
+  // Stream the copy through instead of buffering it whole, counting
+  // bytes so an origin lying about (or omitting) content-length is
+  // still cut off at the ceiling.
+  let seen = 0;
+  const counted = upstream.body.pipeThrough(new TransformStream({
+    transform(chunk, controller) {
+      seen += chunk.byteLength;
+      if (seen > MAX_UPSTREAM_BYTES) {
+        controller.error(new Error("upstream-too-large"));
+        return;
+      }
+      controller.enqueue(chunk);
+    },
+  }));
+  if (declared > 0) headers["content-length"] = String(declared);
+  return new Response(counted, {headers});
 }
 
 export async function GET(
@@ -160,6 +213,13 @@ export async function GET(
   {params}: {params: Promise<{id: string}>}
 ) {
   if (!guard(req)) return forbidden();
+  const limit = rateLimit(`photo:${clientIp(req)}`, 600, 60 * 1000);
+  if (!limit.ok)
+    return new Response("Too many requests", {
+      status: 429,
+      headers: {"retry-after": String(limit.retryAfter),
+        "x-robots-tag": "noindex, noimageindex, noai, noimageai"},
+    });
   const {id} = await params;
   const content = await cachedContent();
   const maxWidth = content.profile?.photoMaxWidth === 1200 ? 1200 : MAX_WIDTH;
@@ -169,6 +229,16 @@ export async function GET(
   else if (id === "__about") source = content.profile?.aboutImageUrl || "";
   else source = content.photos.find((p) => p.id === id)?.url || "";
   if (!source) return new Response("Not found", {status: 404});
-  return serveSource(req, source, width,
-    !!content.profile?.photoWatermark && !id.startsWith("__"));
+  const watermark =
+    !!content.profile?.photoWatermark && !id.startsWith("__");
+  // ETag over the exact served variant. Revalidation still runs the
+  // public-visibility lookup above, so a 304 is only ever sent for a
+  // photo that is public right now.
+  const etag = '"' + crypto.createHash("sha256")
+    .update(`${source}|${width}|${watermark ? 1 : 0}|${maxWidth}`)
+    .digest("hex").slice(0, 32) + '"';
+  if (req.headers.get("if-none-match") === etag)
+    return new Response(null, {status: 304,
+      headers: {...IMAGE_HEADERS, etag}});
+  return serveSource(req, source, width, watermark, etag);
 }

@@ -15,7 +15,8 @@ export const metadata:Metadata={
 export default async function Page(){
  let initial:InitialContent=null;
  try{initial=protectPublicContent(await cachedPublicContent()) as InitialContent}catch{initial=null}
- const secs=initial?.sections||[];
+ const withPhotos=new Set((initial?.photos||[]).map(p=>p.sectionId));
+ const secs=(initial?.sections||[]).filter(s=>withPhotos.has(s.id));
  const jsonLd={
   "@context":"https://schema.org",
   "@graph":[

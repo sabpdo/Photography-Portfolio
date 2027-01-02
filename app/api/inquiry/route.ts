@@ -58,19 +58,29 @@ export async function POST(req:Request){
   // processed, trap or not. `website` is the legacy field name.
   const trap=clean(b.hpConfirm??b.website,80);
   const startedAt=Number(b.startedAt);
-  const elapsed=Number.isFinite(startedAt)?Date.now()-startedAt:Infinity;
-  if(trap&&elapsed<2000) return Response.json({ok:true});
+  const elapsed=Number.isFinite(startedAt)&&startedAt>0
+    ?Date.now()-startedAt:Infinity;
+  // Drop only the clear bot shape: trap filled AND submitted in
+  // under 800ms (a human who autofilled still has to type a
+  // message). Anything slower is processed — losing a real inquiry
+  // to an autofill quirk is worse than storing one spam row.
+  if(trap&&elapsed<800) return Response.json({ok:true});
   const kind=b.kind==="print"?"print":"contact";
   const name=clean(b.name,120), email=clean(b.email,200), message=clean(b.message,4000);
   const topic=clean(b.topic,80);
-  let photoId=clean(b.photoId,160), photoCaption=clean(b.photoCaption,200);
+  let photoId=clean(b.photoId,160);
+  // The stored caption is NEVER client-supplied (spoofing: anyone
+  // could file an inquiry naming a fake title as if it were the
+  // photo's). It is canonicalized from the photo id below, or left
+  // empty; a typed title travels inside the visitor's message.
+  let photoCaption="";
   const printSize=SIZES.includes(b.printSize)?b.printSize:"";
   if(!name) return Response.json({error:"Please add your name."},{status:400});
   if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     return Response.json({error:"Please add a valid email so Sabrina can reply."},{status:400});
   if(message.length<3)
     return Response.json({error:"Please write a short message."},{status:400});
-  if(kind==="print"&&!photoId&&!photoCaption)
+  if(kind==="print"&&!photoId&&message.length<3)
     return Response.json({error:"Please choose a photo for the print."},{status:400});
   if(photoId){
    // Exact-photo inquiries are canonicalized server-side: the id
@@ -92,8 +102,12 @@ export async function POST(req:Request){
   if(!ipLimit.ok)
    return Response.json({error:"Too many messages from this connection. Please wait a few minutes, or email Sabrina instead."},
     {status:429,headers:{"retry-after":String(ipLimit.retryAfter)}});
+  // Keyed by email+IP, not email alone: a per-email cap let anyone
+  // lock a victim out of the form by submitting as them. The per-IP
+  // ceiling above still bounds a single source; this bounds one
+  // sender identity from one connection.
   const emailLimit=await rateLimitPersistent(
-   `inquiry-email:${email.toLowerCase()}`,5,60*60*1000);
+   `inquiry-email:${email.toLowerCase()}:${clientIp(req)}`,5,60*60*1000);
   if(!emailLimit.ok)
    return Response.json({error:"You've sent a few messages already. Sabrina will reply by email — please wait a bit before sending another."},
     {status:429,headers:{"retry-after":String(emailLimit.retryAfter)}});

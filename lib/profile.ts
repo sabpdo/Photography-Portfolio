@@ -81,6 +81,15 @@ export function normalizeProfile(raw:any):Profile{
   email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:"",
   photoMaxWidth:raw.photoMaxWidth===1200?1200:1600,
   photoWatermark:raw.photoWatermark===true}}
+// Partial-update merge: fields absent from `raw` keep the current
+// profile's values instead of resetting to defaults. (A payload with
+// only {photoWatermark:true} used to wipe the bio, email, images and
+// width cap.) Explicit values — including empty strings — still win,
+// then the whole thing is normalized/validated as usual.
+export function mergeProfile(current:Profile,raw:any):Profile{
+ if(!raw||typeof raw!=="object"||Array.isArray(raw))return current;
+ return normalizeProfile({...current,...raw})}
+
 // "@sabrinaa.do" from the Instagram URL, for link text.
 export const instagramHandle=(url:string)=>{
  const m=url.match(/instagram\.com\/([^/?#]+)/i);

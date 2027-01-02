@@ -1645,3 +1645,57 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
  .talk-page .bk-top{gap:8px 14px}
 
  .talk-page .bk-top nav{gap:12px}}
+
+/* Audit 1-18 mobile pass (320/390 verified): one-row header, bounded
+   showcase titles, compact caption bar, ring contained. */
+.bk-contents{overflow-x:clip}
+.bk-ring{margin-left:auto;margin-right:auto}
+@media (max-width:640px){
+ /* Header stays on one row at 320px instead of wrapping the nav
+    under the name (contact/prints/chapter all wrapped). */
+ .bk-top{flex-wrap:nowrap;gap:10px;align-items:center}
+ .bk-top .bk-name{font-size:12.5px;white-space:nowrap;margin-right:auto}
+ .bk-top nav{flex-wrap:nowrap;gap:11px;margin-left:0}
+ .bk-top nav a,.bk-top nav button,.bk-top nav .on{
+  font-size:12px;white-space:nowrap;min-height:44px;
+  display:inline-flex;align-items:center}
+ /* Chapter overlay: Chapters + Close are the actions that matter;
+    About/Prints/Contact return on wider screens. */
+ .bk-chapter .bk-top nav>*:nth-child(2),
+ .bk-chapter .bk-top nav>*:nth-child(3),
+ .bk-chapter .bk-top nav>*:nth-child(4){display:none}
+ /* Titles can never grow up into the header, however many
+    chapters or however long their names. */
+ .bk-showcase-titles{max-height:calc(100svh - 170px);
+  overflow:hidden;display:flex;flex-direction:column;
+  justify-content:flex-end}
+ .bk-showcase-name{overflow-wrap:break-word}
+ /* Chapter title + Single/Grid stack instead of squeezing. */
+ .bk-chapter-title-row{flex-wrap:wrap;gap:2px 18px}
+ .bk-chapter-head h2{overflow-wrap:break-word;min-width:0}
+ /* Caption bar: two compact rows (title+counter, actions+zoom)
+    instead of three wrapped rows eating the photo. */
+ .bk-caption-bar{display:grid;gap:0 12px;align-items:center;
+  grid-template-columns:minmax(0,1fr) auto;
+  grid-template-areas:"text counter" "actions zoom";
+  padding-top:6px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+ .bk-caption-text{grid-area:text;min-width:0;flex-wrap:wrap}
+ .bk-lb-caption,.bk-lb-exif{overflow-wrap:break-word}
+ .bk-counter{grid-area:counter}
+ .bk-caption-actions{grid-area:actions;margin-right:0}
+ .bk-zoom{grid-area:zoom}
+ .bk-zoom button{min-width:44px;min-height:44px}
+ .bk-caption-actions button,.bk-caption-actions a{
+  min-height:44px;display:inline-flex;align-items:center}
+ /* Prev/next fully on-screen, not bleeding off the edges. */
+ .bk-single-stage .bk-lb-prev{left:8px}
+ .bk-single-stage .bk-lb-next{right:8px}
+ .bk-next-chapter{right:8px;max-width:calc(100vw - 16px)}
+ /* Ring: labels stay inside the section at 320px. */
+ .bk-ring{--ring-size:min(88vw,430px)}
+ .bk-ring-item-label{overflow-wrap:break-word}
+}
+@media (max-width:360px){
+ .bk-top nav{gap:9px}
+ .bk-showcase-name{font-size:clamp(24px,7.4vw,30px)}
+}

@@ -108,7 +108,12 @@ export async function POST(req: Request) {
         if (!pathname.startsWith("photos/"))
           throw new Error("Uploads must go to the photos folder.");
         return {
-          allowedContentTypes: ALLOWED_TYPES,
+          // Direct-to-Blob bypasses the server re-encode, so only
+          // the canvas-prepared types the admin client produces
+          // (EXIF already stripped) may use it. Raw camera formats
+          // (HEIC/GIF/AVIF originals) must go through the multipart
+          // fallback, which re-encodes server-side.
+          allowedContentTypes: ["image/jpeg","image/png","image/webp"],
           maximumSizeInBytes: 12_000_000,
           validUntil: Date.now() + 15 * 60_000,
           addRandomSuffix: true,

@@ -127,10 +127,17 @@ export default function Admin(){
  // server-side, so reloading /admin no longer demands the password
  // again while the session is alive.
  useEffect(()=>{(async()=>{
-   try{if(await loadAdmin())setAuthed(true)}catch{}
-   try{const r=await fetch("/api/admin/login");
-     if(r.ok)setMfaEnabled(!!(await r.json()).mfaEnabled)}catch{}
-   setCheckingSession(false)})()},[]); // eslint-disable-line
+   try{
+     // Bounded: a hung request must not leave "Loading your
+     // photos…" up forever.
+     const load=loadAdmin();
+     const timeout=new Promise<boolean>(res=>
+       setTimeout(()=>res(false),10000));
+     if(await Promise.race([load,timeout]))setAuthed(true);
+     const r=await fetch("/api/admin/login",
+       {signal:AbortSignal.timeout(10000)});
+     if(r.ok)setMfaEnabled(!!(await r.json()).mfaEnabled);
+   }catch{}finally{setCheckingSession(false)}})()},[]); // eslint-disable-line
  // Paginated inbox (25/page) with a new-since-last-visit count:
  // the last-seen timestamp lives in this browser, so arriving at
  // admin flags inquiries that landed while Sabrina was away.
@@ -171,10 +178,22 @@ export default function Admin(){
  useEffect(()=>{const sec=(data?.sections||[]).find(x=>x.id===sel);
    setSubVal(meaningfulSubtitle(sec?.subtitle));
    setCrop({x:sec?.coverX??50,y:sec?.coverY??50,zoom:sec?.coverZoom??1})},[sel]); // eslint-disable-line
- async function login(e?:React.FormEvent){e?.preventDefault();setBusy(true);
-   const r=await fetch("/api/admin/login",{method:"POST",headers:{"content-type":"application/json"},
-     body:JSON.stringify({password:pw,code:mfaCode})});const d=await r.json();setBusy(false);
-   if(r.ok){setAuthed(true);setPw("");setMfaCode("");await loadAdmin();say("Welcome back, Sabrina")}else say(d.error||"Wrong password — try again")}
+ async function login(e?:React.FormEvent){e?.preventDefault();
+   if(busy)return;setBusy(true);
+   try{
+     const r=await fetch("/api/admin/login",{method:"POST",
+       headers:{"content-type":"application/json"},
+       signal:AbortSignal.timeout(20000),
+       body:JSON.stringify({password:pw,code:mfaCode})});
+     const d=await readJsonSafe(r);
+     if(r.ok){setAuthed(true);setPw("");setMfaCode("");
+       await loadAdmin();say("Welcome back, Sabrina")}
+     else say(d?.error||"Wrong password — try again");
+   }catch{
+     // Network failure / timeout / non-JSON used to strand the
+     // button on "Checking…" with no way to retry.
+     say("No connection — check your internet, then try again.");
+   }finally{setBusy(false)}}
  async function logout(){
    try{await fetch("/api/admin/logout",{method:"POST"})}catch{}
    setAuthed(false);setData(null);setPw("");setInquiries(null);setNewInquiries(0);
@@ -1107,7 +1126,7 @@ export default function Admin(){
     <div className="sec-list" role="listbox" aria-label="Sections and private pool">
     <div
         ref={el=>{el?secEls.current.set(POOL_ID,el):secEls.current.delete(POOL_ID)}}
-        tabIndex={0} role="button" aria-pressed={isPool}
+        tabIndex={0} aria-pressed={isPool}
         aria-label={`${POOL_TITLE}, ${poolPhotos.length} unassigned photos, not shown on the site`}
         onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setSel(POOL_ID)}}}
         className={"sec-card pool-card"+(isPool?" on":"")+(dropTarget===POOL_ID?" drop-hover":"")}
@@ -1122,7 +1141,7 @@ export default function Admin(){
     {orderedSecs.map(s=>{const ps=secPhotos(s.id);const cover=ps.find(p=>!p.hidden)||ps[0];return (
       <div key={s.id}
         ref={el=>{el?secEls.current.set(s.id,el):secEls.current.delete(s.id)}}
-        tabIndex={0} role="button" aria-pressed={s.id===sel}
+        tabIndex={0} aria-pressed={s.id===sel}
         aria-label={`${s.title}, ${ps.length} photos${s.hidden?", hidden from the public site":""}. Drag the three-bar handle to reorder. Right-click or long-press for section options`}
         onContextMenu={e=>{e.preventDefault();openSecMenu(s,e.clientX,e.clientY)}}
         onPointerDown={e=>{startDrag("section",s.id,cover?.url||"",s.title,e);
@@ -1471,7 +1490,7 @@ export default function Admin(){
         return (
         <div key={p.id} data-photo-id={p.id}
           ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
-          tabIndex={0} role="button"
+          tabIndex={0}
           aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
           aria-pressed={isSel}
           className={"photo-row"+(isSel?" picked":"")+
@@ -1544,7 +1563,7 @@ export default function Admin(){
         return (
         <figure key={p.id} data-photo-id={p.id}
           ref={el=>{el?photoEls.current.set(p.id,el):photoEls.current.delete(p.id)}}
-          tabIndex={0} role="button"
+          tabIndex={0}
           aria-label={`${isSel?"Deselect":"Select"} ${p.caption||"photo"}`}
           aria-pressed={isSel}
           className={(isSel?"picked ":"")+(drag?.ids.includes(p.id)?"drag-slot ":"")+(p.hidden&&!isPool?"is-hidden":"")}

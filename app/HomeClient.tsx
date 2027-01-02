@@ -460,7 +460,8 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
       </span>
     </button>))}
   </div>
-  <a className="bk-ring-center" tabIndex={-1} aria-hidden="true"
+  <a className="bk-ring-center" tabIndex={-1}
+    aria-label={`Open ${cur.sec.title}`}
     href={chapterPath(cur.sec,items.map(i=>i.sec))}
     onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(cur.sec.id)}}}>
     {items.map(({sec,photo},i)=>(
@@ -556,9 +557,8 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
    aria-label="Chapters">
   <div className="bk-showcase-sticky">
    {items.map(({sec,photo},i)=>(
-    <a key={sec.id} aria-hidden="true"
+    <a key={sec.id} aria-hidden="true" tabIndex={-1} role="presentation"
       href={chapterPath(sec,items.map(x=>x.sec))}
-      tabIndex={-1}
       onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(sec.id)}}}
       ref={el=>{bgRefs.current[i]=el}}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
@@ -643,7 +643,7 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
    setShared(true);setTimeout(()=>setShared(false),2200);
   }catch{/* share sheet dismissed */}};
  return <div className="bk-caption-bar">
-  <div key={photo.id} aria-live="polite"
+  <div aria-live="polite" aria-atomic="true"
     className={`bk-caption-text bk-caption-in${direction>0?" dir-next":direction<0?" dir-prev":""}`}>
    {title&&<p className="bk-lb-caption">{title}</p>}
    {bits&&<p className="bk-lb-exif">{bits}</p>}
@@ -652,8 +652,7 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
    <button type="button" onClick={share}>{shared?"Link copied":"Share"}</button>
    <a href={`/prints?photo=${encodeURIComponent(title||photo.id)}&id=${encodeURIComponent(photo.id)}`}>Order a print</a>
   </span>
-  <span key={`c-${photo.id}`} className="bk-counter bk-caption-in"
-    role="status" aria-live="polite"
+  <span className="bk-counter bk-caption-in"
     aria-label={`Photo ${idx+1} of ${total}`}>
     {idx+1} / {total}</span>
   <span className="bk-zoom" role="group" aria-label="Zoom controls">

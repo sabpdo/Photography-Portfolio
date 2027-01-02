@@ -158,3 +158,72 @@ test("mutation validation rejects bad photo URLs and actions", () => {
   validateMutation("addPhoto",
     {id: "x", url: "https://static.wixstatic.com/media/x~mv2.jpg"});
 });
+
+// Audit 1-18 follow-ups.
+import {totpState} from "../lib/totp";
+import {mergeProfile,DEFAULT_PROFILE} from "../lib/profile";
+import {readFileSync} from "node:fs";
+
+test("malformed TOTP secret is its own state, not silently off", () => {
+  assert.equal(totpState(""), "off");
+  assert.equal(totpState("   "), "off");
+  assert.equal(totpState("!!!not-base32!!!"), "malformed");
+  assert.equal(totpState("ABC"), "malformed"); // too short
+  const good = base32Encode(Buffer.from("0123456789abcdef0123"));
+  assert.equal(totpState(good), "on");
+});
+
+test("partial profile update keeps unspecified fields", () => {
+  const current = {...DEFAULT_PROFILE, bio: "Custom bio",
+    email: "me@example.com", photoMaxWidth: 1200 as const,
+    aboutImageUrl: "https://example.com/a.jpg"};
+  const merged = mergeProfile(current, {photoWatermark: true});
+  assert.equal(merged.photoWatermark, true);
+  assert.equal(merged.bio, "Custom bio");
+  assert.equal(merged.email, "me@example.com");
+  assert.equal(merged.photoMaxWidth, 1200);
+  assert.equal(merged.aboutImageUrl, "https://example.com/a.jpg");
+  // Explicit empty still wins.
+  assert.equal(mergeProfile(current, {email: ""}).email, "");
+});
+
+test("seed and source carry no original photo URLs or email", () => {
+  const seedText = readFileSync("lib/seed.json", "utf8");
+  assert.ok(!seedText.includes("wixstatic.com"),
+    "seed.json must not ship original Wix URLs");
+  const content = readFileSync("lib/content.ts", "utf8");
+  assert.ok(!/[A-Za-z0-9._%+-]+@gmail\.com/.test(content),
+    "contact email must come from CONTACT_EMAIL, not source");
+});
+
+test("partial photo update preserves absent fields", async () => {
+  const updates: any[] = [];
+  const sql = (async (strings: TemplateStringsArray, ...values: any[]) => {
+    const text = strings.join("?");
+    if (text.includes("SELECT * FROM sabrina_photo_photos"))
+      return [{id: "p1", section_id: "coastlines", caption: "Old",
+        location: "Hawaii", date: "2026", favorite: true,
+        hidden: false, alt_text: "alt", camera: "cam", exif: "ex"}];
+    if (/^\s*UPDATE sabrina_photo_photos/.test(text)) {
+      updates.push(values); return [];
+    }
+    if (text.includes("sabrina_photo_sections"))
+      return [{id: "coastlines", title: "Coastlines", subtitle: "",
+        sort: 0, cover_x: 50, cover_y: 50, cover_zoom: 1, hidden: false}];
+    if (text.includes("sabrina_photo_settings"))
+      return [{key: "content_initialized", value: "1"}];
+    if (text.includes("sabrina_photo_photos")) return [];
+    return [];
+  }) as Sql;
+  const {mutateWith} = await import("../lib/content");
+  await mutateWith(sql, seed, "updatePhoto",
+    {id: "p1", caption: "New title"});
+  assert.equal(updates.length, 1);
+  const v = updates[0];
+  assert.equal(v[0], "New title");      // caption changed
+  assert.equal(v[1], "Hawaii");         // location preserved
+  assert.equal(v[2], "2026");           // date preserved
+  assert.equal(v[3], "coastlines");     // section preserved, not pooled
+  assert.equal(v[4], true);             // favorite preserved
+  assert.equal(v[5], false);            // hidden preserved
+});

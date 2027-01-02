@@ -8,7 +8,8 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "tsc -p tsconfig.test.json && node --test \".test-dist/tests/*.test.js\"",
-    "totp:secret": "node scripts/totp-secret.mjs"
+    "totp:secret": "node scripts/totp-secret.mjs",
+    "test:visual": "node scripts/visual-check.mjs"
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.1",
@@ -24,6 +25,7 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.0"
   }
 }

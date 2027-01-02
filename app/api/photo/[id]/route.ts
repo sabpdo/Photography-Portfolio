@@ -124,8 +124,9 @@ async function serveSource(req: Request, source: string, width: number, watermar
   if (url.protocol !== "https:" || !ALLOWED_HOSTS.some((re) => re.test(url.host)))
     return new Response("Not found", {status: 404});
 
+  const isWix = url.host === "static.wixstatic.com";
   let upstreamUrl: string;
-  if (url.host === "static.wixstatic.com") {
+  if (isWix) {
     // Canonical capped transform, built whether or not the stored
     // URL already carried one — a bare original must never be
     // proxied at full size.
@@ -156,6 +157,31 @@ async function serveSource(req: Request, source: string, width: number, watermar
   const declared = Number(upstream.headers.get("content-length") || 0);
   if (declared > MAX_UPSTREAM_BYTES)
     return new Response("Photo unavailable", {status: 502});
+  // Wix copies come from the canonical capped transform built above
+  // (fit w=h=width, AVIF re-encode upstream, which also drops EXIF).
+  // Stream those through a byte-counting cap instead of buffering +
+  // sharp-decoding every request — that per-request CPU/memory was
+  // the proxy's main cost. Blob/data copies still go through sharp
+  // below and are ALWAYS re-encoded: an optimizer can pass a small
+  // original through byte-for-byte, EXIF/GPS and PNG text chunks
+  // included, and metadata sniffing misses some of those.
+  if (isWix && !watermark) {
+    let seenBytes = 0;
+    const capped = upstream.body.pipeThrough(new TransformStream({
+      transform(chunk, controller) {
+        seenBytes += chunk.byteLength;
+        if (seenBytes > MAX_UPSTREAM_BYTES) {
+          controller.error(new Error("upstream too large"));
+          return;
+        }
+        controller.enqueue(chunk);
+      },
+    }));
+    return new Response(capped, {
+      headers: {...baseHeaders, "content-type": type,
+        ...(declared ? {"content-length": String(declared)} : {})},
+    });
+  }
   // Buffer with a hard ceiling (an origin lying about or omitting
   // content-length is cut off), then verify the actual pixels:
   // neither Wix's transform nor Next's optimizer is trusted to have
@@ -180,16 +206,8 @@ async function serveSource(req: Request, source: string, width: number, watermar
   const headers: Record<string, string> = {...baseHeaders};
   try {
     const sharp = (await import("sharp")).default;
-    const meta = await sharp(input, {limitInputPixels: 40_000_000}).metadata();
-    const overCap = (meta.width || 0) > width || (meta.height || 0) > width;
-    const hasMetadata = !!(meta.exif || meta.iptc || meta.xmp);
-    const needsRotate = (meta.orientation || 1) > 1;
-    if (!watermark && !overCap && !hasMetadata && !needsRotate) {
-      headers["content-type"] = type;
-      headers["content-length"] = String(input.length);
-      return new Response(new Uint8Array(input), {headers});
-    }
-    // Re-encode: bounds both dimensions at the cap, applies EXIF
+    // Always re-encode (see above): bounds both dimensions at the
+    // cap, applies EXIF
     // orientation, and drops EXIF/IPTC/XMP entirely.
     let pipeline = sharp(input, {limitInputPixels: 40_000_000})
       .rotate()
@@ -225,29 +243,6 @@ export async function GET(
   {params}: {params: Promise<{id: string}>}
 ) {
   if (!guard(req)) return forbidden();
-  const ip = clientIp(req);
-  const limit = rateLimit(`photo:${ip}`, 600, 60 * 1000);
-  // The in-memory bucket is per serverless instance, so a scraper
-  // spread across instances could multiply it. Every 25th request
-  // flushes a batch of 25 to the persistent Neon limiter, bounding
-  // the global rate near 600/min per IP without a database write
-  // per photo. No DDL here: if the table is absent the persistent
-  // check falls back to memory and the per-instance cap still holds.
-  if (limit.ok && limit.count % 25 === 0) {
-    const global = await rateLimitPersistent(
-      `photo-global:${ip}`, 600, 60 * 1000,
-      {amount: 25, createTable: false});
-    if (!global.ok) {
-      limit.ok = false;
-      limit.retryAfter = global.retryAfter;
-    }
-  }
-  if (!limit.ok)
-    return new Response("Too many requests", {
-      status: 429,
-      headers: {"retry-after": String(limit.retryAfter),
-        "x-robots-tag": "noindex, noimageindex, noai, noimageai"},
-    });
   const {id} = await params;
   const content = await cachedContent();
   const maxWidth = content.profile?.photoMaxWidth === 1200 ? 1200 : MAX_WIDTH;
@@ -268,5 +263,32 @@ export async function GET(
   if (req.headers.get("if-none-match") === etag)
     return new Response(null, {status: 304,
       headers: {...IMAGE_HEADERS, etag}});
+  // Rate-limit only actual photo bytes: 404s and 304 revalidations
+  // above are cheap and must not burn the budget. The ceiling is
+  // sized for shared addresses (office/school/carrier NAT), where
+  // 600/min locked out whole networks of ordinary viewers; a single
+  // gallery visit pulls a few dozen variants. The in-memory bucket
+  // is per serverless instance, so every 50th request flushes a
+  // batch of 50 to the persistent Neon limiter, bounding the
+  // global rate near the same ceiling without a database write per
+  // photo. No DDL here: if the table is absent the persistent
+  // check falls back to memory and the per-instance cap still holds.
+  const ip = clientIp(req);
+  const limit = rateLimit(`photo:${ip}`, 2400, 60 * 1000);
+  if (limit.ok && limit.count % 50 === 0) {
+    const global = await rateLimitPersistent(
+      `photo-global:${ip}`, 2400, 60 * 1000,
+      {amount: 50, createTable: false});
+    if (!global.ok) {
+      limit.ok = false;
+      limit.retryAfter = global.retryAfter;
+    }
+  }
+  if (!limit.ok)
+    return new Response("Too many requests", {
+      status: 429,
+      headers: {"retry-after": String(limit.retryAfter),
+        "x-robots-tag": "noindex, noimageindex, noai, noimageai"},
+    });
   return serveSource(req, source, width, watermark, etag);
 }

@@ -47,14 +47,22 @@ function codeForCounter(secret: Buffer, counter: number): string {
   return String(binary % 1_000_000).padStart(6, "0");
 }
 
-export const totpEnabled = () =>
-  !!base32Decode(process.env.ADMIN_TOTP_SECRET || "");
+export type TotpState = "off" | "on" | "malformed";
+// A configured-but-unparseable secret must NOT silently disable MFA:
+// that turned a typo in Vercel into password-only login with no sign
+// anything was wrong. Callers fail closed on "malformed".
+export function totpState(
+  secretB32 = process.env.ADMIN_TOTP_SECRET || ""): TotpState {
+  if (!secretB32.trim()) return "off";
+  return base32Decode(secretB32) ? "on" : "malformed";
+}
+export const totpEnabled = () => totpState() === "on";
 
 /**
  * Verify a 6-digit code (±1 step for clock drift). Returns the
  * matched counter so the caller can burn it against replay, or
- * null. A malformed configured secret disables MFA rather than
- * locking Sabrina out — `totpEnabled` reports that state.
+ * null. A malformed configured secret verifies nothing; the login
+ * route fails closed on `totpState() === "malformed"`.
  */
 export function verifyTotp(code: unknown,
   secretB32 = process.env.ADMIN_TOTP_SECRET || "",

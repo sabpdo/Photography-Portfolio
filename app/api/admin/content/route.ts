@@ -24,7 +24,11 @@ export async function POST(req:Request){
    return Response.json({error:"Invalid request."},{status:400});
   const out=await mutate(body.action,body.payload??{});
   // Public page/API are cached; an admin edit busts them immediately.
-  revalidateTag("photo-content"); revalidatePath("/");
+  revalidateTag("photo-content");
+  // Layout-wide: chapter pages, prints/contact shells and the
+  // sitemap all render from the same content and used to serve
+  // stale copies until their own ISR window expired.
+  revalidatePath("/","layout");
   return Response.json(out);
  }catch(e:any){
   if(e instanceof MutationError)

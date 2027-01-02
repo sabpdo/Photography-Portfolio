@@ -2,7 +2,7 @@ import type {MetadataRoute} from "next";
 import {cachedPublicContent} from "@/lib/cached-content";
 import {chapterPath} from "@/lib/chapter-route";
 
-export const revalidate=3600;
+export const revalidate=60; // admin edits also bust the tag
 export default async function sitemap():Promise<MetadataRoute.Sitemap>{
  const base="https://sabrina-photography.vercel.app";
  const urls:MetadataRoute.Sitemap=[

@@ -24,8 +24,10 @@ export default async function PrintsPage(
   protectPublicContent(content as any)?.profile);
  const id=(q.id||"").slice(0,160);
  const photo=id?content?.photos.find(p=>p.id===id):undefined;
- const title=photo?(displayTitle(photo)||photo.caption||"")
-  :(q.photo||"").slice(0,200);
+ // Only a resolved photo id names the photo. A bare ?photo=<text>
+ // is visitor-supplied and must not be presented (or stored) as
+ // the photograph's title.
+ const title=photo?(displayTitle(photo)||photo.caption||""):"";
  const ratio=photo
   ?(photoRatios as Record<string,number>)[photo.id]||1.5:1.5;
  const thumbnail=photo?{

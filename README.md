@@ -37,7 +37,7 @@ The home page intentionally has no competition-entries, chapters-index, or place
 
 Public pages never reference original files. Every photo is served through `/api/photo/<id>`, which:
 
-- caps the widest copy at 1600px (admin can lower it to 1200px and/or enable a small watermark; both default to off/1600),
+- caps the widest copy at 1600px (admin can lower it to 1200px and/or enable a small watermark; both default to off/1600). Wix copies stream from a canonical capped transform; Blob/data copies are always re-encoded server-side so EXIF/GPS never rides along,
 - refuses hotlinks from other sites (Sabrina's personal site is allowlisted) and known AI/image-scraper crawlers, at the edge and in the route,
 - sends `noindex, noimageindex, noai, noimageai` on photo responses while pages stay indexable,
 - 404s hidden, pooled, and deleted photos, and revalidates on every request so hiding a photo stops its URL serving it,
@@ -47,7 +47,7 @@ This is deterrence, not DRM: anything a browser can display can be screenshotted
 
 ## Admin
 
-- **Login**: single password, per-IP failure rate limit, server-side session row in Neon behind a signed HttpOnly cookie. Sessions restore on reload and **Log out** revokes the session immediately.
+- **Login**: single password plus optional TOTP MFA (`ADMIN_TOTP_SECRET`, generate with `npm run totp:secret`; a malformed secret fails closed rather than silently disabling MFA). Login attempts are counted atomically before the password check — 5 per IP and 60 globally per 15 minutes, fail-closed if the limiter is down; a valid authenticator code bypasses the global cap. Server-side session row in Neon behind a signed HttpOnly cookie; sessions restore on reload, idle out after 12h, and **Log out** revokes immediately.
 - **Import with preview**: uploads are previewed and shrunk in the browser before they land, with metadata checks flagging missing titles or locations.
 - **Arrange**: drag multi-select between sections or into the private pool, rearrange mode with undo, copy/paste duplicates, batch rename from a pattern, duplicate finder (review-only).
 - **Crop**: per-photo focal-point crop plus a per-section cover crop; both are non-destructive and the cover crop drives the showcase, ring, and chapter transition.
@@ -75,7 +75,7 @@ npm install
 npm run dev
 ```
 
-The site runs at `http://localhost:3000`. Without environment variables the public gallery serves seed data; login, uploads, edits, and inquiries need the services below.
+The site runs at `http://localhost:3000`. Without environment variables the gallery shows the seed chapters (empty — seed photo URLs are not shipped in this public repo, since originals would bypass the 1600px proxy; production content lives in Neon). Login, uploads, edits, and inquiries need the services below.
 
 ## Environment Variables
 
@@ -83,7 +83,10 @@ The site runs at `http://localhost:3000`. Without environment variables the publ
 |----------|-------------|----------|
 | `ADMIN_PASSWORD` | Single-admin login password | For admin |
 | `ADMIN_SESSION_SECRET` | Separate session-signing secret (falls back to `ADMIN_PASSWORD`) | Recommended |
-| `INQUIRY_NOTIFY_WEBHOOK_URL` | Optional webhook POSTed on each new inquiry | Optional |
+| `ADMIN_TOTP_SECRET` | Base32 TOTP secret enabling authenticator MFA (`npm run totp:secret`); malformed values fail login closed | Optional |
+| `CONTACT_EMAIL` | Public contact address shown (scrambled) on contact/prints; the admin profile email overrides it. Kept out of source | For contact links |
+| `INQUIRY_NOTIFY_WEBHOOK_URL` | Optional https webhook POSTed on each new inquiry | Optional |
+| `INQUIRY_NOTIFY_WEBHOOK_SECRET` | HMAC secret signing webhook deliveries; required for the webhook to fire | With webhook |
 | `DATABASE_URL` | Neon Postgres connection string (`POSTGRES_URL` also accepted) | For edits, sessions, inquiries |
 | `BLOB_READ_WRITE_TOKEN` | Vercel Blob store token for uploads and original deletion | For uploads |
 
@@ -104,7 +107,6 @@ Photography-Portfolio/
 │   ├── api/
 │   │   ├── photo/[id]/       # Protected public photo proxy
 │   │   ├── content/          # Public portfolio payload (proxied URLs)
-│   │   ├── profile/          # Profile-only payload for contact/prints
 │   │   ├── inquiry/          # Contact/print/licensing submissions
 │   │   └── admin/            # Login, logout, content, inquiries, upload
 │   ├── book.css              # Public gallery styles
@@ -119,7 +121,7 @@ Photography-Portfolio/
 │   ├── pool.ts               # Private pool + crop rules
 │   ├── profile.ts            # About/profile model
 │   ├── metadata.ts           # Title/location hygiene
-│   └── seed.json             # First-run seed chapters and photos
+│   └── seed.json             # Seed chapter/photo metadata (no URLs)
 └── middleware.ts             # Edge guard for the photo proxy
 ```
 
@@ -130,8 +132,11 @@ npm run dev        # development server
 npm run build      # production build
 npm start          # production server
 npm run typecheck  # TypeScript check
+npm test           # Unit tests (proxy caps, TOTP, webhook, content)
+npm run test:visual # 320/390px layout checks + screenshots (needs a
+                    # running server: BASE_URL=http://localhost:3000)
 ```
 
 ## Deployment
 
-Deployed on Vercel from this repo (`sabpdo/Photography-Portfolio`); pushes to `main` auto-deploy. The three environment variables above must be set in Production for the admin, inquiries, and uploads.
+Deployed on Vercel from this repo (`sabpdo/Photography-Portfolio`); pushes to `main` auto-deploy. The environment variables above must be set in Production for the admin, inquiries, uploads, and contact links.

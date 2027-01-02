@@ -5,8 +5,7 @@ import seedJson from "./seed.json";
 import {ensureSchema,getContentWith,mutateWith,isBlobUrl} from "./content";
 import type {Seed,Sql} from "./content";
 import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
-import {DEFAULT_PROFILE} from "./profile";
-import {PROFILE_PHOTO} from "./profile-photo";
+import {serverDefaultProfile} from "./content";
 export type {Photo,Section} from "./pool";
 
 const seed=seedJson as Seed;
@@ -33,9 +32,9 @@ export async function getContent(includePrivate=false){
    const allSections=seed.sections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
    const sections=includePrivate?allSections:publicSections(allSections);
-   const photos=seed.photos.map(p=>({...p,altText:p.altText||"",camera:p.camera||"",exif:p.exif||"",sectionId:toSectionId(p.sectionId),
+   const photos=seed.photos.filter(p=>p.url).map(p=>({...p,altText:p.altText||"",camera:p.camera||"",exif:p.exif||"",sectionId:toSectionId(p.sectionId),
      cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
-   return {configured:false,sections,profile:{...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO},
+   return {configured:false,sections,profile:serverDefaultProfile(),
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
  };
  if(!s)return seedFallback();

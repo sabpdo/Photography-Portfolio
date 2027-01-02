@@ -1,7 +1,7 @@
 // Mood/theme chapters (Dec 27, 2026 recategorization). Places live on
 // each photo's location field. Assignment was made by looking at every
 // photograph; order within a chapter is curated, first photo is cover.
-// Backup / revert map: recategorize-backup-2026-12-27.json
+// Revert map was a local backup JSON (gitignored: original URLs).
 export const THEME_SECTIONS=[
  {id:"coastlines",title:"Coastlines",subtitle:"",sort:0},
  {id:"mountains-altitude",title:"Mountains & Altitude",subtitle:"",sort:1},

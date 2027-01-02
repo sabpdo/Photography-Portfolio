@@ -11,3 +11,7 @@ public/photos/*.webp
 shots/
 shots-*/
 .test-dist/
+# Local-only photo backups can contain original-resolution URLs
+recategorize-backup-*.json
+*-backup-*.json
+visual-out/

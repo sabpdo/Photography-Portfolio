@@ -55,9 +55,12 @@ export default function PrintsClient({profile,scrambledEmail,
     body:JSON.stringify({
      kind:kind==="print"?"print":"contact",
      topic:kind==="print"?"Print order":"Licensing",
-     name:name.trim(),email:email.trim(),message:message.trim(),
+     name:name.trim(),email:email.trim(),
+     message:(!photoId&&photo.trim()
+       ?`Photo I'm asking about: ${photo.trim()}\n\n`:"")+message.trim(),
      hpConfirm:website,startedAt:startedAt.current,
-     photoId,photoCaption:photo.trim(),
+     photoId,photoCaption:photoId?photo.trim():"",
+     // (server canonicalizes the caption from photoId anyway)
      printSize:kind==="print"?size:""})});
    const d=await r.json().catch(()=>({}));
    if(!r.ok)throw new Error(d.error||"Your message could not be sent. Please try again.");
@@ -157,8 +160,8 @@ export default function PrintsClient({profile,scrambledEmail,
          :"How would the photo be used, and for how long?"}/>
        {fieldErrors.message&&<span className="contact-field-error"
         id="prints-message-error">{fieldErrors.message}</span>}</label>
-      <span className="hp-field" aria-hidden="true">
-       <input tabIndex={-1} autoComplete="off" value={website}
+      <span className="hp-field" aria-hidden="true" inert>
+       <input tabIndex={-1} autoComplete="new-password" value={website}
         onChange={e=>setWebsite(e.target.value)} name="hp_confirm"/>
       </span>
       {busy&&<p className="contact-status" role="status">Sending your message…</p>}

@@ -129,8 +129,8 @@ export default function ContactClient({profile,scrambledEmail}:
             aria-invalid={!!errors.message}
             aria-describedby={errors.message?"contact-message-error":undefined}/>
           {fieldError("message")}</label>
-        <span className="hp-field" aria-hidden="true">
-          <input tabIndex={-1} autoComplete="off" value={website}
+        <span className="hp-field" aria-hidden="true" inert>
+          <input tabIndex={-1} autoComplete="new-password" value={website}
             onChange={e=>setWebsite(e.target.value)} name="hp_confirm"/>
         </span>
         {busy&&<p className="contact-status" role="status">Sending your message…</p>}

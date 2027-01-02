@@ -8,15 +8,18 @@
 import {filterPublicPhotos,publicSections,toSectionId} from "./pool";
 import type {Photo,Section} from "./pool";
 import {THEME_SECTIONS,THEME_ASSIGN,PLACE_OVERRIDES} from "./themes";
-import {DEFAULT_PROFILE,normalizeProfile} from "./profile";
+import {DEFAULT_PROFILE,normalizeProfile,mergeProfile} from "./profile";
 import type {Profile} from "./profile";
 import {PROFILE_PHOTO} from "./profile-photo";
 // Client-safe default names the proxy path; server reads swap in the
 // embedded bytes so /api/photo/__profile can serve them (and admin
 // still sees the real default). Public payloads re-protect it.
-const serverDefaultProfile=():Profile=>
+// Contact address comes from the environment (CONTACT_EMAIL in
+// Vercel) or the admin-saved profile — never from source, so the
+// public repo carries no harvestable address.
+export const serverDefaultProfile=():Profile=>
  ({...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO,
-  email:"sabpdo@gmail.com"});
+  email:(process.env.CONTACT_EMAIL||"").trim()});
 
 export type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
 export type Seed={sections:Section[];photos:Photo[]};
@@ -132,7 +135,7 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
  // while old chapters exist and theme chapters don't. Pool photos
  // (section_id NULL) are never touched; an old chapter is deleted only
  // once empty, so nothing can be lost. Revert map:
- // recategorize-backup-2026-12-27.json in the repo.
+ // (the local backup JSON is gitignored: it held original URLs).
  const OLD_CHAPTERS=["japan","belize","france","peru","italy","machu-picchu",
    "hawaii","jamaica","florida","socal","miscellaneous"];
  if(!readOnly&&secs.some((x:any)=>OLD_CHAPTERS.includes(x.id))&&
@@ -176,7 +179,12 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    }
    if(!readOnly)await markInitialized(s);
    const seedSections=seed.sections.map(x=>({...x,title:renamed(x.title)}));
-   const seedPhotos=seed.photos.map(p=>({...p,caption:renamed(p.caption)}));
+   // Seed metadata ships without photo URLs (public repo: original
+   // Wix URLs would bypass the 1600px proxy). URL-less seed photos
+   // are skipped; a fresh database starts with empty chapters and
+   // Sabrina imports photos in admin. Production content is in Neon.
+   const seedPhotos=seed.photos.filter(p=>p.url)
+     .map(p=>({...p,caption:renamed(p.caption)}));
    if(!readOnly){
      for(const x of seedSections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
      for(const p of seedPhotos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;}
@@ -423,7 +431,11 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
  const ids:string[]=Array.isArray(p?.ids)?p.ids:[];
  if(action==="createSection"){await markInitialized(s);
    await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${p.id},${String(p.title).slice(0,160)},${String(p.subtitle||"").slice(0,240)},${Math.round(Number(p.sort)||99)}) ON CONFLICT DO NOTHING`;}
- if(action==="renameSection") await s`UPDATE sabrina_photo_sections SET title=${String(p.title).slice(0,160)},subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
+ if(action==="renameSection"){
+   if(p.subtitle!==undefined)
+     await s`UPDATE sabrina_photo_sections SET title=${String(p.title).slice(0,160)},subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
+   else
+     await s`UPDATE sabrina_photo_sections SET title=${String(p.title).slice(0,160)} WHERE id=${p.id}`;}
  if(action==="updateSubtitle") await s`UPDATE sabrina_photo_sections SET subtitle=${String(p.subtitle||"").slice(0,240)} WHERE id=${p.id}`;
  if(action==="updateCoverCrop"){
    const cx=Math.min(100,Math.max(0,Number(p.x)||50));
@@ -438,7 +450,7 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
      WHERE section_id=${p.id}`;
    await s`DELETE FROM sabrina_photo_sections WHERE id=${p.id}`;
    await markInitialized(s); }
- if(action==="setSectionHidden")
+ if(action==="setSectionHidden"&&p.hidden!==undefined)
    await s`UPDATE sabrina_photo_sections SET hidden=${!!p.hidden} WHERE id=${p.id}`;
  if(action==="reorderSections") for(const x of p.sections) await s`UPDATE sabrina_photo_sections SET sort=${Math.round(Number(x.sort)||0)} WHERE id=${x.id}`;
  if(action==="addPhoto"){
@@ -454,16 +466,25 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
    await s`DELETE FROM sabrina_photo_photos WHERE id=${p.id}`;
    await queueBlobDeletes(s,rows.map((r:any)=>r.url)); }
  if(action==="updatePhoto"){
-   const sid=await validSectionId(s,p.sectionId);
-   const existing=(await s`SELECT alt_text,camera,exif FROM sabrina_photo_photos WHERE id=${p.id}`)[0]||{};
+   // Partial payloads preserve absent fields: only keys actually
+   // sent change. (Previously a caption-only update pooled the
+   // photo and cleared location/date/favorite/hidden.)
+   const existing=(await s`SELECT * FROM sabrina_photo_photos WHERE id=${p.id}`)[0]||{};
+   const sid=p.sectionId!==undefined?await validSectionId(s,p.sectionId)
+     :toSectionId(existing.section_id);
+   const caption=String(p.caption??existing.caption??"").slice(0,240);
+   const location=String(p.location??existing.location??"").slice(0,160);
+   const date=String(p.date??existing.date??"").slice(0,40);
+   const favorite=p.favorite!==undefined?!!p.favorite:!!existing.favorite;
+   const hidden=p.hidden!==undefined?!!p.hidden:!!existing.hidden;
    const altText=String(p.altText??existing.alt_text??"").slice(0,500);
    const camera=String(p.camera??existing.camera??"").slice(0,160);
    const exif=String(p.exif??existing.exif??"").slice(0,240);
    if(p.cropX!==undefined||p.cropY!==undefined||p.cropZoom!==undefined){
      const c=cropOf(p);
-     await s`UPDATE sabrina_photo_photos SET caption=${String(p.caption||"").slice(0,240)},location=${String(p.location||"").slice(0,160)},date=${String(p.date||"").slice(0,40)},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden},crop_x=${c.x},crop_y=${c.y},crop_zoom=${c.zoom},alt_text=${altText},camera=${camera},exif=${exif} WHERE id=${p.id}`;
+     await s`UPDATE sabrina_photo_photos SET caption=${caption},location=${location},date=${date},section_id=${sid},favorite=${favorite},hidden=${hidden},crop_x=${c.x},crop_y=${c.y},crop_zoom=${c.zoom},alt_text=${altText},camera=${camera},exif=${exif} WHERE id=${p.id}`;
    }else
-     await s`UPDATE sabrina_photo_photos SET caption=${String(p.caption||"").slice(0,240)},location=${String(p.location||"").slice(0,160)},date=${String(p.date||"").slice(0,40)},section_id=${sid},favorite=${!!p.favorite},hidden=${!!p.hidden},alt_text=${altText},camera=${camera},exif=${exif} WHERE id=${p.id}`; }
+     await s`UPDATE sabrina_photo_photos SET caption=${caption},location=${location},date=${date},section_id=${sid},favorite=${favorite},hidden=${hidden},alt_text=${altText},camera=${camera},exif=${exif} WHERE id=${p.id}`; }
  if(action==="updatePhotoCrop"){
    const c=cropOf(p);
    await s`UPDATE sabrina_photo_photos SET crop_x=${c.x},crop_y=${c.y},crop_zoom=${c.zoom} WHERE id=${p.id}`; }
@@ -492,10 +513,10 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
    // a pattern; captions only, nothing else about the photos changes.
    for(const item of p.items||[])
      await s`UPDATE sabrina_photo_photos SET caption=${String(item.caption||"").slice(0,240)} WHERE id=${item.id}`; }
- if(action==="bulkCaption") for(const id of ids) await s`UPDATE sabrina_photo_photos SET caption=${String(p.caption||"").slice(0,240)} WHERE id=${id}`;
- if(action==="bulkLocation") for(const id of ids) await s`UPDATE sabrina_photo_photos SET location=${String(p.location||"").slice(0,160)} WHERE id=${id}`;
- if(action==="bulkFavorite") for(const id of ids) await s`UPDATE sabrina_photo_photos SET favorite=${!!p.favorite} WHERE id=${id}`;
- if(action==="bulkHidden") for(const id of ids) await s`UPDATE sabrina_photo_photos SET hidden=${!!p.hidden} WHERE id=${id}`;
+ if(action==="bulkCaption"&&p.caption!==undefined) for(const id of ids) await s`UPDATE sabrina_photo_photos SET caption=${String(p.caption||"").slice(0,240)} WHERE id=${id}`;
+ if(action==="bulkLocation"&&p.location!==undefined) for(const id of ids) await s`UPDATE sabrina_photo_photos SET location=${String(p.location||"").slice(0,160)} WHERE id=${id}`;
+ if(action==="bulkFavorite"&&p.favorite!==undefined) for(const id of ids) await s`UPDATE sabrina_photo_photos SET favorite=${!!p.favorite} WHERE id=${id}`;
+ if(action==="bulkHidden"&&p.hidden!==undefined) for(const id of ids) await s`UPDATE sabrina_photo_photos SET hidden=${!!p.hidden} WHERE id=${id}`;
  if(action==="duplicatePhotos"){
    // Copy/paste: targetSectionId present (a section id, or null for the
    // pool) pastes copies there; absent duplicates in place. keepCaption
@@ -533,7 +554,8 @@ export async function mutateWith(s:Sql,seed:Seed,action:string,p:any):Promise<Co
  }
  if(action==="updateProfile"){
    const before=await readProfile(s).catch(()=>null);
-   const profile=normalizeProfile(p?.profile??p);
+   const profile=before?mergeProfile(before,p?.profile??p)
+     :normalizeProfile(p?.profile??p);
    await s`INSERT INTO sabrina_photo_settings(key,value)
      VALUES('profile',${JSON.stringify(profile)})
      ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value`;

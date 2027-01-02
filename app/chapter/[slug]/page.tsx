@@ -27,9 +27,9 @@ export async function generateMetadata(
  const {slug}=await params;
  try{
   const {content,sec}=await load(slug);
-  if(!sec)return {title:"Sabrina Do Photography",
+  const photos=sec?(content?.photos||[]).filter((p:any)=>p.sectionId===sec.id):[];
+  if(!sec||!photos.length)return {title:"Sabrina Do Photography",
    robots:{index:false,follow:true}};
-  const photos=(content?.photos||[]).filter((p:any)=>p.sectionId===sec.id);
   const places=[...new Set(photos.map((p:any)=>displayLocation(p)).filter(Boolean))].slice(0,4);
   const description=`${sec.title} — ${photos.length} photographs by Sabrina Do`+
    (places.length?`, including ${places.join(", ")}`:"")+".";
@@ -57,6 +57,9 @@ export default async function ChapterPage(
  const {content,sec}=await load(slug).catch(()=>({content:null,sec:null}));
  if(!sec||!content)notFound();
  const photos=content.photos.filter((p:any)=>p.sectionId===sec.id);
+ // An empty chapter is not a public page (home and sitemap already
+ // omit it); don't serve an indexable shell with zero photographs.
+ if(!photos.length)notFound();
  const profile=content.profile||{};
  const hash=chapterHash(sec,content.sections);
  const jsonLd={"@context":"https://schema.org","@type":"ImageGallery",

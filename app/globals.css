@@ -2233,3 +2233,14 @@ body.is-dragging .row-drag-handle{cursor:grabbing}
 .inbox-new{font-family:inherit;font-size:12px;font-weight:600;
  margin-left:12px;padding:4px 10px;border-radius:999px;
  background:var(--ink);color:var(--cream);vertical-align:middle}
+
+/* Audit 1-18 mobile admin: login + toolbars fit 320px, no clipped
+   controls, tap targets stay 44px. */
+@media (max-width:480px){
+ .admin-login{padding:28px 20px;width:min(440px,100%)}
+ .admin2{padding-left:14px;padding-right:14px}
+ .admin-head{flex-wrap:wrap;gap:10px}
+ .main-actions{flex-wrap:wrap}
+ .admin-toolbar>*{min-width:0}
+ .photo-modal{max-width:calc(100vw - 16px)}
+}

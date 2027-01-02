@@ -16,7 +16,10 @@ export type Profile={
  name:string;title:string;bio:string;
  aboutImageUrl:string;aboutImagePhotoId:string;aboutCrop:Crop;
  profileImageUrl:string;profileImagePhotoId:string;profileCrop:Crop;
- instagramUrl:string;email:string};
+ instagramUrl:string;email:string;
+ // Public-copy protection, Sabrina's call in admin. Defaults preserve
+ // the current site exactly: 1600px cap, no watermark.
+ photoMaxWidth:1600|1200;photoWatermark:boolean};
 
 export const DEFAULT_PROFILE:Profile={
  name:"Sabrina Do",
@@ -29,7 +32,7 @@ export const DEFAULT_PROFILE:Profile={
  aboutImageUrl:"",aboutImagePhotoId:"",aboutCrop:{x:50,y:50,zoom:1},
  profileImageUrl:"/api/photo/__profile",profileImagePhotoId:"",profileCrop:{x:55,y:36,zoom:1},
  instagramUrl:"https://www.instagram.com/sabrinaa.do",
- email:"sabpdo@gmail.com"};
+ email:"sabpdo@gmail.com",photoMaxWidth:1600,photoWatermark:false};
 
 const str=(v:unknown,max:number)=>typeof v==="string"?v.slice(0,max):"";
 const crop=(v:any):Crop=>{
@@ -63,7 +66,9 @@ export function normalizeProfile(raw:any):Profile{
   profileImagePhotoId:str(raw.profileImagePhotoId,120).trim(),
   profileCrop:crop(raw.profileCrop),
   instagramUrl:safeUrl(raw.instagramUrl)||d.instagramUrl,
-  email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:d.email}}
+  email:/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)?email:d.email,
+  photoMaxWidth:raw.photoMaxWidth===1200?1200:1600,
+  photoWatermark:raw.photoWatermark===true}}
 // "@sabrinaa.do" from the Instagram URL, for link text.
 export const instagramHandle=(url:string)=>{
  const m=url.match(/instagram\.com\/([^/?#]+)/i);

@@ -6,3 +6,7 @@ node_modules
 public/photos/*.webp
 
 *.tsbuildinfo
+
+# local audit screenshots
+shots/
+shots-*/

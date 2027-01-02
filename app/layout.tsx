@@ -5,15 +5,15 @@ const sans=Inter({subsets:["latin"],variable:"--font-sans",display:"swap"});
 export const metadata:Metadata={
  metadataBase:new URL("https://sabrina-photography.vercel.app"),
  title:"Sabrina Do Photography",
- description:"Travel, landscape and portrait photos by Sabrina Do.",
+ description:"Landscape and wildlife photography by Sabrina Do, with portraits, street, and still life.",
  robots:{index:true,follow:true,noimageindex:true,
   googleBot:{index:true,follow:true,noimageindex:true}},
  icons:{icon:[{url:"/icon.svg",type:"image/svg+xml"},{url:"/favicon-32.png",sizes:"32x32",type:"image/png"}],apple:[{url:"/apple-touch-icon.png",sizes:"180x180",type:"image/png"}]},
  openGraph:{title:"Sabrina Do Photography",type:"website",url:"/",siteName:"Sabrina Do Photography",
-  description:"Travel, landscape and portrait photos.",
+  description:"Landscape and wildlife photography, with portraits, street, and still life.",
   images:[{url:"/og-photo",width:1200,height:630,alt:"Sabrina Do Photography"}]},
  twitter:{card:"summary_large_image",title:"Sabrina Do Photography",
-  description:"Travel, landscape and portrait photos.",
+  description:"Landscape and wildlife photography, with portraits, street, and still life.",
   images:["/og-photo"]}};
 export const viewport:Viewport={width:"device-width",initialScale:1,themeColor:"#0a0a0a"};
 export default function L({children}:{children:React.ReactNode}){

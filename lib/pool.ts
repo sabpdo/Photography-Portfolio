@@ -7,6 +7,9 @@ export type Section={id:string;title:string;subtitle:string;sort:number;
  coverX?:number;coverY?:number;coverZoom?:number;hidden?:boolean};
 export type Photo={id:string;sectionId:string|null;url:string;caption:string;
  location:string;date:string;sort:number;favorite?:boolean;hidden?:boolean;
+ // Optional, admin-entered only — never invented. altText is the
+ // descriptive screen-reader text; camera/exif show in the caption.
+ altText?:string;camera?:string;exif?:string;
  // Non-destructive per-photo crop (Dec 29, 2026): focal point as a
  // percentage of the frame plus a zoom. The original file is never
  // altered; cropped displays (chapter cover, showcase, ring, grid

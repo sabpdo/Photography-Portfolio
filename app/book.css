@@ -1129,3 +1129,72 @@ body{font-family:var(--font-sans),-apple-system,BlinkMacSystemFont,"Helvetica Ne
    are the /api/photo proxy cap and crawler rules. */
 .bk img,.contact-photo img{-webkit-touch-callout:none;user-select:none;
  -webkit-user-select:none;-webkit-user-drag:none}
+
+/* audit Dec 30 (2): tap targets + branded 404. The header name was
+   a 16px-tall target and nav/About/footer links sat under 44px;
+   /contact already had 44px, home now matches. Layout and the
+   chapter wheel/showcase effects are unchanged. */
+.bk-top{align-items:center}
+.bk-top .bk-name{display:inline-flex;align-items:center;min-height:44px}
+.bk-top nav a,.bk-top nav button{min-height:44px}
+.bk-about-links a{display:inline-flex;align-items:center;min-height:44px}
+.bk-bottom-bar a{display:inline-flex;align-items:center;min-height:44px;
+ padding:0}
+.bk-bottom-bar{padding-bottom:env(safe-area-inset-bottom)}
+.bk-view-switch button{min-height:44px;padding:10px 2px}
+.bk-notfound{min-height:100svh;display:flex;flex-direction:column;
+ background:#0a0a0a;color:#fff;padding:0 var(--edge)}
+.bk-notfound-body{flex:1;display:flex;flex-direction:column;
+ justify-content:center;gap:22px}
+.bk-notfound-body h1{font-family:var(--font-serif),Georgia,serif;
+ font-weight:500;font-size:clamp(40px,7vw,72px);line-height:1.05}
+.bk-notfound-body p{display:flex;gap:28px;flex-wrap:wrap}
+.bk-notfound-body a{color:#fff;display:inline-flex;align-items:center;
+ min-height:44px;text-underline-offset:5px}
+.bk-notfound-body a:hover{text-decoration:underline}
+.bk-notfound .bk-bottom-bar{margin:0 calc(-1*var(--edge))}
+
+/* Audit Jan 1, 2027: ring hint + chapter fallback list, caption
+   share/print actions, selected works, text index, prints page. */
+.bk-ring-hint{text-align:center;font-size:12px;color:#666;margin:18px 0 0;
+ transition:opacity .6s ease}
+.bk-ring-hint.faded{opacity:0}
+.bk-chapter-list{display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:center;
+ margin:16px auto 0;max-width:760px;padding:0 16px}
+.bk-chapter-list button{background:none;border:0;padding:10px 2px;min-height:44px;
+ font:inherit;font-size:13px;color:#555;cursor:pointer}
+.bk-chapter-list button:hover{color:#111;text-decoration:underline;text-underline-offset:4px}
+.bk-chapter-list button.on{color:#111;font-weight:600}
+.bk-caption-actions{display:flex;gap:18px;align-items:center;white-space:nowrap}
+.bk-caption-actions button,.bk-caption-actions a{background:none;border:0;padding:10px 0;
+ min-height:44px;font:inherit;font-size:12px;color:inherit;cursor:pointer;
+ text-decoration:none;display:inline-flex;align-items:center}
+.bk-caption-actions button:hover,.bk-caption-actions a:hover{
+ text-decoration:underline;text-underline-offset:4px}
+.bk-selected{background:#fff;padding:6vh var(--edge) 2vh}
+.bk-selected-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px}
+.bk-selected-grid a{display:block;color:#111;text-decoration:none}
+.bk-selected-grid .blur-wrap{background:#eee}
+.bk-selected-grid .blur-main{height:auto;object-fit:contain}
+.bk-selected-grid .bk-grid-cap{color:#111}
+.bk-selected-grid .bk-where{color:#666}
+.bk-index{background:#fff;padding:4vh var(--edge) 10vh;color:#111}
+.bk-index-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:48px}
+.bk-index h2{font-size:15px;font-weight:600;margin:0 0 18px}
+.bk-index h2:not(:first-child){margin-top:36px}
+.bk-index ul{list-style:none;margin:0;padding:0}
+.bk-index li{font-size:14px;line-height:1.55;margin:0 0 14px}
+.bk-index li span{color:#777;font-size:12px}
+.bk-index li p,.bk-index p{font-size:13px;line-height:1.6;color:#555;margin:4px 0 0}
+.bk-index a{color:#111;text-underline-offset:4px}
+.bk-index summary{cursor:pointer;min-height:32px}
+.bk-index summary span{color:#777;font-size:12px}
+.prints-body{grid-template-columns:minmax(280px,1fr) minmax(320px,560px)}
+.contact-form select{width:100%;padding:12px 14px;border:1px solid #bbb;
+ border-radius:0;background:#fff;font:inherit;font-size:15px;color:#111}
+@media (max-width:900px){
+ .bk-index-grid{grid-template-columns:1fr;gap:36px}
+ .bk-selected-grid{grid-template-columns:repeat(2,1fr);gap:12px}
+ .prints-body{grid-template-columns:1fr}
+ .bk-caption-actions{gap:12px}
+}

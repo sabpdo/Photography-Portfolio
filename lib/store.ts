@@ -26,7 +26,7 @@ export async function getContent(includePrivate=false){
    const allSections=seed.sections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
    const sections=includePrivate?allSections:publicSections(allSections);
-   const photos=seed.photos.map(p=>({...p,sectionId:toSectionId(p.sectionId),
+   const photos=seed.photos.map(p=>({...p,altText:p.altText||"",camera:p.camera||"",exif:p.exif||"",sectionId:toSectionId(p.sectionId),
      cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
    return {configured:false,sections,profile:{...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO},
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};

@@ -8,7 +8,7 @@ export const ChromeIco=({d}:{d:string})=>(<svg className="ico" viewBox="0 0 24 2
 
 export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current,name="Sabrina Do"}:
  {dark?:boolean;onHome?:()=>void;onAbout?:()=>void;
-  onChapters?:()=>void;onClose?:()=>void;current?:"contact";name?:string}){
+  onChapters?:()=>void;onClose?:()=>void;current?:"contact"|"prints";name?:string}){
  return <div className={`bk-top${dark?" bk-top-dark":""}`}>
   <a className="bk-name" href="/" aria-label={`${name} — home`}
     onClick={onHome?e=>{e.preventDefault();onHome()}:undefined}>{name}</a>
@@ -19,6 +19,9 @@ export function SiteHeader({dark,onHome,onAbout,onChapters,onClose,current,name=
    {onAbout
     ?<button onClick={onAbout}>About</button>
     :<a href="/#about">About</a>}
+   {current==="prints"
+    ?<span className="on" aria-current="page">Prints</span>
+    :<a href="/prints">Prints</a>}
    {current==="contact"
     ?<span className="on" aria-current="page">Contact</span>
     :<a href="/contact">Contact</a>}

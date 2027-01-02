@@ -245,6 +245,8 @@ export default function Admin(){
  const [modal,setModal]=useState<Photo|null>(null);
  const [mCap,setMCap]=useState(""); const [mLoc,setMLoc]=useState(""); const [mSec,setMSec]=useState("");
  const [mFav,setMFav]=useState(false); const [mHid,setMHid]=useState(false);
+ const [mAlt,setMAlt]=useState(""); const [mCamera,setMCamera]=useState("");
+ const [mExif,setMExif]=useState(""); const [mDate,setMDate]=useState("");
  const [mCrop,setMCrop]=useState<Crop>(DEFAULT_CROP);
  const [cropSpotlight,setCropSpotlight]=useState(false);
  const [profileOpen,setProfileOpen]=useState(false);
@@ -1086,6 +1088,8 @@ export default function Admin(){
 
  /* ---------- modal ---------- */
  function openModal(p:Photo,focusCrop=false){setModal(p);setMCap(p.caption||"");setMLoc(p.location||"");
+   setMAlt(p.altText||"");setMCamera(p.camera||"");setMExif(p.exif||"");
+   setMDate(p.date||"");
    setMSec(p.sectionId??POOL_ID);setMFav(!!p.favorite);setMHid(!!p.hidden);
    setMCrop(photoCrop(p));setCropSpotlight(focusCrop)}
  useEffect(()=>{if(!modal||!cropSpotlight)return;
@@ -1117,7 +1121,8 @@ export default function Admin(){
    window.addEventListener("keydown",h);return()=>window.removeEventListener("keydown",h)},[]);
  async function saveModal(){if(!modal)return;
    const d=await act("updatePhoto",{id:modal.id,caption:mCap,location:mLoc,
-     date:modal.date||"",sectionId:toSectionId(mSec),favorite:mFav,hidden:mHid,
+     altText:mAlt,camera:mCamera,exif:mExif,
+     date:mDate,sectionId:toSectionId(mSec),favorite:mFav,hidden:mHid,
      cropX:mCrop.x,cropY:mCrop.y,cropZoom:mCrop.zoom},
      mSec===POOL_ID&&modal.sectionId?`Moved to the ${POOL_TITLE} — off the site`:"Caption saved");
    if(d)setModal(null)}
@@ -1913,6 +1918,19 @@ export default function Admin(){
           onKeyDown={e=>e.key==="Enter"&&saveModal()}/></label>
         <label>Location<LocationInput value={mLoc} options={locationOptions}
           onChange={setMLoc} onEnter={saveModal}/></label>
+        <label>Alt text (screen readers)
+          <textarea rows={2} value={mAlt} maxLength={500}
+            placeholder="Describe the photo for someone who can't see it"
+            onChange={e=>setMAlt(e.target.value)}/></label>
+        <span className="photo-crop-note">Blank falls back to title + location.</span>
+        <label>Date<input value={mDate} placeholder="e.g. June 2025"
+          onChange={e=>setMDate(e.target.value)}/></label>
+        <label>Camera<input value={mCamera} placeholder="e.g. Canon EOS R6"
+          onChange={e=>setMCamera(e.target.value)}/></label>
+        <label>Settings<input value={mExif} placeholder="e.g. 24mm · f/8 · 1/250 · ISO 100"
+          onChange={e=>setMExif(e.target.value)}/></label>
+        <span className="photo-crop-note">Date, camera and settings show in
+          the caption only when filled in — nothing is guessed.</span>
         <div className="photo-crop-block">
           <div className="photo-crop-head">
             <span className="field-label">Crop</span>
@@ -1951,7 +1969,7 @@ export default function Admin(){
             </button>)})}
         </div>
         <div className="modal-toggles">
-          <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Favorite</button>
+          <button className={"chip"+(mFav?" on":"")} onClick={()=>setMFav(!mFav)}>{heart(mFav)} Selected works</button>
           <button className={"chip"+(mHid?" on":"")} onClick={()=>setMHid(!mHid)}>{mHid?<><EyeOffIco/> Hidden from site</>:<><EyeIco/> Visible on site</>}</button>
         </div>
         <div className="modal-actions edit-save-bar">
@@ -2304,6 +2322,32 @@ export default function Admin(){
           onChange={e=>patchProfile({email:e.target.value})}/></label>
         <label>Instagram URL<input value={profileDraft.instagramUrl}
           onChange={e=>patchProfile({instagramUrl:e.target.value})}/></label>
+
+        <div className="profile-image-block">
+          <span className="field-label">Photo protection</span>
+          <p className="photo-crop-note">Public copies are capped at
+            {profileDraft.photoMaxWidth}px{profileDraft.photoWatermark
+             ?" with a small © Sabrina Do credit burned in":""}.
+            1600px with no watermark is the current site. 1200px and/or
+            a watermark make prints and training scrapes harder, at
+            some cost to how sharp the site looks. Your call — nothing
+            changes until you save.</p>
+          <div className="modal-actions">
+            <button type="button" aria-pressed={profileDraft.photoMaxWidth===1600}
+              className={"chip"+(profileDraft.photoMaxWidth===1600?" on":"")}
+              onClick={()=>patchProfile({photoMaxWidth:1600})}>1600px</button>
+            <button type="button" aria-pressed={profileDraft.photoMaxWidth===1200}
+              className={"chip"+(profileDraft.photoMaxWidth===1200?" on":"")}
+              onClick={()=>patchProfile({photoMaxWidth:1200})}>1200px</button>
+            <button type="button" aria-pressed={profileDraft.photoWatermark}
+              className={"chip"+(profileDraft.photoWatermark?" on":"")}
+              onClick={()=>patchProfile({photoWatermark:!profileDraft.photoWatermark})}>
+              Watermark {profileDraft.photoWatermark?"on":"off"}</button>
+          </div>
+          <p className="photo-crop-note">Selected works on the homepage
+            are your favorited photos ({photos.filter(x=>x.favorite&&!x.hidden&&x.sectionId).length} marked).
+            Mark up to 12 with the heart / Selected works toggle on a photo.</p>
+        </div>
 
         <div className="profile-image-block">
           <span className="field-label">About background image</span>

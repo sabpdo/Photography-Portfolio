@@ -1,9 +1,14 @@
 import {createInquiry} from "@/lib/store";
+import {clientIp,rateLimit} from "@/lib/rate-limit";
 export const dynamic="force-dynamic";
 const SIZES=["8 × 10 in","11 × 14 in","16 × 20 in","24 × 36 in","Not sure yet"];
 const clean=(v:any,n:number)=>String(v??"").trim().slice(0,n);
 export async function POST(req:Request){
  try{
+  const limit=rateLimit(`inquiry:${clientIp(req)}`,5,10*60*1000);
+  if(!limit.ok)
+   return Response.json({error:"Too many messages from this connection. Please wait a few minutes, or email Sabrina instead."},
+    {status:429,headers:{"retry-after":String(limit.retryAfter)}});
   const b=await req.json().catch(()=>({}));
   // Honeypot: real visitors never fill this hidden field.
   if(clean(b.website,80)) return Response.json({ok:true});
@@ -17,7 +22,7 @@ export async function POST(req:Request){
     return Response.json({error:"Please add a valid email so Sabrina can reply."},{status:400});
   if(message.length<3)
     return Response.json({error:"Please write a short message."},{status:400});
-  if(kind==="print"&&!photoId)
+  if(kind==="print"&&!photoId&&!photoCaption)
     return Response.json({error:"Please choose a photo for the print."},{status:400});
   const saved=await createInquiry({kind,name,email,topic,message,photoId,photoCaption,printSize});
   return Response.json({ok:true,id:saved.id});

@@ -1,7 +1,15 @@
-
-import {makeToken} from "@/lib/auth";
-export async function POST(req:Request){ const {password}=await req.json();
+import {makeToken,passwordMatches} from "@/lib/auth";
+import {clientIp,rateLimit,clearRateLimit} from "@/lib/rate-limit";
+export const dynamic="force-dynamic";
+export async function POST(req:Request){
+ const key=`admin-login:${clientIp(req)}`;
+ const limit=rateLimit(key,5,15*60*1000);
+ if(!limit.ok)
+  return Response.json({error:"Too many tries. Wait a few minutes and try again."},
+   {status:429,headers:{"retry-after":String(limit.retryAfter)}});
+ const {password}=await req.json().catch(()=>({}));
  if(!process.env.ADMIN_PASSWORD) return Response.json({error:"Photo admin isn't ready yet. Please try again later."},{status:501});
- if(password!==process.env.ADMIN_PASSWORD) return Response.json({error:"Wrong password"},{status:401});
+ if(!passwordMatches(password)) return Response.json({error:"Wrong password"},{status:401});
+ clearRateLimit(key);
  return new Response(JSON.stringify({ok:true}),{headers:{"content-type":"application/json","set-cookie":`photo_admin=${makeToken()}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=604800`}});
 }

@@ -1,5 +1,21 @@
 import type {MetadataRoute} from "next";
-export default function sitemap():MetadataRoute.Sitemap{
+import {cachedPublicContent} from "@/lib/cached-content";
+import {chapterSlug} from "@/lib/chapter-route";
+
+export const revalidate=3600;
+export default async function sitemap():Promise<MetadataRoute.Sitemap>{
  const base="https://sabrina-photography.vercel.app";
- return [{url:base,changeFrequency:"weekly",priority:1},
-  {url:`${base}/contact`,changeFrequency:"monthly",priority:.6}]}
+ const urls:MetadataRoute.Sitemap=[
+  {url:base,changeFrequency:"weekly",priority:1},
+  {url:`${base}/prints`,changeFrequency:"monthly",priority:.7},
+  {url:`${base}/contact`,changeFrequency:"monthly",priority:.6}];
+ try{
+  const content=await cachedPublicContent();
+  const withPhotos=new Set(content.photos.map(p=>p.sectionId));
+  for(const sec of content.sections)
+   if(withPhotos.has(sec.id))
+    urls.push({url:`${base}/chapter/${chapterSlug(sec.title)}`,
+     changeFrequency:"weekly",priority:.8});
+ }catch{/* base urls still ship */}
+ return urls;
+}

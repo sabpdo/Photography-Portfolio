@@ -1,20 +1,34 @@
-import {unstable_cache} from "next/cache";
-import {getContent} from "@/lib/store";
+import type {Metadata} from "next";
+import {cachedPublicContent} from "@/lib/cached-content";
 import {protectPublicContent} from "@/lib/protected-content";
+import {chapterSlug} from "@/lib/chapter-route";
 import HomeClient from "./HomeClient";
 import type {InitialContent} from "./HomeClient";
 
-// Content changes only when Sabrina edits in admin (which revalidates
-// the tag). Caching it server-side + rendering it into the HTML kills
-// the old waterfall: HTML -> JS -> /api/content (0.5-0.7s, uncached
-// despite its headers) -> only then could any photo start loading.
 export const revalidate=60;
-const cachedContent=unstable_cache(
- async()=>getContent(false),
- ["photo-content"],
- {revalidate:60,tags:["photo-content"]});
+export const metadata:Metadata={
+ alternates:{canonical:"/"},
+ description:"Landscape and wildlife photography by Sabrina Do, with portraits, street, and still life."};
+
 export default async function Page(){
  let initial:InitialContent=null;
- try{initial=protectPublicContent(await cachedContent()) as InitialContent}catch{initial=null}
- return <HomeClient initial={initial}/>;
+ try{initial=protectPublicContent(await cachedPublicContent()) as InitialContent}catch{initial=null}
+ const secs=initial?.sections||[];
+ const jsonLd={
+  "@context":"https://schema.org",
+  "@graph":[
+   {"@type":"Person",name:"Sabrina Do",
+    url:"https://sabrina-photography.vercel.app",
+    sameAs:["https://www.instagram.com/sabrinaa.do"],
+    description:"Landscape and wildlife photographer; also portraits, street, and still life."},
+   {"@type":"ImageGallery",name:"Sabrina Do Photography",
+    url:"https://sabrina-photography.vercel.app",
+    description:"Landscape and wildlife photography by Sabrina Do, with portraits, street, and still life.",
+    hasPart:secs.map(s=>({"@type":"ImageGallery",name:s.title,
+      url:`https://sabrina-photography.vercel.app/chapter/${chapterSlug(s.title)}`}))}]};
+ return <>
+  <script type="application/ld+json"
+   dangerouslySetInnerHTML={{__html:JSON.stringify(jsonLd)}}/>
+  <HomeClient initial={initial}/>
+ </>;
 }

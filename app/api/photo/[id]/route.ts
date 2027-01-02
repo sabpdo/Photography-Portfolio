@@ -1,13 +1,4 @@
-import {unstable_cache} from "next/cache";
-import {getContent} from "@/lib/store";
-
-// Same cached content the page/API use: without this every image
-// request paid a Neon round-trip before the upstream fetch even
-// started, and a grid of photos meant a grid of DB queries.
-const cachedContent=unstable_cache(
- async()=>getContent(false),
- ["photo-content"],
- {revalidate:60,tags:["photo-content"]});
+import {cachedPublicContent as cachedContent} from "@/lib/cached-content";
 
 // Protected public photo proxy (Dec 29, 2026). Public pages reference
 // /api/photo/<id>?w=<width> instead of the original Wix/Blob URL, so:
@@ -23,13 +14,14 @@ const cachedContent=unstable_cache(
 // caps the resolution, it cannot make a displayed photo uncopyable.
 export const dynamic = "force-dynamic";
 
+// Default cap; admin can lower it to 1200 (profile.photoMaxWidth).
 const MAX_WIDTH = 1600;
 const WIDTHS = [48, 200, 256, 400, 560, 640, 800, 960, 1000, 1100, 1200, 1280, 1400, 1600];
-const snapWidth = (raw: string | null) => {
+const snapWidth = (raw: string | null, maxWidth = MAX_WIDTH) => {
   const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return 1400;
-  const capped = Math.min(MAX_WIDTH, Math.round(n));
-  return WIDTHS.find((w) => w >= capped) ?? MAX_WIDTH;
+  if (!Number.isFinite(n) || n <= 0) return Math.min(1400, maxWidth);
+  const capped = Math.min(maxWidth, Math.round(n));
+  return WIDTHS.find((w) => w >= capped) ?? maxWidth;
 };
 
 // Training/image-harvest crawlers. Ordinary search indexing of the
@@ -87,7 +79,7 @@ const IMAGE_HEADERS = {
   "content-disposition": 'inline; filename="sabrina-do-photo.jpg"',
 };
 
-async function serveSource(req: Request, source: string, width: number) {
+async function serveSource(req: Request, source: string, width: number, watermark = false) {
   // Embedded profile/about image: decode server-side so the data URI
   // itself never ships in a public payload.
   const dataMatch = source.match(/^data:(image\/(?:jpeg|png|webp));base64,([\s\S]+)$/);
@@ -132,6 +124,32 @@ async function serveSource(req: Request, source: string, width: number) {
     ...IMAGE_HEADERS,
     "content-type": type,
   };
+  if (watermark) {
+    // Optional, off by default (admin profile setting). Burns a small
+    // credit into the served copy only; originals are untouched.
+    const input = Buffer.from(await upstream.arrayBuffer());
+    try {
+      const sharp = (await import("sharp")).default;
+      const meta = await sharp(input).metadata();
+      const w = meta.width || width;
+      const font = Math.max(13, Math.round(w / 42));
+      const pad = Math.round(font * 0.7);
+      const label = "\u00A9 Sabrina Do";
+      const textW = Math.round(label.length * font * 0.62);
+      const svg = `<svg width="${textW + pad * 2}" height="${font + pad * 2}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" rx="${pad}" fill="rgba(0,0,0,0.38)"/><text x="50%" y="50%" dy="0.36em" text-anchor="middle" font-family="sans-serif" font-size="${font}" fill="rgba(255,255,255,0.92)">${label}</text></svg>`;
+      const out = await sharp(input)
+        .composite([{input: Buffer.from(svg), gravity: "southeast"}])
+        .jpeg({quality: 82})
+        .toBuffer();
+      headers["content-type"] = "image/jpeg";
+      headers["content-length"] = String(out.length);
+      return new Response(new Uint8Array(out), {headers});
+    } catch {
+      // Watermarking must never take a photo offline.
+      headers["content-length"] = String(input.length);
+      return new Response(new Uint8Array(input), {headers});
+    }
+  }
   const length = upstream.headers.get("content-length");
   if (length) headers["content-length"] = length;
   return new Response(upstream.body, {headers});
@@ -143,12 +161,14 @@ export async function GET(
 ) {
   if (!guard(req)) return forbidden();
   const {id} = await params;
-  const width = snapWidth(new URL(req.url).searchParams.get("w"));
   const content = await cachedContent();
+  const maxWidth = content.profile?.photoMaxWidth === 1200 ? 1200 : MAX_WIDTH;
+  const width = snapWidth(new URL(req.url).searchParams.get("w"), maxWidth);
   let source = "";
   if (id === "__profile") source = content.profile?.profileImageUrl || "";
   else if (id === "__about") source = content.profile?.aboutImageUrl || "";
   else source = content.photos.find((p) => p.id === id)?.url || "";
   if (!source) return new Response("Not found", {status: 404});
-  return serveSource(req, source, width);
+  return serveSource(req, source, width,
+    !!content.profile?.photoWatermark && !id.startsWith("__"));
 }

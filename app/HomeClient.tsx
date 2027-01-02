@@ -1,11 +1,9 @@
 "use client";
 import {useCallback,useEffect,useMemo,useRef,useState} from "react";
-import gsap from "gsap";
-import {ScrollTrigger} from "gsap/ScrollTrigger";
-import Lenis from "lenis";
+import type Lenis from "lenis";
 import "./book.css";
 import {displayTitle,displayLocation} from "../lib/metadata";
-import {parseRoute,resolveChapter,chapterHash} from "../lib/chapter-route";
+import {parseRoute,resolveChapter,chapterHash,chapterSlug} from "../lib/chapter-route";
 import {SiteHeader,SiteFooter} from "./SiteChrome";
 import photoRatios from "../lib/photo-dimensions.json";
 import {DEFAULT_PROFILE,normalizeProfile,instagramHandle}
@@ -18,7 +16,7 @@ import type {Profile} from "../lib/profile";
    labels, numbering, hairlines, identical cards, or fade-ins.
    Kept: SSR initial content + server cache, responsive sizes, the
    spinning ring, deep links, lightbox zoom. Admin untouched. */
-type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;camera?:string;exif?:string;
+type P={id:string;sectionId:string;url:string;caption:string;location:string;date:string;favorite?:boolean;hidden?:boolean;altText?:string;camera?:string;exif?:string;
  cropX?:number;cropY?:number;cropZoom?:number};
 type S={id:string;title:string;subtitle:string;coverX?:number;coverY?:number;coverZoom?:number;hidden?:boolean};
 // Public photos arrive as /api/photo/<id> proxy URLs (originals are
@@ -35,6 +33,15 @@ const srcSet=(u:string,ws:number[])=>{
  return u.startsWith("/api/photo/")||u.includes("static.wixstatic.com")
  ?capped.map(w=>`${sized(u,w)} ${w}w`).join(", "):undefined};
 const reduced=()=>typeof window!=="undefined"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Descriptive alt from admin when present; otherwise title + location,
+// never an invented description of what is in the frame.
+const photoAlt=(ph:P)=>{
+ const custom=(ph.altText||"").trim();if(custom)return custom;
+ const title=displayTitle(ph),loc=displayLocation(ph);
+ return [title,loc].filter(Boolean).join(", ")||"Photograph by Sabrina Do"};
+const photoMeta=(ph:P)=>[displayLocation(ph),(ph.date||"").trim(),
+ (ph.camera||"").trim(),(ph.exif||"").trim()].filter(Boolean).join(" · ");
+const warmWidth=()=>typeof window!=="undefined"&&window.innerWidth<=640?960:1400;
 // Chapter/photo links are real anchors (correct hash to copy or open
 // in a new tab); a plain click is handled in-page for the managed
 // history/expand animation, modified clicks keep browser behavior.
@@ -62,16 +69,15 @@ const MailIco=()=>(<svg className="ico" viewBox="0 0 24 24" fill="none" stroke="
  strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
  <rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>);
 
-/* OG shimmer + blur-up loading (restored Dec 28, 2026): warm shimmer
-   fills the frame, tiny blurred copy over it, sharp image crossfades
-   in after decode. Shimmer only near viewport. One retry on Wix 400s. */
+/* Shimmer placeholder only — no second blur-thumb request per photo.
+   The sharp image crossfades in after decode. One retry on errors. */
 function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAspect,aspectRatio,crop,deferred}:
  {src:string;srcSet?:string;sizes?:string;alt:string;className?:string;
   loading?:"lazy"|"eager";fetchPriority?:"high"|"low"|"auto";
   naturalAspect?:boolean;aspectRatio?:number;crop?:Crop;deferred?:boolean}){
  /* Stacked crossfade layers sit in the viewport at opacity 0, so
     native lazy loading fetches every cover up front. Deferred layers
-    render only the blur thumb until they near the front; once shown
+    render only the placeholder until they near the front; once shown
     they stay loaded. */
  const [seen,setSeen]=useState(!deferred);
  useEffect(()=>{if(!deferred)setSeen(true)},[deferred]);
@@ -79,7 +85,6 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
  const [ratio,setRatio]=useState<number|null>(null);
  const [on,setOn]=useState(false); const [near,setNear]=useState(false);
  const wrapRef=useRef<HTMLSpanElement>(null);
- const thumb=src.startsWith("/api/photo/")||src.includes("static.wixstatic.com")?sized(src,48):undefined;
  const reveal=useCallback((el:HTMLImageElement)=>{
    if(naturalAspect&&el.naturalWidth>0&&el.naturalHeight>0)
      setRatio(el.naturalWidth/el.naturalHeight);
@@ -96,9 +101,6 @@ function Img({src,srcSet:ss,sizes,alt,className,loading,fetchPriority,naturalAsp
    style={naturalAspect?{aspectRatio:String(ratio||aspectRatio||1.5)}:undefined}
    className={`blur-wrap${on?" loaded":""}${near&&!on?" shimmering":""}`}>
    <span className="blur-shimmer" aria-hidden="true"/>
-   {thumb&&<img className="blur-thumb" src={thumb} alt="" aria-hidden="true"
-     style={crop?cropStyle(crop):undefined}
-     decoding="async" draggable={false} loading={loading}/>}
    {seen&&<img ref={refCb} className={`blur-main${className?" "+className:""}`}
      style={crop?cropStyle(crop):undefined}
      data-crop-zoom={crop?crop.zoom:undefined}
@@ -275,10 +277,6 @@ function ZoomStage({src,srcSet:imgSrcSet,sizes,thumb,alt,direction=0,onSwipe,onZ
    className={`bk-lb-stage${t.s>1?" zoomed":""}${imgOn?"":" lb-loading"}${entered?" entered":""}`}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp} onClick={e=>e.stopPropagation()}>
-  {outgoing?.thumb&&<img className="bk-lb-blur bk-lb-blur-out" src={outgoing.thumb}
-    alt="" aria-hidden="true" draggable={false}/>}
-  {thumb&&<img className="bk-lb-blur bk-lb-blur-in" src={thumb} alt=""
-    aria-hidden="true" draggable={false}/>}
   <span className="lb-shimmer" aria-hidden="true"/>
   {effectiveLayers.map(layer=>{const isCurrent=layer.src===src;
    return <span key={layer.src} aria-hidden={!isCurrent}
@@ -323,6 +321,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
  const centerRefs=useRef<(HTMLSpanElement|null)[]>([]);
  const titleRefs=useRef<(HTMLSpanElement|null)[]>([]);
  const [active,setActive]=useState(0);
+ const [interacted,setInteracted]=useState(false);
  const activeRef=useRef(0);
  const visibleRef=useRef(true);
  const writtenAngle=useRef<number|null>(null);
@@ -386,6 +385,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
    let t=-i*step;const cur=angle.current;
    t=cur+(((t-cur)%360)+540)%360-180;target.current=t};
  const onDown=(e:React.PointerEvent)=>{
+   setInteracted(true);
    if((e.target as HTMLElement).closest(".bk-ring-center"))return;
    drag.current={a0:centerAngle(e),ang0:angle.current,
      last:centerAngle(e),t:performance.now(),moved:0,captured:false,
@@ -413,7 +413,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
      vel.current=0;
      target.current=Math.round(projected/step)*step}};
  const cur=items[active];
- return <div ref={wrapRef} className="bk-ring" role="group"
+ return <><div ref={wrapRef} className="bk-ring" role="group"
    aria-label="Chapters" tabIndex={0}
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp}
@@ -460,7 +460,18 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
        ref={el=>{titleRefs.current[i]=el}}
        style={{opacity:i===0?1:0}}>{sec.title}</span>))}
   </a>
- </div>;
+ </div>
+ <p className={`bk-ring-hint${interacted?" faded":""}`} aria-hidden={interacted}>
+   Drag to spin · tap the center to open</p>
+ <nav className="bk-chapter-list" aria-label="All chapters">
+  {items.map(({sec},i)=>(
+   <button key={sec.id} type="button"
+     className={i===active?"on":""} aria-current={i===active?"true":undefined}
+     onClick={()=>{setInteracted(true);
+       if(i===activeRef.current)onOpen(sec.id);else spinTo(i)}}>
+    {sec.title}</button>))}
+ </nav>
+ </>;
 }
 
 
@@ -582,17 +593,22 @@ function GridView({photos:ps,onPick,photoHref}:
  if(!ps.length)return <p className="bk-empty">No photos in this chapter yet.</p>;
  return <div className="bk-grid">
   {ps.map((ph,i)=>{const title=displayTitle(ph),loc=displayLocation(ph);
-   const warm=()=>warmImage(sized(ph.url,1400),
-     srcSet(ph.url,[640,960,1280,1800,2400]),"100vw");
+   // Warm on intent only (hover dwell / keyboard focus), capped on
+   // phones — a scroll-touch must not download the stage size.
+   let warmTimer:ReturnType<typeof setTimeout>|null=null;
+   const warm=()=>{const w=warmWidth();
+     warmImage(sized(ph.url,w),srcSet(ph.url,[640,960,1280,1600]),"100vw")};
+   const warmSoon=()=>{warmTimer=setTimeout(warm,260)};
+   const warmCancel=()=>{if(warmTimer)clearTimeout(warmTimer)};
    return <a key={ph.id} data-photo-id={ph.id} className="bk-grid-item"
      href={photoHref(ph)}
      aria-label={title?`View ${title}`:"View photograph"}
-     onMouseEnter={warm} onFocus={warm} onTouchStart={warm}
+     onMouseEnter={warmSoon} onMouseLeave={warmCancel} onFocus={warm}
      onClick={e=>{if(plainClick(e)){e.preventDefault();onPick(i)}}}>
      <Img src={sized(ph.url,640)}
        srcSet={srcSet(ph.url,[400,640,960,1280])}
        sizes="(max-width:640px) 50vw,(max-width:1024px) 33vw,25vw"
-       alt={title} crop={cropOf(ph)} loading={i<6?"eager":"lazy"} naturalAspect
+       alt={photoAlt(ph)} crop={cropOf(ph)} loading={i<6?"eager":"lazy"} naturalAspect
        aspectRatio={(photoRatios as Record<string,number>)[ph.id]}
        fetchPriority={i===0?"high":"low"}/>
      {(title||loc)&&<span className="bk-grid-cap">{title}
@@ -607,15 +623,28 @@ function GridView({photos:ps,onPick,photoHref}:
 function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
  {photo:P;idx:number;total:number;zoomPct:number;direction?:number;
   controlsRef:React.MutableRefObject<{step:(f:number)=>void;reset:()=>void}|null>}){
- const title=displayTitle(photo),loc=displayLocation(photo);
- const bits=loc;
+ const title=displayTitle(photo);
+ const bits=photoMeta(photo);
+ const [shared,setShared]=useState(false);
+ const share=async()=>{
+  const url=location.href;
+  try{
+   if(navigator.share){await navigator.share({title:title||"Sabrina Do Photography",url});return}
+   await navigator.clipboard.writeText(url);
+   setShared(true);setTimeout(()=>setShared(false),2200);
+  }catch{/* share sheet dismissed */}};
  return <div className="bk-caption-bar">
-  <div key={photo.id}
+  <div key={photo.id} aria-live="polite"
     className={`bk-caption-text bk-caption-in${direction>0?" dir-next":direction<0?" dir-prev":""}`}>
    {title&&<p className="bk-lb-caption">{title}</p>}
    {bits&&<p className="bk-lb-exif">{bits}</p>}
   </div>
+  <span className="bk-caption-actions">
+   <button type="button" onClick={share}>{shared?"Link copied":"Share"}</button>
+   <a href={`/prints?photo=${encodeURIComponent(title||photo.id)}`}>Order a print</a>
+  </span>
   <span key={`c-${photo.id}`} className="bk-counter bk-caption-in"
+    role="status" aria-live="polite"
     aria-label={`Photo ${idx+1} of ${total}`}>
     {idx+1} / {total}</span>
   <span className="bk-zoom" role="group" aria-label="Zoom controls">
@@ -627,6 +656,35 @@ function CaptionBar({photo,idx,total,zoomPct,controlsRef,direction=0}:
      onClick={()=>controlsRef.current?.step(1.5)}><Ico d="M12 5v14M5 12h14"/></button>
   </span>
  </div>;
+}
+
+/* Focus trap for the modal layers (chapter, chapters list, lightbox):
+   Tab cycles inside the topmost dialog, focus returns to whatever
+   opened it. */
+function useFocusTrap(active:boolean,ref:React.RefObject<HTMLElement|null>){
+ useEffect(()=>{
+  if(!active)return;
+  const prev=document.activeElement as HTMLElement|null;
+  const el=ref.current;
+  const focusables=()=>el?[...el.querySelectorAll<HTMLElement>(
+   'a[href],button:not([disabled]),input,select,textarea,[tabindex]:not([tabindex="-1"])')]
+   .filter(x=>x.getClientRects().length>0||x===document.activeElement):[];
+  const first=focusables()[0];
+  if(first&&!el?.contains(document.activeElement))first.focus();
+  const onKey=(e:KeyboardEvent)=>{
+   if(e.key!=="Tab")return;
+   const items=focusables();if(!items.length)return;
+   const firstEl=items[0],lastEl=items[items.length-1];
+   if(e.shiftKey&&document.activeElement===firstEl){
+    e.preventDefault();lastEl.focus()}
+   else if(!e.shiftKey&&document.activeElement===lastEl){
+    e.preventDefault();firstEl.focus()}
+   else if(el&&!el.contains(document.activeElement)){
+    e.preventDefault();firstEl.focus()}};
+  addEventListener("keydown",onKey,true);
+  return ()=>{removeEventListener("keydown",onKey,true);
+   if(prev&&document.contains(prev))prev.focus()};
+ },[active,ref]);
 }
 
 export type InitialContent={sections:S[];photos:P[];profile?:Profile}|null;
@@ -642,8 +700,8 @@ const publicOnly=(d:InitialContent)=>{
  const ids=new Set(visible.map(x=>x.id));
  const pub=d.photos.filter(x=>!x.hidden&&!!x.sectionId&&ids.has(x.sectionId));
  return{secs:visible.filter(x=>pub.some(y=>y.sectionId===x.id)),photos:pub}};
-export default function Home({initial=null,preview=null}:
- {initial?:InitialContent;preview?:PreviewInfo|null}){
+export default function Home({initial=null,preview=null,initialChapterId=null}:
+ {initial?:InitialContent;preview?:PreviewInfo|null;initialChapterId?:string|null}){
  const [seeded]=useState(()=>publicOnly(initial));
  const [profile,setProfile]=useState<Profile>(
   ()=>normalizeProfile(initial?.profile??DEFAULT_PROFILE));
@@ -651,7 +709,7 @@ export default function Home({initial=null,preview=null}:
  const [photos,setPhotos]=useState<P[]>(seeded.photos);
  const [loaded,setLoaded]=useState(seeded.secs.length>0);
  const [loadError,setLoadError]=useState(false);
- const [openId,setOpenId]=useState<string|null>(null);
+ const [openId,setOpenId]=useState<string|null>(initialChapterId);
  const [chaptersOpen,setChaptersOpen]=useState(false);
  const [light,setLight]=useState<{list:P[];idx:number;origin:"chapter"|"selected";chapterId?:string}|null>(null);
  const [currentIdx,setCurrentIdx]=useState(0);
@@ -664,6 +722,11 @@ export default function Home({initial=null,preview=null}:
  const zoomControls=useRef<{step:(f:number)=>void;reset:()=>void}|null>(null);
  const [expand,setExpand]=useState<{id:string;photo:P;title:string}|null>(null);
  const chapterRef=useRef<HTMLDivElement>(null);
+ const chaptersRef=useRef<HTMLDivElement>(null);
+ const lightRefEl=useRef<HTMLDivElement>(null);
+ useFocusTrap(!!light,lightRefEl);
+ useFocusTrap(!light&&chaptersOpen,chaptersRef);
+ useFocusTrap(!light&&!chaptersOpen&&!!openId,chapterRef);
  const lenisRef=useRef<Lenis|null>(null);
  const scrollSection=useCallback((id:string)=>{
    const el=document.getElementById(id);if(!el)return;
@@ -722,9 +785,13 @@ export default function Home({initial=null,preview=null}:
    if(chapterSwitchTimer.current)clearTimeout(chapterSwitchTimer.current);
    setChapterClearing(false);
    if(sdRef.current>0){history.back();return}
+   if(location.pathname.startsWith("/chapter/")){
+     history.pushState({sd:0},"","/");lastRouteRef.current="";setOpenId(null);return}
    replaceRoute(location.pathname);setOpenId(null)},[replaceRoute]);
  const goHome=useCallback(()=>{setChaptersOpen(false);setLight(null);
-   if(location.hash||location.search)pushRoute(location.pathname);
+   if(location.pathname.startsWith("/chapter/")){
+     history.pushState({sd:0},"","/");lastRouteRef.current=""}
+   else if(location.hash||location.search)pushRoute(location.pathname);
    setOpenId(null);
    requestAnimationFrame(()=>{
      if(lenisRef.current&&!reduced())lenisRef.current.scrollTo(0,{duration:1.15});
@@ -770,7 +837,7 @@ export default function Home({initial=null,preview=null}:
  // Neighbours at stage size, decoded ahead so swiping lands ready.
  useEffect(()=>{if(!light||light.list.length<2)return;
    [-1,1].forEach(d=>{const n=light.list[(light.idx+d+light.list.length)%light.list.length];
-     if(n)warmImage(sized(n.url,1400),srcSet(n.url,[640,960,1280,1800,2400]),"100vw")})},[light]);
+     if(n)warmImage(sized(n.url,warmWidth()),srcSet(n.url,[640,960,1280,1600]),"100vw")})},[light]);
  const applyRoute=useCallback((hash:string,initial=false)=>{
    if(!initial&&hash===lastRouteRef.current)return;
    lastRouteRef.current=hash;
@@ -826,7 +893,8 @@ export default function Home({initial=null,preview=null}:
    if(preview&&!location.hash.startsWith("#/")){
      const sec=secsRef.current.find(s=>s.id===preview.sectionId);
      if(sec){applyRoute(chapterHash(sec,secsRef.current),true);return}}
-   applyRoute(location.hash,true)},[loaded,applyRoute,preview]);
+   if(initialChapterId&&!location.hash.startsWith("#/"))return;
+   applyRoute(location.hash,true)},[loaded,applyRoute,preview,initialChapterId]);
  useEffect(()=>{document.documentElement.style.overflow=(openId||light||chaptersOpen)?"hidden":"";
    return ()=>{document.documentElement.style.overflow=""}},[openId,light,chaptersOpen]);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{
@@ -855,29 +923,33 @@ export default function Home({initial=null,preview=null}:
  const previewPhoto=openPhotos[previewIdx]||null;
  useEffect(()=>{if(!openId||chapterView!=="single"||openPhotos.length<2)return;
    [-1,1].forEach(d=>{const n=openPhotos[(previewIdx+d+openPhotos.length)%openPhotos.length];
-     if(n)warmImage(sized(n.url,1400),srcSet(n.url,[640,960,1280,1800,2400]),"100vw")})},
+     if(n)warmImage(sized(n.url,warmWidth()),srcSet(n.url,[640,960,1280,1600]),"100vw")})},
   [openId,chapterView,previewIdx,openPhotos]);
  /* OG motion (restored): Lenis smooth scroll + GSAP reveals and
     cover parallax on home; spreads rise/parallax inside chapter.
     Stands down for reduced motion; Lenis stops while overlays open. */
- useEffect(()=>{if(reduced()||!loaded)return;gsap.registerPlugin(ScrollTrigger);
-  const lenis=new Lenis({lerp:.1,smoothWheel:true,wheelMultiplier:1});
-  lenisRef.current=lenis;lenis.on("scroll",ScrollTrigger.update);
-  const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
-  const ctx=gsap.context(()=>{
-   /* Gentle rises only: a 60px transform on a whole section fought
-      the scroll itself and read as jank. clearProps drops the
-      compositor layer once each reveal lands. */
-   gsap.utils.toArray<HTMLElement>(".reveal").forEach(el=>{
-     gsap.from(el,{y:26,opacity:0,duration:.95,ease:"power3.out",
-       clearProps:"transform,opacity",
-       scrollTrigger:{trigger:el,start:"top 90%",once:true}})});
-   gsap.from(".bk-ring",{opacity:0,duration:1.15,ease:"power2.out",
-     clearProps:"opacity",
-     scrollTrigger:{trigger:".bk-contents",start:"top 78%",once:true}});
-  });
-  return ()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy();lenisRef.current=null}},
-  [loaded]);
+ useEffect(()=>{if(reduced()||!loaded)return;
+  let cancelled=false;let cleanup:(()=>void)|undefined;
+  // GSAP + Lenis load after first paint, off the critical path.
+  Promise.all([import("gsap"),import("gsap/ScrollTrigger"),import("lenis")])
+   .then(([{default:gsap},{ScrollTrigger},{default:Lenis}])=>{
+    if(cancelled)return;
+    gsap.registerPlugin(ScrollTrigger);
+    const lenis=new Lenis({lerp:.1,smoothWheel:true,wheelMultiplier:1});
+    lenisRef.current=lenis;lenis.on("scroll",ScrollTrigger.update);
+    const raf=(t:number)=>lenis.raf(t*1000);gsap.ticker.add(raf);gsap.ticker.lagSmoothing(0);
+    const ctx=gsap.context(()=>{
+     gsap.utils.toArray<HTMLElement>(".reveal").forEach(el=>{
+       gsap.from(el,{y:26,opacity:0,duration:.95,ease:"power3.out",
+         clearProps:"transform,opacity",
+         scrollTrigger:{trigger:el,start:"top 90%",once:true}})});
+     gsap.from(".bk-ring",{opacity:0,duration:1.15,ease:"power2.out",
+       clearProps:"opacity",
+       scrollTrigger:{trigger:".bk-contents",start:"top 78%",once:true}});
+    });
+    cleanup=()=>{ctx.revert();gsap.ticker.remove(raf);lenis.destroy();lenisRef.current=null};
+   }).catch(()=>{/* native scroll still works */});
+  return ()=>{cancelled=true;cleanup?.()}},[loaded]);
  useEffect(()=>{const l=lenisRef.current;if(!l)return;
    if(openId||light||chaptersOpen)l.stop();else l.start()},
   [openId,light,chaptersOpen]);
@@ -902,6 +974,15 @@ export default function Home({initial=null,preview=null}:
    // Close/Back still exits the chapter in one step).
    if(openSec&&openPhotos[idx])
      replaceRoute(hashForPhoto(openSec.id,openPhotos[idx].id))};
+
+ const favorites=photos.filter(x=>x.favorite).slice(0,12);
+ const places=useMemo(()=>{
+  const m=new Map<string,P[]>();
+  for(const ph of photos){
+   const loc=(ph.location||"").trim();if(!loc)continue;
+   if(!m.has(loc))m.set(loc,[]);m.get(loc)!.push(ph)}
+  return [...m.entries()].sort((a,b)=>b[1].length-a[1].length||a[0].localeCompare(b[0]));
+ },[photos]);
 
  return <main className="bk" aria-busy={!loaded}
   onContextMenu={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}
@@ -960,6 +1041,70 @@ export default function Home({initial=null,preview=null}:
     </div>
   </section>
 
+
+  {/* Selected works: only Sabrina's admin favorites, never auto-picked.
+      With none marked, the section simply does not appear. */}
+  {favorites.length>0&&<section className="bk-selected reveal" id="selected"
+    aria-label="Selected works">
+    <div className="bk-sec-head"><h2>Selected works</h2></div>
+    <div className="bk-selected-grid">
+     {favorites.map(ph=>(
+      <a key={ph.id} href={`#/selected/photo/${encodeURIComponent(ph.id)}`}
+        aria-label={displayTitle(ph)?`View ${displayTitle(ph)}`:"View photograph"}
+        onClick={e=>{if(plainClick(e)){e.preventDefault();
+          openLight(favorites,ph,"selected")}}}>
+       <Img src={sized(ph.url,640)} srcSet={srcSet(ph.url,[400,640,960])}
+         sizes="(max-width:640px) 50vw,25vw" alt={photoAlt(ph)}
+         crop={cropOf(ph)} loading="lazy" naturalAspect
+         aspectRatio={(photoRatios as Record<string,number>)[ph.id]}/>
+       {(displayTitle(ph)||displayLocation(ph))&&<span className="bk-grid-cap">
+         {displayTitle(ph)}
+         {displayLocation(ph)&&<span className="bk-where">
+           {displayTitle(ph)?" — ":""}{displayLocation(ph)}</span>}</span>}
+      </a>))}
+    </div>
+  </section>}
+
+  {/* Index: real text for readers and crawlers — chapters, places,
+      competition entries, prints. Locations are Sabrina's own labels;
+      no map pins are invented from them. */}
+  {loaded&&secs.length>0&&<section className="bk-index reveal" id="index"
+    aria-label="Index">
+    <div className="bk-index-grid">
+     <div>
+      <h2>Chapters</h2>
+      <ul>{secs.map(sec=>(
+       <li key={sec.id}>
+        <a href={`/chapter/${chapterSlug(sec.title)}`}
+          onClick={e=>{if(plainClick(e)){e.preventDefault();openCategory(sec.id)}}}>
+         {sec.title}</a>
+        <span> {bySec(sec.id).length} photographs</span>
+        <p>{bySec(sec.id).map(ph=>displayTitle(ph)).filter(Boolean).join(" · ")}</p>
+       </li>))}</ul>
+     </div>
+     <div>
+      <h2>Places</h2>
+      <ul>{places.map(([loc,list])=>(
+       <li key={loc}><details>
+        <summary>{loc} <span>{list.length}</span></summary>
+        <p>{list.map(ph=>displayTitle(ph)).filter(Boolean).join(" · ")}</p>
+       </details></li>))}</ul>
+     </div>
+     <div>
+      <h2>Competition entries</h2>
+      <ul>
+       <li>Sony World Photography Awards — Single Image</li>
+       <li>Siena International Photo Awards</li>
+       <li>Share the Experience</li>
+      </ul>
+      <h2>Prints &amp; licensing</h2>
+      <p>Most photographs are available as prints, and licensing is
+       available for editorial and commercial use.</p>
+      <p><a href="/prints">Order a print or license a photo</a></p>
+     </div>
+    </div>
+  </section>}
+
   <SiteFooter name={profile.name} instagramUrl={profile.instagramUrl}/>
 
   {expand&&<div className="bk-expand" aria-hidden="true">
@@ -1015,7 +1160,7 @@ export default function Home({initial=null,preview=null}:
             src={sized(previewPhoto.url,1400)}
             srcSet={srcSet(previewPhoto.url,[640,960,1280,1800,2400])}
             sizes="100vw" thumb={sized(previewPhoto.url,200)}
-            alt={displayTitle(previewPhoto)}
+            alt={photoAlt(previewPhoto)}
             onSwipe={stepChapterPhoto}
             onZoom={z=>setZoomPct(Math.round(z*100))}
             controlsRef={zoomControls}/>
@@ -1041,7 +1186,7 @@ export default function Home({initial=null,preview=null}:
     </>}
   </div>}
 
-  {chaptersOpen&&<div className="bk-chapters" data-lenis-prevent role="dialog" aria-modal="true"
+  {chaptersOpen&&<div ref={chaptersRef} className="bk-chapters" data-lenis-prevent role="dialog" aria-modal="true"
     aria-label="Chapters">
     <button className="bk-close-x bk-chapters-close" autoFocus
       aria-label="Close chapters"
@@ -1058,7 +1203,7 @@ export default function Home({initial=null,preview=null}:
     </ul>
   </div>}
 
-  {light&&lightPhoto&&<div className="bk-lightbox" role="dialog" aria-modal="true"
+  {light&&lightPhoto&&<div ref={lightRefEl} className="bk-lightbox" role="dialog" aria-modal="true"
     aria-label={displayTitle(lightPhoto)||"Photograph"}
     style={{backgroundColor:tinted(lightRgb,.22)}} onClick={closeLight}>
     <button className="bk-close-x bk-lb-close" autoFocus aria-label="Close photo"
@@ -1072,7 +1217,7 @@ export default function Home({initial=null,preview=null}:
           onClick={e=>{e.stopPropagation();stepLight(1)}}><ChevRight/></button></>}
       <ZoomStage direction={lightDir} src={sized(lightPhoto.url,1400)}
         srcSet={srcSet(lightPhoto.url,[640,960,1280,1800,2400])} sizes="100vw"
-        thumb={sized(lightPhoto.url,200)} alt={displayTitle(lightPhoto)}
+        thumb={sized(lightPhoto.url,200)} alt={photoAlt(lightPhoto)}
         onSwipe={stepLight} onZoom={z=>setZoomPct(Math.round(z*100))}
         controlsRef={zoomControls}/>
     </div>

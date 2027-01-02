@@ -1,11 +1,11 @@
 import {createInquiry} from "@/lib/store";
-import {clientIp,rateLimit} from "@/lib/rate-limit";
+import {clientIp,rateLimitPersistent} from "@/lib/rate-limit";
 export const dynamic="force-dynamic";
 const SIZES=["8 × 10 in","11 × 14 in","16 × 20 in","24 × 36 in","Not sure yet"];
 const clean=(v:any,n:number)=>String(v??"").trim().slice(0,n);
 export async function POST(req:Request){
  try{
-  const limit=rateLimit(`inquiry:${clientIp(req)}`,5,10*60*1000);
+  const limit=await rateLimitPersistent(`inquiry:${clientIp(req)}`,5,10*60*1000);
   if(!limit.ok)
    return Response.json({error:"Too many messages from this connection. Please wait a few minutes, or email Sabrina instead."},
     {status:429,headers:{"retry-after":String(limit.retryAfter)}});

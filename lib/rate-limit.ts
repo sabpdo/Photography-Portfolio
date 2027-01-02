@@ -24,3 +24,54 @@ export function rateLimit(key:string,limit:number,windowMs:number){
  return {ok:true,retryAfter:0};
 }
 export function clearRateLimit(key:string){buckets.delete(key)}
+
+import crypto from "crypto";
+import {neon} from "@neondatabase/serverless";
+// Persistent limiter: in-memory buckets reset per serverless instance,
+// so login/inquiry limits live in Neon when it is configured.
+let tableReady:Promise<boolean>|null=null;
+function db(){
+ const url=process.env.DATABASE_URL||process.env.POSTGRES_URL||"";
+ return url?(neon(url) as unknown as Sql):null;
+}
+type Sql=(strings:TemplateStringsArray,...values:any[])=>Promise<any[]>;
+async function ensureTable(sql:Sql){
+ if(!tableReady){
+  tableReady=(async()=>{
+   await sql`CREATE TABLE IF NOT EXISTS sabrina_photo_rate_limits(
+     key text primary key,count int NOT NULL DEFAULT 0,
+     reset_at timestamptz NOT NULL)`;
+   return true;
+  })().catch(()=>{tableReady=null;return false});
+ }
+ return tableReady;
+}
+const hashed=(key:string)=>crypto.createHash("sha256").update(key).digest("hex");
+export async function rateLimitPersistent(key:string,limit:number,windowMs:number){
+ const sql=db();
+ if(!sql||!(await ensureTable(sql)))return rateLimit(key,limit,windowMs);
+ try{
+  const rows=await sql`
+   INSERT INTO sabrina_photo_rate_limits(key,count,reset_at)
+   VALUES(${hashed(key)},1,now()+(${windowMs}||' milliseconds')::interval)
+   ON CONFLICT(key) DO UPDATE SET
+     count=CASE WHEN sabrina_photo_rate_limits.reset_at<now()
+       THEN 1 ELSE sabrina_photo_rate_limits.count+1 END,
+     reset_at=CASE WHEN sabrina_photo_rate_limits.reset_at<now()
+       THEN now()+(${windowMs}||' milliseconds')::interval
+       ELSE sabrina_photo_rate_limits.reset_at END
+   RETURNING count,reset_at`;
+  const count=Number(rows[0]?.count||1);
+  if(count>limit){
+   const retry=Math.max(1,Math.ceil(
+    (new Date(rows[0].reset_at).getTime()-Date.now())/1000));
+   return {ok:false,retryAfter:retry};
+  }
+  return {ok:true,retryAfter:0};
+ }catch{return rateLimit(key,limit,windowMs)}
+}
+export async function clearRateLimitPersistent(key:string){
+ clearRateLimit(key);
+ const sql=db();if(!sql)return;
+ try{await sql`DELETE FROM sabrina_photo_rate_limits WHERE key=${hashed(key)}`}catch{}
+}

@@ -96,7 +96,14 @@ function resolveProfile(profile:Profile,photos:Photo[],sections:Section[],
    out.profileImageUrl=PROFILE_PHOTO;
  return out}
 
+// Public reads (includePrivate=false) are read-only: they never seed,
+// migrate, rename, or otherwise write to the database. Seeding and the
+// one-time migrations below run only on admin reads/mutations, where a
+// signed-in visit is already a write-capable context. A fresh database
+// therefore serves the bundled seed from memory until Sabrina first
+// opens admin, instead of every public visitor racing to insert it.
 export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promise<Content>{
+ const readOnly=!includePrivate;
  let secs=await s`SELECT * FROM sabrina_photo_sections ORDER BY sort`;
  let ph=await s`SELECT * FROM sabrina_photo_photos ORDER BY section_id NULLS LAST,sort`;
  // Once content exists (or ever existed), an empty section list is
@@ -113,10 +120,11 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    if(r.key==="content_initialized")initialized=true;
   }
  }catch{/* settings table not created yet */}
- if(secs.length&&!initialized){initialized=true;await markInitialized(s)}
+ if(secs.length&&!initialized){initialized=true;if(!readOnly)await markInitialized(s)}
  let forceSeed=false;
  if(ph.length&&ph.every((p:any)=>String(p.id).startsWith("seed-")||p.id==="og-hero")){
-   await s`DELETE FROM sabrina_photo_photos`; await s`DELETE FROM sabrina_photo_sections`;
+   if(!readOnly){
+     await s`DELETE FROM sabrina_photo_photos`; await s`DELETE FROM sabrina_photo_sections`;}
    secs=[]; ph=[]; forceSeed=true;
  }
  // One-time recategorization (Dec 27, 2026): place chapters -> mood/theme
@@ -127,7 +135,7 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
  // recategorize-backup-2026-12-27.json in the repo.
  const OLD_CHAPTERS=["japan","belize","france","peru","italy","machu-picchu",
    "hawaii","jamaica","florida","socal","miscellaneous"];
- if(secs.some((x:any)=>OLD_CHAPTERS.includes(x.id))&&
+ if(!readOnly&&secs.some((x:any)=>OLD_CHAPTERS.includes(x.id))&&
     !secs.some((x:any)=>x.id==="coastlines")){
    for(const t of THEME_SECTIONS)
      await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort)
@@ -166,11 +174,12 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
      return {configured:true,sections:[],profile,
        photos:includePrivate?photos:[]};
    }
-   await markInitialized(s);
+   if(!readOnly)await markInitialized(s);
    const seedSections=seed.sections.map(x=>({...x,title:renamed(x.title)}));
    const seedPhotos=seed.photos.map(p=>({...p,caption:renamed(p.caption)}));
-   for(const x of seedSections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
-   for(const p of seedPhotos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;
+   if(!readOnly){
+     for(const x of seedSections) await s`INSERT INTO sabrina_photo_sections(id,title,subtitle,sort) VALUES(${x.id},${x.title},${x.subtitle},${x.sort}) ON CONFLICT DO NOTHING`;
+     for(const p of seedPhotos) await s`INSERT INTO sabrina_photo_photos(id,section_id,url,caption,location,date,sort) VALUES(${p.id},${toSectionId(p.sectionId)},${p.url},${p.caption},${p.location},${p.date},${p.sort}) ON CONFLICT DO NOTHING`;}
    const allSections=seedSections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
    const sections=includePrivate?allSections:publicSections(allSections);
@@ -206,17 +215,18 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
  for(const f of fixes){
    const row=ph.find((x:any)=>x.id===f.id);
    if(row&&row[f.field]===f.from){
-     if(f.field==="caption")
-       await s`UPDATE sabrina_photo_photos SET caption=${f.to} WHERE id=${f.id}`;
-     else
-       await s`UPDATE sabrina_photo_photos SET location=${f.to} WHERE id=${f.id}`;
+     if(!readOnly){
+       if(f.field==="caption")
+         await s`UPDATE sabrina_photo_photos SET caption=${f.to} WHERE id=${f.id}`;
+       else
+         await s`UPDATE sabrina_photo_photos SET location=${f.to} WHERE id=${f.id}`;}
      row[f.field]=f.to;
    }
  }
  const golden=secs.find((x:any)=>x.id==="golden-hour");
  if(golden&&golden.title==="Golden Hour"){
-   await s`UPDATE sabrina_photo_sections SET title='Golden Hour & Night'
-     WHERE id='golden-hour'`;
+   if(!readOnly)await s`UPDATE sabrina_photo_sections
+     SET title='Golden Hour & Night' WHERE id='golden-hour'`;
    golden.title="Golden Hour & Night";
  }
  // NAME_RENAMES against stored rows: exact old value only, so each
@@ -229,11 +239,11 @@ export async function getContentWith(s:Sql,seed:Seed,includePrivate=false):Promi
    const sec=secs.find((x:any)=>String(x.title||"").trim()===from);
    if(sec&&!secs.some((x:any)=>x.id!==sec.id&&
        String(x.title||"").trim().toLowerCase()===to.toLowerCase())){
-     await s`UPDATE sabrina_photo_sections SET title=${to} WHERE id=${sec.id}`;
+     if(!readOnly)await s`UPDATE sabrina_photo_sections SET title=${to} WHERE id=${sec.id}`;
      sec.title=to;
    }
    for(const row of ph.filter((x:any)=>String(x.caption||"").trim()===from)){
-     await s`UPDATE sabrina_photo_photos SET caption=${to} WHERE id=${row.id}`;
+     if(!readOnly)await s`UPDATE sabrina_photo_photos SET caption=${to} WHERE id=${row.id}`;
      row.caption=to;
    }
  }

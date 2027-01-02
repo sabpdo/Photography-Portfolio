@@ -11,19 +11,25 @@ export type {Photo,Section} from "./pool";
 
 const seed=seedJson as Seed;
 export const dbUrl=()=>process.env.DATABASE_URL||process.env.POSTGRES_URL||"";
-// Schema DDL runs once per server instance, not on every request.
+// Schema DDL runs once per server instance, and only on write-capable
+// paths (admin reads/mutations, inquiry submission). Public reads use
+// sqlRead(): no DDL, no seeding — if the tables do not exist yet they
+// fall back to the bundled seed in memory (see getContent).
 let sqlReady:Promise<Sql|null>|null=null;
 function sql():Promise<Sql|null>{ if(!dbUrl()) return Promise.resolve(null);
  if(!sqlReady){ const s=neon(dbUrl()) as unknown as Sql;
   sqlReady=(async()=>{ await ensureSchema(s); return s; })()
    .catch(e=>{sqlReady=null;throw e}); }
  return sqlReady; }
+function sqlRead():Sql|null{
+ return dbUrl()?(neon(dbUrl()) as unknown as Sql):null}
 
 // includePrivate=true is admin-only (pool + hidden included). Public reads
 // exclude unassigned/hidden/orphan photos — see lib/pool.ts.
 export async function getContent(includePrivate=false){
- const s=await sql();
- if(!s){
+ // Admin reads may seed/migrate; public reads never write.
+ const s=includePrivate?await sql():sqlRead();
+ const seedFallback=()=>{
    const allSections=seed.sections.map(x=>({...x,
      subtitle:includePrivate?x.subtitle:""}));
    const sections=includePrivate?allSections:publicSections(allSections);
@@ -31,8 +37,17 @@ export async function getContent(includePrivate=false){
      cropX:p.cropX??50,cropY:p.cropY??50,cropZoom:p.cropZoom??1}));
    return {configured:false,sections,profile:{...DEFAULT_PROFILE,profileImageUrl:PROFILE_PHOTO},
      photos:includePrivate?photos:filterPublicPhotos(photos,allSections)};
+ };
+ if(!s)return seedFallback();
+ try{
+  return await getContentWith(s,seed,includePrivate);
+ }catch(e){
+  // Public read against a database whose tables do not exist yet:
+  // serve the seed from memory instead of creating anything.
+  if(!includePrivate&&/does not exist|relation/i.test(
+      String((e as any)?.message||e)))return seedFallback();
+  throw e;
  }
- return getContentWith(s,seed,includePrivate);
 }
 // Mutations run in one Postgres transaction (single pooled client,
 // BEGIN/COMMIT) so a multi-row edit — reorder, bulk delete, section

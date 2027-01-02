@@ -2,28 +2,45 @@ import {createInquiry} from "@/lib/store";
 import {cachedPublicContent} from "@/lib/cached-content";
 import {displayTitle} from "@/lib/metadata";
 import {clientIp,rateLimitPersistent} from "@/lib/rate-limit";
+import {sameOrigin} from "@/lib/auth";
+import {webhookTarget,signWebhook} from "@/lib/webhook";
 export const dynamic="force-dynamic";
 const SIZES=["8 × 10 in","11 × 14 in","16 × 20 in","24 × 36 in","Not sure yet"];
 const clean=(v:any,n:number)=>String(v??"").trim().slice(0,n);
 // Optional new-inquiry notification. No mail service is configured
 // for this site, so notification is a webhook Sabrina can point at
 // anything (INQUIRY_NOTIFY_WEBHOOK_URL in Vercel); without it the
-// admin inbox shows a "new since your last visit" count. Fire and
-// forget with a short timeout: a dead webhook never eats a message.
+// admin inbox shows a "new since your last visit" count. Deliveries
+// are HMAC-signed (INQUIRY_NOTIFY_WEBHOOK_SECRET) over
+// "<timestamp>.<body>" and only sent to https endpoints — an
+// unsigned webhook would let anyone forge "new inquiry" payloads
+// at the receiver. Fire and forget with a short timeout: a dead
+// webhook never eats a message.
 async function notify(saved:any){
- const url=process.env.INQUIRY_NOTIFY_WEBHOOK_URL;
- if(!url)return;
+ const target=webhookTarget();
+ if(!target)return;
+ const body=JSON.stringify({source:"sabrina-photography",id:saved.id,
+  kind:saved.kind,name:saved.name,topic:saved.topic,
+  photoCaption:saved.photoCaption,printSize:saved.printSize,
+  message:saved.message.slice(0,500)});
+ const timestamp=String(Date.now());
  try{
-  await fetch(url,{method:"POST",
-   headers:{"content-type":"application/json"},
+  await fetch(target.url,{method:"POST",
+   headers:{"content-type":"application/json",
+    "x-sabrina-timestamp":timestamp,
+    "x-sabrina-signature":signWebhook(target.secret,timestamp,body)},
    signal:AbortSignal.timeout(3000),
-   body:JSON.stringify({source:"sabrina-photography",id:saved.id,
-    kind:saved.kind,name:saved.name,topic:saved.topic,
-    photoCaption:saved.photoCaption,printSize:saved.printSize,
-    message:saved.message.slice(0,500)})});
+   body});
  }catch{/* inbox still has it */}
 }
 export async function POST(req:Request){
+ // Same-origin only: the contact/prints forms are the sole callers.
+ // A cross-site POST (form or fetch from another origin) is refused
+ // before it can store an inquiry or trigger the webhook.
+ if(!sameOrigin(req))
+  return Response.json(
+   {error:"That message didn't come from this site. Please reload and try again."},
+   {status:403});
  try{
   // Validation runs BEFORE the limiter: a typo'd email or an empty
   // message used to burn the shared per-IP budget, so one person

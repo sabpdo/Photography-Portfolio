@@ -53,9 +53,30 @@ export async function POST(req: Request) {
     if (file.type && !ALLOWED_TYPES.includes(file.type))
       return jsonError("That file type can't be uploaded as a photo.", 415);
     try {
-      const blob = await put(`photos/${Date.now()}-${file.name}`, file, {
+      // Defense in depth: the client already re-encodes to strip
+      // EXIF, but anything reaching this fallback is re-encoded
+      // server-side too, so original camera bytes (GPS included)
+      // never land in public Blob storage.
+      const sharp = (await import("sharp")).default;
+      const input = Buffer.from(await file.arrayBuffer());
+      const meta = await sharp(input, {limitInputPixels: 40_000_000})
+        .metadata();
+      const keepAlpha = file.type === "image/png" ||
+        file.type === "image/webp";
+      const pipeline = sharp(input, {limitInputPixels: 40_000_000})
+        .rotate()
+        .resize({width: 3400, height: 3400, fit: "inside",
+          withoutEnlargement: true});
+      const out = keepAlpha
+        ? await pipeline.webp({quality: 90}).toBuffer()
+        : await pipeline.jpeg({quality: 90}).toBuffer();
+      const ext = keepAlpha ? "webp" : "jpg";
+      const name = file.name.replace(/\.[^.]+$/, "") + "." + ext;
+      void meta;
+      const blob = await put(`photos/${Date.now()}-${name}`, out, {
         access: "public",
         addRandomSuffix: true,
+        contentType: keepAlpha ? "image/webp" : "image/jpeg",
       });
       return Response.json({url: blob.url});
     } catch {

@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import {cachedPublicContent as cachedContent} from "@/lib/cached-content";
-import {clientIp,rateLimit} from "@/lib/rate-limit";
+import {clientIp,rateLimit,rateLimitPersistent} from "@/lib/rate-limit";
+import {cappedWixUrl,snapPhotoWidth,MAX_PHOTO_WIDTH} from "@/lib/photo-url";
 
 // Protected public photo proxy (Dec 29, 2026). Public pages reference
 // /api/photo/<id>?w=<width> instead of the original Wix/Blob URL, so:
@@ -22,14 +23,8 @@ const UPSTREAM_TIMEOUT_MS = 10000;
 const MAX_UPSTREAM_BYTES = 12_000_000;
 
 // Default cap; admin can lower it to 1200 (profile.photoMaxWidth).
-const MAX_WIDTH = 1600;
-const WIDTHS = [48, 200, 256, 400, 560, 640, 800, 960, 1000, 1100, 1200, 1280, 1400, 1600];
-const snapWidth = (raw: string | null, maxWidth = MAX_WIDTH) => {
-  const n = Number(raw);
-  if (!Number.isFinite(n) || n <= 0) return Math.min(1400, maxWidth);
-  const capped = Math.min(maxWidth, Math.round(n));
-  return WIDTHS.find((w) => w >= capped) ?? maxWidth;
-};
+// 1600px, no watermark remains the default exactly as Sabrina set it.
+const MAX_WIDTH = MAX_PHOTO_WIDTH;
 
 // Training/image-harvest crawlers. Ordinary search indexing of the
 // pages themselves is untouched (see app/robots.ts).
@@ -108,7 +103,8 @@ async function serveSource(req: Request, source: string, width: number, watermar
       const out = await sharp(Buffer.from(dataMatch[2], "base64"),
           {limitInputPixels: 40_000_000})
         .rotate()
-        .resize({width, withoutEnlargement: true})
+        .resize({width, height: width, fit: "inside",
+          withoutEnlargement: true})
         .webp({quality: 82})
         .toBuffer();
       return new Response(new Uint8Array(out), {
@@ -130,10 +126,12 @@ async function serveSource(req: Request, source: string, width: number, watermar
 
   let upstreamUrl: string;
   if (url.host === "static.wixstatic.com") {
-    // Wix CDN transform: request exactly the capped width.
-    upstreamUrl = source
-      .replace(/w_\d+,h_\d+/g, `w_${width},h_${width}`)
-      .replace(/q_\d+/g, "q_82");
+    // Canonical capped transform, built whether or not the stored
+    // URL already carried one — a bare original must never be
+    // proxied at full size.
+    const capped = cappedWixUrl(source, width);
+    if (!capped) return new Response("Not found", {status: 404});
+    upstreamUrl = capped;
   } else {
     // Blob originals can be 3000px: resize through Next's optimizer
     // server-side so only the capped copy leaves this route. The
@@ -158,54 +156,68 @@ async function serveSource(req: Request, source: string, width: number, watermar
   const declared = Number(upstream.headers.get("content-length") || 0);
   if (declared > MAX_UPSTREAM_BYTES)
     return new Response("Photo unavailable", {status: 502});
-  const headers: Record<string, string> = {
-    ...baseHeaders,
-    "content-type": type,
-  };
-  if (watermark) {
-    // Optional, off by default (admin profile setting). Burns a small
-    // credit into the served copy only; originals are untouched.
-    const input = Buffer.from(await upstream.arrayBuffer());
-    if (input.length > MAX_UPSTREAM_BYTES)
+  // Buffer with a hard ceiling (an origin lying about or omitting
+  // content-length is cut off), then verify the actual pixels:
+  // neither Wix's transform nor Next's optimizer is trusted to have
+  // capped the copy or stripped metadata. Small originals in
+  // particular can pass through an optimizer byte-for-byte, EXIF
+  // (including GPS) included — those are re-encoded here.
+  const chunks: Uint8Array[] = [];
+  let seen = 0;
+  const reader = upstream.body.getReader();
+  for (;;) {
+    const {done, value} = await reader.read().catch(() => ({done: true, value: undefined}));
+    if (done) break;
+    if (!value) continue;
+    seen += value.byteLength;
+    if (seen > MAX_UPSTREAM_BYTES) {
+      await reader.cancel().catch(() => {});
       return new Response("Photo unavailable", {status: 502});
-    try {
-      const sharp = (await import("sharp")).default;
-      const meta = await sharp(input).metadata();
-      const w = meta.width || width;
+    }
+    chunks.push(value);
+  }
+  const input = Buffer.concat(chunks);
+  const headers: Record<string, string> = {...baseHeaders};
+  try {
+    const sharp = (await import("sharp")).default;
+    const meta = await sharp(input, {limitInputPixels: 40_000_000}).metadata();
+    const overCap = (meta.width || 0) > width || (meta.height || 0) > width;
+    const hasMetadata = !!(meta.exif || meta.iptc || meta.xmp);
+    const needsRotate = (meta.orientation || 1) > 1;
+    if (!watermark && !overCap && !hasMetadata && !needsRotate) {
+      headers["content-type"] = type;
+      headers["content-length"] = String(input.length);
+      return new Response(new Uint8Array(input), {headers});
+    }
+    // Re-encode: bounds both dimensions at the cap, applies EXIF
+    // orientation, and drops EXIF/IPTC/XMP entirely.
+    let pipeline = sharp(input, {limitInputPixels: 40_000_000})
+      .rotate()
+      .resize({width, height: width, fit: "inside",
+        withoutEnlargement: true});
+    let out = await pipeline.webp({quality: 82}).toBuffer();
+    if (watermark) {
+      // Optional, off by default (admin profile setting). Burns a
+      // small credit into the served copy only.
+      const resized = await sharp(out).metadata();
+      const w = resized.width || width;
       const font = Math.max(13, Math.round(w / 42));
       const pad = Math.round(font * 0.7);
       const label = "\u00A9 Sabrina Do";
       const textW = Math.round(label.length * font * 0.62);
       const svg = `<svg width="${textW + pad * 2}" height="${font + pad * 2}" xmlns="http://www.w3.org/2000/svg"><rect width="100%" height="100%" rx="${pad}" fill="rgba(0,0,0,0.38)"/><text x="50%" y="50%" dy="0.36em" text-anchor="middle" font-family="sans-serif" font-size="${font}" fill="rgba(255,255,255,0.92)">${label}</text></svg>`;
-      const out = await sharp(input)
+      out = await sharp(out)
         .composite([{input: Buffer.from(svg), gravity: "southeast"}])
-        .jpeg({quality: 82})
+        .webp({quality: 82})
         .toBuffer();
-      headers["content-type"] = "image/jpeg";
-      headers["content-length"] = String(out.length);
-      return new Response(new Uint8Array(out), {headers});
-    } catch {
-      // Watermarking must never take a photo offline.
-      headers["content-length"] = String(input.length);
-      return new Response(new Uint8Array(input), {headers});
     }
+    headers["content-type"] = "image/webp";
+    headers["content-length"] = String(out.length);
+    return new Response(new Uint8Array(out), {headers});
+  } catch {
+    // Fail closed: unverified bytes never leave the proxy.
+    return new Response("Photo unavailable", {status: 502});
   }
-  // Stream the copy through instead of buffering it whole, counting
-  // bytes so an origin lying about (or omitting) content-length is
-  // still cut off at the ceiling.
-  let seen = 0;
-  const counted = upstream.body.pipeThrough(new TransformStream({
-    transform(chunk, controller) {
-      seen += chunk.byteLength;
-      if (seen > MAX_UPSTREAM_BYTES) {
-        controller.error(new Error("upstream-too-large"));
-        return;
-      }
-      controller.enqueue(chunk);
-    },
-  }));
-  if (declared > 0) headers["content-length"] = String(declared);
-  return new Response(counted, {headers});
 }
 
 export async function GET(
@@ -213,7 +225,23 @@ export async function GET(
   {params}: {params: Promise<{id: string}>}
 ) {
   if (!guard(req)) return forbidden();
-  const limit = rateLimit(`photo:${clientIp(req)}`, 600, 60 * 1000);
+  const ip = clientIp(req);
+  const limit = rateLimit(`photo:${ip}`, 600, 60 * 1000);
+  // The in-memory bucket is per serverless instance, so a scraper
+  // spread across instances could multiply it. Every 25th request
+  // flushes a batch of 25 to the persistent Neon limiter, bounding
+  // the global rate near 600/min per IP without a database write
+  // per photo. No DDL here: if the table is absent the persistent
+  // check falls back to memory and the per-instance cap still holds.
+  if (limit.ok && limit.count % 25 === 0) {
+    const global = await rateLimitPersistent(
+      `photo-global:${ip}`, 600, 60 * 1000,
+      {amount: 25, createTable: false});
+    if (!global.ok) {
+      limit.ok = false;
+      limit.retryAfter = global.retryAfter;
+    }
+  }
   if (!limit.ok)
     return new Response("Too many requests", {
       status: 429,
@@ -223,7 +251,7 @@ export async function GET(
   const {id} = await params;
   const content = await cachedContent();
   const maxWidth = content.profile?.photoMaxWidth === 1200 ? 1200 : MAX_WIDTH;
-  const width = snapWidth(new URL(req.url).searchParams.get("w"), maxWidth);
+  const width = snapPhotoWidth(new URL(req.url).searchParams.get("w"), maxWidth);
   let source = "";
   if (id === "__profile") source = content.profile?.profileImageUrl || "";
   else if (id === "__about") source = content.profile?.aboutImageUrl || "";

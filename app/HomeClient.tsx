@@ -432,7 +432,7 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
      target.current=Math.round(projected/step)*step}};
  const cur=items[active];
  return <><div ref={wrapRef} className="bk-ring" role="group"
-   aria-label="Chapters" tabIndex={0}
+   aria-label="Chapters. Arrow keys spin the ring, Enter opens the chapter."
    onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp}
    onPointerCancel={onUp}
    onPointerEnter={e=>{if(e.pointerType==="mouse")hover.current=true}}
@@ -460,9 +460,8 @@ function ChapterRing({items,onOpen}:{items:{sec:S;photo:P}[];
       </span>
     </button>))}
   </div>
-  <a className="bk-ring-center"
+  <a className="bk-ring-center" tabIndex={-1} aria-hidden="true"
     href={chapterPath(cur.sec,items.map(i=>i.sec))}
-    aria-label={`Open ${cur.sec.title} chapter`}
     onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(cur.sec.id)}}}>
     {items.map(({sec,photo},i)=>(
      <span key={sec.id} aria-hidden="true" className="bk-ring-center-layer"
@@ -560,7 +559,6 @@ function Showcase({items,onOpen,onAbout,onHome,onChapters,name}:
     <a key={sec.id} aria-hidden="true"
       href={chapterPath(sec,items.map(x=>x.sec))}
       tabIndex={-1}
-      aria-label={`Open ${sec.title} chapter`}
       onClick={e=>{if(plainClick(e)){e.preventDefault();onOpen(sec.id)}}}
       ref={el=>{bgRefs.current[i]=el}}
       className={`bk-showcase-bg${i===shown?" on":""}`}>
@@ -1000,7 +998,8 @@ export default function Home({initial=null,preview=null}:
  return <main className="bk" aria-busy={!loaded}
   onContextMenu={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}
   onDragStart={e=>{if((e.target as HTMLElement).closest("img"))e.preventDefault()}}>
-  <div ref={homeBgRef} className="bk-home-bg">
+  <div ref={homeBgRef} className="bk-home-bg"
+   inert={!!(openSec||chaptersOpen||light)}>
   <h1 className="bk-sr">{profile.name} Photography</h1>
   {/* Main showcase: chapter titles, background follows scroll */}
   {loaded&&secs.length>0
@@ -1016,7 +1015,6 @@ export default function Home({initial=null,preview=null}:
 
   {/* Contents: the spinning ring */}
   <section className="bk-contents reveal" id="work" aria-label="Chapters">
-    <SiteHeader name={profile.name} navLabel="Contents" onHome={goHome} onChapters={()=>setChaptersOpen(true)} onAbout={()=>scrollSection("about")}/>
     <div className="bk-sec-head"><h2>Chapters</h2></div>
     {loaded&&secs.length>0
       ?<ChapterRing items={secs.map(sec=>({sec,photo:bySec(sec.id)[0]})).filter(x=>x.photo)}

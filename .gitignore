@@ -10,3 +10,4 @@ public/photos/*.webp
 # local audit screenshots
 shots/
 shots-*/
+.test-dist/

@@ -75,18 +75,22 @@ export type RateResult={ok:boolean;retryAfter:number;count:number;
 // Login uses it; inquiries keep the softer fallback so a database
 // blip does not eat real messages.
 export async function rateLimitPersistent(key:string,limit:number,windowMs:number,
- opts:{failClosed?:boolean}={}):Promise<RateResult>{
+ opts:{failClosed?:boolean;amount?:number;createTable?:boolean}={}):Promise<RateResult>{
+ const amount=Math.max(1,Math.floor(opts.amount||1));
  const sql=db();
- if(!sql||!(await ensureTable(sql))){
+ // createTable:false (photo proxy) never runs DDL on a public read;
+ // if the table is absent the insert fails and the caller falls
+ // back to its in-memory bucket.
+ if(!sql||(opts.createTable!==false&&!(await ensureTable(sql)))){
   if(opts.failClosed)return{ok:false,retryAfter:60,count:0,unavailable:true};
   return rateLimit(key,limit,windowMs);}
  try{
   const rows=await sql`
    INSERT INTO sabrina_photo_rate_limits(key,count,reset_at)
-   VALUES(${hashed(key)},1,now()+(${windowMs}||' milliseconds')::interval)
+   VALUES(${hashed(key)},${amount},now()+(${windowMs}||' milliseconds')::interval)
    ON CONFLICT(key) DO UPDATE SET
      count=CASE WHEN sabrina_photo_rate_limits.reset_at<now()
-       THEN 1 ELSE sabrina_photo_rate_limits.count+1 END,
+       THEN ${amount} ELSE sabrina_photo_rate_limits.count+${amount} END,
      reset_at=CASE WHEN sabrina_photo_rate_limits.reset_at<now()
        THEN now()+(${windowMs}||' milliseconds')::interval
        ELSE sabrina_photo_rate_limits.reset_at END

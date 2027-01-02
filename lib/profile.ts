@@ -43,9 +43,18 @@ const crop=(v:any):Crop=>{
   const num=Number(x);return Number.isFinite(num)?Math.min(hi,Math.max(lo,num)):f};
  return {x:n(v?.x,0,100,50),y:n(v?.y,0,100,50),zoom:n(v?.zoom,1,2.5,1)}};
 // Only web-safe image/link targets: https/http, site-relative paths.
+// A leading "//" (or "/\") is protocol-relative — it inherits the
+// page scheme and points at another host, so it is not site-relative
+// and is rejected, as is any whitespace/control-character smuggling.
 const safeUrl=(v:unknown)=>{
  const u=str(v,600).trim();
- return /^(https?:\/\/|\/)/.test(u)?u:""};
+ if(!u||/[\s\u0000-\u001f\u007f]/.test(u))return "";
+ if(u.startsWith("/"))
+  return u.startsWith("//")||u.startsWith("/\\")?"":u;
+ try{
+  const parsed=new URL(u);
+  return parsed.protocol==="https:"||parsed.protocol==="http:"?u:"";
+ }catch{return ""}};
 // Profile/about images may also be embedded data URIs (uploaded
 // photos set as defaults); cap keeps a settings row sane.
 const safeImageUrl=(v:unknown)=>{

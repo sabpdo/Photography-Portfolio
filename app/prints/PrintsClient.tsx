@@ -1,6 +1,6 @@
 "use client";
 import {useRef,useState} from "react";
-import "../globals.css";
+import "../talk.css";
 import "../book.css";
 import {SiteHeader,SiteFooter} from "../SiteChrome";
 import {instagramHandle,type Profile} from "../../lib/profile";

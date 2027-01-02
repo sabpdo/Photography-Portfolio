@@ -72,8 +72,12 @@ function canvasBlob(canvas: HTMLCanvasElement, type: string, quality?: number) {
 }
 
 /**
- * Return a version of `file` that is safe to upload: original bytes when
- * already small enough, otherwise resized/recompressed in the browser.
+ * Return a version of `file` that is safe to upload. The file is
+ * ALWAYS re-encoded through a canvas, even when already small:
+ * uploading original bytes put camera EXIF (including GPS) into a
+ * public Blob object. Canvas output carries no EXIF. Dimensions are
+ * preserved up to the upload edge cap; quality starts high and only
+ * steps down if the result is over the byte cap.
  * Throws a plain-language Error when the browser can't read the image.
  */
 export async function prepareImageForUpload(file: File): Promise<PreparedUpload> {
@@ -81,26 +85,27 @@ export async function prepareImageForUpload(file: File): Promise<PreparedUpload>
   try {
     bitmap = await decodeImage(file);
   } catch {
-    if (file.size <= MAX_UPLOAD_BYTES)
-      return {file, resized: false, originalBytes: file.size};
+    // Never fall back to original bytes: they may carry EXIF/GPS
+    // into public Blob storage.
     throw new Error(
-      `"${file.name}" is ${mb(file.size)} and this browser couldn't shrink it. ` +
-        `Export it as a JPEG under ${mb(MAX_UPLOAD_BYTES)} and try again.`
+      `"${file.name}" couldn't be read by this browser, so it wasn't ` +
+        `uploaded. Export it as a JPEG and try again.`
     );
   }
   const width = "naturalWidth" in bitmap ? bitmap.naturalWidth : bitmap.width;
   const height = "naturalHeight" in bitmap ? bitmap.naturalHeight : bitmap.height;
   const longEdge = Math.max(width, height);
-  if (file.size <= MAX_UPLOAD_BYTES && longEdge <= MAX_UPLOAD_EDGE + 400) {
-    if ("close" in bitmap) bitmap.close();
-    return {file, resized: false, originalBytes: file.size};
-  }
 
   // Keep transparency for PNG/WebP sources when we can; photos become JPEG.
   const keepAlpha = /image\/(png|webp)/.test(file.type);
-  let edge = Math.min(MAX_UPLOAD_EDGE, longEdge);
+  // Keep the original dimensions when within the cap (the canvas
+  // pass is for EXIF stripping, not shrinking); larger files cap at
+  // MAX_UPLOAD_EDGE as before.
+  let edge = Math.min(MAX_UPLOAD_EDGE + 400, longEdge);
   let best: Blob | null = null;
+  let usedEdge = edge;
   for (let attempt = 0; attempt < 4 && !best; attempt++) {
+    usedEdge = edge;
     const scale = edge / longEdge;
     const canvas = document.createElement("canvas");
     canvas.width = Math.max(1, Math.round(width * scale));
@@ -121,7 +126,7 @@ export async function prepareImageForUpload(file: File): Promise<PreparedUpload>
         if (png && png.size <= MAX_UPLOAD_BYTES) best = png;
       }
     } else {
-      for (const quality of [0.88, 0.82, 0.76, 0.7, 0.62]) {
+      for (const quality of [0.92, 0.88, 0.82, 0.76, 0.7, 0.62]) {
         const blob = await canvasBlob(canvas, "image/jpeg", quality);
         if (blob && blob.size <= MAX_UPLOAD_BYTES) {
           best = blob;
@@ -143,7 +148,7 @@ export async function prepareImageForUpload(file: File): Promise<PreparedUpload>
   const name = file.name.replace(/\.[^.]+$/, "") + "." + ext;
   return {
     file: new File([best], name, {type: best.type}),
-    resized: true,
+    resized: usedEdge < longEdge,
     originalBytes: file.size,
   };
 }
